@@ -30,6 +30,7 @@ import {
   listEvents,
   type GoogleEvent,
 } from './google.ts';
+import { caldavAccount, listCalDavEvents } from './caldav.ts';
 import { dayOf, shiftDay, startOfDay, tz } from './time.ts';
 import { FEED_IDS, type CalendarFeedId } from './types.ts';
 import { keepWindow, missingTracked, type Fetched, type KeepInput } from './write/keep.ts';
@@ -280,6 +281,7 @@ export function syncFeed(db: DB, feed: CalendarFeedId, at: number): Promise<Sync
 
 async function runSync(db: DB, feed: CalendarFeedId, at: number): Promise<SyncOutcome> {
   const config = feedConfig(feed);
+  if (config.source === 'caldav') return runCalDavSync(db, feed, at);
   if (!config.configured || !config.refreshToken || !config.calendarId) {
     return { feed, result: 'dormant' };
   }
@@ -325,6 +327,42 @@ async function runSync(db: DB, feed: CalendarFeedId, at: number): Promise<SyncOu
       error instanceof GoogleError ? error.message : 'the sync failed unexpectedly';
     const kind = error instanceof GoogleError ? error.kind : 'other';
     if (kind === 'auth' || kind === 'scope') {
+      markDisconnected(db, feed, message, at);
+      return { feed, result: 'disconnected', error: message };
+    }
+    markRetry(db, feed, message, at);
+    return { feed, result: 'retrying', error: message };
+  }
+}
+
+/**
+ * A CalDAV feed (Nextcloud and friends): one REPORT for the whole window, the
+ * server expanding recurrences, and the same `toRow` + `replaceWindow` as Google.
+ * The wall's own adds are Google-only, so there is no reconcile pass here.
+ */
+async function runCalDavSync(db: DB, feed: CalendarFeedId, at: number): Promise<SyncOutcome> {
+  const config = feedConfig(feed);
+  if (!config.configured || !config.caldav) return { feed, result: 'dormant' };
+  const row = feedRow(db, feed);
+  if (row?.state === 'paused') return { feed, result: 'paused' };
+
+  try {
+    const items = await listCalDavEvents(config.caldav, syncWindow(at));
+    const rows = items
+      .map((event) => toRow(feed, event))
+      .filter((item): item is EventRow => item !== null);
+    if (!replaceWindow(db, feed, rows, at)) return { feed, result: 'paused' };
+    const account = caldavAccount(config.caldav);
+    if (account) {
+      db.query(
+        "UPDATE calendar_feeds SET account_email = ? WHERE id = ? AND state <> 'paused'",
+      ).run(account, feed);
+    }
+    return { feed, result: 'synced', events: rows.length };
+  } catch (error) {
+    const message = error instanceof GoogleError ? error.message : 'the sync failed unexpectedly';
+    const kind = error instanceof GoogleError ? error.kind : 'other';
+    if (kind === 'auth') {
       markDisconnected(db, feed, message, at);
       return { feed, result: 'disconnected', error: message };
     }
@@ -428,7 +466,7 @@ export function dormantReason(): string | null {
     ? 'no configured feed has an OAuth client — set BURROW_CAL_CLIENT_ID and ' +
       'BURROW_CAL_CLIENT_SECRET, or a per-feed pair like BURROW_CAL_WORK_CLIENT_ID ' +
       'and BURROW_CAL_WORK_CLIENT_SECRET'
-    : 'neither feed has both a refresh token and a calendar id';
+    : 'neither feed has both a refresh token and a calendar id, or a CalDAV URL, username and password';
 }
 
 export function startCalendar(db: DB): void {

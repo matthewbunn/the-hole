@@ -15,6 +15,7 @@
 import type { DB } from '../../db.ts';
 import { guestVisible, maskGuest, nameFor } from '../../lib/guests.ts';
 import { getUser } from '../../actor.ts';
+import type { CalDavConfig } from './caldav.ts';
 import type { OAuthClient } from './google.ts';
 import { FEED_IDS, type CalendarFeed, type CalendarFeedId, type CalendarFeedState } from './types.ts';
 
@@ -28,6 +29,13 @@ export { FEED_IDS };
 
 export type FeedConfig = {
   id: CalendarFeedId;
+  /**
+   * Where this feed's events come from. `caldav` when the feed's own
+   * `BURROW_CAL_<FEED>_CALDAV_URL` is set (Nextcloud and friends), else Google.
+   */
+  source: 'google' | 'caldav';
+  /** The CalDAV calendar this feed reads, when `source` is `caldav`. */
+  caldav: CalDavConfig | null;
   refreshToken: string | null;
   calendarId: string | null;
   /**
@@ -98,6 +106,30 @@ export function missingClientMessage(id: CalendarFeedId): string {
   );
 }
 
+/** The env names of a feed's CalDAV settings. */
+export function caldavEnvNames(id: CalendarFeedId): [string, string, string] {
+  const feed = id.toUpperCase();
+  return [
+    `BURROW_CAL_${feed}_CALDAV_URL`,
+    `BURROW_CAL_${feed}_CALDAV_USERNAME`,
+    `BURROW_CAL_${feed}_CALDAV_PASSWORD`,
+  ];
+}
+
+/**
+ * A feed backed by CalDAV instead of Google. Present as soon as the URL is set;
+ * `configured` still needs all three settings, so a half-filled block is
+ * `not_connected` rather than a feed that can only ever fail with a 401.
+ */
+function caldavFor(id: CalendarFeedId): { url: string; config: CalDavConfig | null } | null {
+  const [urlName, userName, passwordName] = caldavEnvNames(id);
+  const url = envValue(urlName);
+  if (!url) return null;
+  const username = envValue(userName);
+  const password = envValue(passwordName);
+  return { url, config: username && password ? { url, username, password } : null };
+}
+
 export function pollMs(): number {
   const raw = Number(envValue('BURROW_CAL_POLL_MS'));
   if (!Number.isFinite(raw) || raw <= 0) return MIN_POLL_MS;
@@ -105,11 +137,27 @@ export function pollMs(): number {
 }
 
 export function feedConfig(id: CalendarFeedId): FeedConfig {
+  const caldav = caldavFor(id);
+  if (caldav) {
+    return {
+      id,
+      source: 'caldav',
+      caldav: caldav.config,
+      refreshToken: null,
+      calendarId: caldav.url,
+      configured: !!caldav.config,
+      client: null,
+      username: id === 'work' ? envValue('BURROW_CAL_WORK_PERSON') ?? DEFAULT_WORK_USERNAME : null,
+      labelOverride: id === 'work' ? envValue('BURROW_CAL_WORK_LABEL') : null,
+    };
+  }
   if (id === 'family') {
     const refreshToken = envValue('BURROW_CAL_FAMILY_REFRESH_TOKEN');
     const calendarId = envValue('BURROW_CAL_FAMILY_CALENDAR_ID');
     return {
       id,
+      source: 'google',
+      caldav: null,
       refreshToken,
       calendarId,
       configured: !!refreshToken && !!calendarId,
@@ -125,6 +173,8 @@ export function feedConfig(id: CalendarFeedId): FeedConfig {
   const calendarId = envValue('BURROW_CAL_WORK_CALENDAR_ID') ?? 'primary';
   return {
     id,
+    source: 'google',
+    caldav: null,
     refreshToken,
     calendarId,
     configured: !!refreshToken && !!calendarId,
@@ -187,6 +237,8 @@ export function wallConfig(): WallConfig {
  * work feed whose id is not known yet.
  */
 export function resolvedWorkId(db: DB): { id: string | null; unresolved: boolean } {
+  // A CalDAV work feed is not a Google calendar: the wall's Google key cannot reach it.
+  if (feedConfig('work').source === 'caldav') return { id: null, unresolved: false };
   const explicit = envValue('BURROW_CAL_WORK_CALENDAR_ID');
   if (explicit && explicit.toLowerCase() !== 'primary') return { id: explicit, unresolved: false };
   if (!feedConfig('work').configured) return { id: null, unresolved: false };
@@ -208,7 +260,9 @@ export function anyConfigured(): boolean {
  * perfectly good refresh token and have nowhere to take it.
  */
 export function liveFeeds(): FeedConfig[] {
-  return feedConfigs().filter(({ configured, client }) => configured && !!client);
+  return feedConfigs().filter(
+    ({ configured, client, source }) => configured && (source === 'caldav' || !!client),
+  );
 }
 
 type FeedRow = {
@@ -423,7 +477,7 @@ export function seedFeeds(db: DB, at: number): void {
       // work feed bound to nobody keeps reporting that first — the binding is
       // the more specific error, and a client that is merely absent is named by
       // its own settings anyway.
-      const missingClient = config.configured && !config.client;
+      const missingClient = config.configured && config.source === 'google' && !config.client;
       // Seeding runs at process start, which is the human act of restarting the
       // service — so it is also the moment a `disconnected` feed gets one more
       // chance. A pause is a deliberate choice and survives; a connection and
