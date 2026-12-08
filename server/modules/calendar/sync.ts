@@ -83,6 +83,9 @@ export type EventRow = {
   start_date: string | null;
   end_date: string | null;
   updated_at: string;
+  /** CalDAV feeds only: which of the account's calendars it came from, and that calendar's colour. */
+  calendar_name?: string | null;
+  calendar_color?: string | null;
 };
 
 /** An event with no title is not a mystery; it is Google's own '(No title)'. */
@@ -211,8 +214,8 @@ export function replaceWindow(
     const insert = db.query(
       `INSERT OR REPLACE INTO calendar_events
          (id, feed_id, title, location, all_day, start_at, end_at,
-          start_date, end_date, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          start_date, end_date, updated_at, calendar_name, calendar_color)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     for (const row of rows) {
       insert.run(
@@ -226,6 +229,8 @@ export function replaceWindow(
         row.start_date,
         row.end_date,
         row.updated_at,
+        row.calendar_name ?? null,
+        row.calendar_color ?? null,
       );
     }
     db.query(
@@ -348,9 +353,12 @@ async function runCalDavSync(db: DB, feed: CalendarFeedId, at: number): Promise<
 
   try {
     const items = await listCalDavEvents(config.caldav, syncWindow(at));
-    const rows = items
-      .map((event) => toRow(feed, event))
-      .filter((item): item is EventRow => item !== null);
+    const rows = items.flatMap(({ event, calendar }) => {
+      const row = toRow(feed, event);
+      if (!row) return [];
+      // Two calendars may hold the same UID (a shared invite): keep both, apart.
+      return [{ ...row, id: `${feed}:${calendar.slug}/${event.id}`, calendar_name: calendar.name, calendar_color: calendar.color }];
+    });
     if (!replaceWindow(db, feed, rows, at)) return { feed, result: 'paused' };
     const account = caldavAccount(config.caldav);
     if (account) {

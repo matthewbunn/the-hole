@@ -4,8 +4,9 @@
  * A feed can be backed by a CalDAV calendar (Nextcloud, Radicale, Baïkal,
  * iCloud, Fastmail…) instead of Google. Everything here is a READ:
  *
- *   1. the one request is a CalDAV `REPORT calendar-query`, which asks for the
- *      window's events and changes nothing on the server;
+ *   1. the only requests are `PROPFIND` (which calendars exist, their names
+ *      and colours) and `REPORT calendar-query` (the window's events). Both
+ *      are reads that change nothing on the server;
  *   2. the server is asked to EXPAND recurrences itself (`<c:expand>`), so a
  *      weekly event comes back as one VEVENT per occurrence, exactly as Google's
  *      `singleEvents=true` does — and the rows go through the same `toRow` as a
@@ -22,7 +23,22 @@ import { instantOf, tz } from './time.ts';
 /** How long ONE call to the CalDAV server may take, headers and body together. */
 export const CALDAV_TIMEOUT_MS = 20_000;
 
-export type CalDavConfig = { url: string; username: string; password: string };
+export type CalDavConfig = {
+  /** One calendar, or the account's calendar home to read every calendar under it. */
+  url: string;
+  username: string;
+  password: string;
+  /** Calendar names (case-insensitive) to read; empty = all. */
+  include?: string[];
+  /** Calendar names (case-insensitive) to skip. */
+  exclude?: string[];
+};
+
+/** One calendar under the account, as Nextcloud names and colours it. */
+export type CalDavCalendar = { url: string; slug: string; name: string; color: string | null };
+
+/** One event and the calendar it came from. */
+export type CalDavItem = { event: GoogleEvent; calendar: CalDavCalendar };
 
 export type CalDavFetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
@@ -84,25 +100,22 @@ export function caldavAccount(config: CalDavConfig): string | null {
   }
 }
 
-/** Every VEVENT in the window, recurrences expanded by the server. */
-export async function listCalDavEvents(
-  config: CalDavConfig,
-  window: { timeMin: string; timeMax: string },
-): Promise<GoogleEvent[]> {
+type Reply = { status: number; text: string };
+
+async function send(config: CalDavConfig, url: string, kind: 'discover' | 'report', body: string, depth: '0' | '1'): Promise<Reply> {
   const auth = Buffer.from(`${config.username}:${config.password}`).toString('base64');
+  const headers = {
+    authorization: `Basic ${auth}`,
+    depth,
+    'content-type': 'application/xml; charset=utf-8',
+  };
+  const signal = AbortSignal.timeout(CALDAV_TIMEOUT_MS);
   let status: number;
   let text: string;
   try {
-    const response = await caldavFetch(config.url, {
-      method: 'REPORT',
-      headers: {
-        authorization: `Basic ${auth}`,
-        depth: '1',
-        'content-type': 'application/xml; charset=utf-8',
-      },
-      body: reportBody(window),
-      signal: AbortSignal.timeout(CALDAV_TIMEOUT_MS),
-    });
+    const response = kind === 'discover'
+      ? await caldavFetch(url, { method: 'PROPFIND', headers, body, signal })
+      : await caldavFetch(url, { method: 'REPORT', headers, body, signal });
     status = response.status;
     text = await response.text();
   } catch (error) {
@@ -113,19 +126,91 @@ export async function listCalDavEvents(
         : 'could not reach the CalDAV server',
     );
   }
-
   if (status === 401 || status === 403) {
     throw new CalDavError('auth', `the CalDAV server refused these credentials (${status})`, status);
   }
-  if (status === 404) throw new CalDavError('auth', 'no such calendar at that CalDAV URL', 404);
+  if (status === 404) throw new CalDavError('auth', 'nothing at that CalDAV URL', 404);
   if (status === 429 || status >= 500) {
     throw new CalDavError('retry', `the CalDAV server is busy (${status})`, status);
   }
   if (status !== 207 && status !== 200) {
     throw new CalDavError('other', `the CalDAV server answered ${status}`, status);
   }
+  return { status, text };
+}
 
-  return calendarDataBlocks(text).flatMap((ics) => parseIcsEvents(ics));
+export const PROPFIND_BODY = `<?xml version="1.0" encoding="utf-8"?>
+<d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="http://apple.com/ns/ical/">
+  <d:prop>
+    <d:resourcetype/>
+    <d:displayname/>
+    <a:calendar-color/>
+    <c:supported-calendar-component-set/>
+  </d:prop>
+</d:propfind>`;
+
+/** `#RRGGBB` or `#RRGGBBAA` (Nextcloud) → lowercase `#rrggbb`; anything else is no colour. */
+export function normalColor(raw: string | null): string | null {
+  const match = raw ? /^#([0-9a-f]{6})(?:[0-9a-f]{2})?$/i.exec(raw.trim()) : null;
+  return match ? `#${match[1]!.toLowerCase()}` : null;
+}
+
+function tagText(xml: string, tag: string): string | null {
+  const match = new RegExp(`<(?:[\\w-]+:)?${tag}\\b[^>]*>([\\s\\S]*?)</(?:[\\w-]+:)?${tag}>`, 'i').exec(xml);
+  return match ? decodeXml(match[1]!).trim() : null;
+}
+
+/**
+ * The calendars at `url`: the URL itself when it IS a calendar, else every
+ * event calendar one level under it (a Nextcloud calendar home). Task lists
+ * (VTODO only) and the trash bin are left out because they hold no VEVENT.
+ */
+export function parseCalendars(xml: string, base: string): CalDavCalendar[] {
+  const out: CalDavCalendar[] = [];
+  const responses = xml.match(/<(?:[\w-]+:)?response\b[\s\S]*?<\/(?:[\w-]+:)?response>/gi) ?? [];
+  for (const response of responses) {
+    const type = /<(?:[\w-]+:)?resourcetype\b[\s\S]*?<\/(?:[\w-]+:)?resourcetype>/i.exec(response)?.[0] ?? '';
+    if (!/<(?:[\w-]+:)?calendar\s*\/?>/i.test(type)) continue;
+    const components = /<(?:[\w-]+:)?supported-calendar-component-set\b[\s\S]*?<\/(?:[\w-]+:)?supported-calendar-component-set>/i.exec(response)?.[0];
+    if (components && !/name=["']VEVENT["']/i.test(components)) continue;
+    const href = tagText(response, 'href');
+    if (!href) continue;
+    const url = new URL(href, base).toString();
+    const slug = decodeURIComponent(url.replace(/\/+$/, '').split('/').pop() ?? '') || 'calendar';
+    out.push({ url, slug, name: tagText(response, 'displayname') || slug, color: normalColor(tagText(response, 'calendar-color')) });
+  }
+  return out;
+}
+
+/** The calendars this feed reads, after its include and exclude lists. */
+export async function discoverCalendars(config: CalDavConfig): Promise<CalDavCalendar[]> {
+  const { text } = await send(config, config.url, 'discover', PROPFIND_BODY, '1');
+  const found = parseCalendars(text, config.url);
+  const self = found.find((cal) => cal.url.replace(/\/+$/, '') === config.url.replace(/\/+$/, ''));
+  const calendars = self ? [self] : found;
+  const wanted = (config.include ?? []).map((name) => name.toLowerCase());
+  const skipped = (config.exclude ?? []).map((name) => name.toLowerCase());
+  const picks = (cal: CalDavCalendar) => [cal.name.toLowerCase(), cal.slug.toLowerCase()];
+  return calendars.filter((cal) =>
+    (wanted.length === 0 || picks(cal).some((key) => wanted.includes(key))) &&
+    !picks(cal).some((key) => skipped.includes(key)));
+}
+
+/** Every VEVENT in the window across this feed's calendars, recurrences expanded by the server. */
+export async function listCalDavEvents(
+  config: CalDavConfig,
+  window: { timeMin: string; timeMax: string },
+): Promise<CalDavItem[]> {
+  const calendars = await discoverCalendars(config);
+  if (calendars.length === 0) throw new CalDavError('auth', 'no event calendars found at that CalDAV URL');
+  const out: CalDavItem[] = [];
+  for (const calendar of calendars) {
+    const { text } = await send(config, calendar.url, 'report', reportBody(window), '1');
+    for (const ics of calendarDataBlocks(text)) {
+      for (const event of parseIcsEvents(ics)) out.push({ event, calendar });
+    }
+  }
+  return out;
 }
 
 // ── The multistatus reply ────────────────────────────────────────────────────

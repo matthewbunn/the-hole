@@ -8,6 +8,8 @@ import { allMigrations } from '../server/modules/index.ts';
 import {
   calendarDataBlocks,
   durationMs,
+  normalColor,
+  parseCalendars,
   parseIcsEvents,
   reportBody,
   resetCalDavFetch,
@@ -19,7 +21,8 @@ import { eventsBetween } from '../server/modules/calendar/view.ts';
 import { seedUsers } from '../server/seed.ts';
 
 const NOW = Date.parse('2026-08-29T19:00:00Z'); // Saturday, 2:00 PM CDT
-const URL_ = 'https://cloud.example.com/remote.php/dav/calendars/matt/personal/';
+const HOME = 'https://cloud.example.com/remote.php/dav/calendars/matt/';
+const URL_ = `${HOME}personal/`;
 
 const ENV = [
   'BURROW_CAL_CLIENT_ID',
@@ -34,6 +37,8 @@ const ENV = [
   'BURROW_CAL_WORK_CALDAV_URL',
   'BURROW_CAL_WORK_CALDAV_USERNAME',
   'BURROW_CAL_WORK_CALDAV_PASSWORD',
+  'BURROW_CAL_FAMILY_CALDAV_CALENDARS',
+  'BURROW_CAL_FAMILY_CALDAV_EXCLUDE',
 ] as const;
 
 function clearEnv(): void {
@@ -121,6 +126,55 @@ function multistatus(...ics: string[]): string {
     .join('\n');
   return `<?xml version="1.0"?>
 <d:multistatus xmlns:d="DAV:" xmlns:cal="urn:ietf:params:xml:ns:caldav">${responses}</d:multistatus>`;
+}
+
+/** A Nextcloud calendar home: two event calendars, a task list, and the home itself. */
+const HOME_PROPFIND = `<?xml version="1.0"?>
+<d:multistatus xmlns:d="DAV:" xmlns:cal="urn:ietf:params:xml:ns:caldav" xmlns:x1="http://apple.com/ns/ical/">
+<d:response><d:href>/remote.php/dav/calendars/matt/</d:href><d:propstat><d:prop>
+  <d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response>
+<d:response><d:href>/remote.php/dav/calendars/matt/personal/</d:href><d:propstat><d:prop>
+  <d:resourcetype><d:collection/><cal:calendar/></d:resourcetype>
+  <d:displayname>family</d:displayname><x1:calendar-color>#2E7D32FF</x1:calendar-color>
+  <cal:supported-calendar-component-set><cal:comp name="VEVENT"/></cal:supported-calendar-component-set>
+</d:prop></d:propstat></d:response>
+<d:response><d:href>/remote.php/dav/calendars/matt/work/</d:href><d:propstat><d:prop>
+  <d:resourcetype><d:collection/><cal:calendar/></d:resourcetype>
+  <d:displayname>work</d:displayname><x1:calendar-color>#F4511E</x1:calendar-color>
+  <cal:supported-calendar-component-set><cal:comp name="VEVENT"/><cal:comp name="VTODO"/></cal:supported-calendar-component-set>
+</d:prop></d:propstat></d:response>
+<d:response><d:href>/remote.php/dav/calendars/matt/tasks/</d:href><d:propstat><d:prop>
+  <d:resourcetype><d:collection/><cal:calendar/></d:resourcetype>
+  <d:displayname>Tasks</d:displayname>
+  <cal:supported-calendar-component-set><cal:comp name="VTODO"/></cal:supported-calendar-component-set>
+</d:prop></d:propstat></d:response>
+</d:multistatus>`;
+
+const ICS_STANDUP = [
+  'BEGIN:VCALENDAR',
+  'BEGIN:VEVENT',
+  'UID:standup@nextcloud',
+  'DTSTART:20260831T140000Z',
+  'DTEND:20260831T143000Z',
+  'SUMMARY:Standup',
+  'END:VEVENT',
+  'END:VCALENDAR',
+].join('\r\n');
+
+type Call = { method: string; url: string; auth: string | null; depth: string | null };
+
+/** The fake server: PROPFIND on the home lists calendars; REPORT on each answers its events. */
+function fakeNextcloud(calls: Call[]): void {
+  setCalDavFetch(async (input, init) => {
+    const headers = new Headers(init?.headers);
+    const method = init?.method ?? 'GET';
+    const url = String(input);
+    calls.push({ method, url, auth: headers.get('authorization'), depth: headers.get('depth') });
+    if (method === 'PROPFIND') return new Response(HOME_PROPFIND, { status: 207 });
+    if (url === URL_) return new Response(multistatus(ICS_SOCCER, ICS_CAMP, ICS_PIANO), { status: 207 });
+    if (url === `${HOME}work/`) return new Response(multistatus(ICS_STANDUP), { status: 207 });
+    return new Response('', { status: 404 });
+  });
 }
 
 let tmp: string;
@@ -213,6 +267,15 @@ describe('iCalendar parsing', () => {
     ]);
   });
 
+  test('calendar discovery keeps event calendars, with names and colours', () => {
+    expect(parseCalendars(HOME_PROPFIND, HOME)).toEqual([
+      { url: URL_, slug: 'personal', name: 'family', color: '#2e7d32' },
+      { url: `${HOME}work/`, slug: 'work', name: 'work', color: '#f4511e' },
+    ]);
+    expect(normalColor('#ABCDEF')).toBe('#abcdef');
+    expect(normalColor('red')).toBeNull();
+  });
+
   test('the REPORT asks the server to expand the window', () => {
     const body = reportBody({ timeMin: '2026-07-30T05:00:00.000Z', timeMax: '2026-10-28T05:00:00.000Z' });
     expect(body).toContain('<c:expand start="20260730T050000Z" end="20261028T050000Z"/>');
@@ -231,25 +294,18 @@ describe('a feed backed by CalDAV', () => {
     expect(feedConfig('work').source).toBe('google');
   });
 
-  test('one tick mirrors the window: timed, all-day and recurring; cancelled dropped', async () => {
+  test('one calendar URL: that calendar only, its colour on every event, cancelled dropped', async () => {
     configureCalDav();
-    const calls: { method: string; url: string; auth: string | null; depth: string | null }[] = [];
-    setCalDavFetch(async (input, init) => {
-      const headers = new Headers(init?.headers);
-      calls.push({
-        method: init?.method ?? 'GET',
-        url: String(input),
-        auth: headers.get('authorization'),
-        depth: headers.get('depth'),
-      });
-      return new Response(multistatus(ICS_SOCCER, ICS_CAMP, ICS_PIANO), { status: 207 });
-    });
+    const calls: Call[] = [];
+    fakeNextcloud(calls);
     const db = freshDb('caldav-tick');
     seedFeeds(db, NOW);
     const outcomes = await tick(db, NOW);
     expect(outcomes.find((o) => o.feed === 'family')).toEqual({ feed: 'family', result: 'synced', events: 4 });
+    const auth = `Basic ${btoa('matt:app-password')}`;
     expect(calls).toEqual([
-      { method: 'REPORT', url: URL_, auth: `Basic ${btoa('matt:app-password')}`, depth: '1' },
+      { method: 'PROPFIND', url: URL_, auth, depth: '1' },
+      { method: 'REPORT', url: URL_, auth, depth: '1' },
     ]);
 
     const row = feedRow(db, 'family')!;
@@ -266,8 +322,46 @@ describe('a feed backed by CalDAV', () => {
     const soccer = events.find((e) => e.title.startsWith('Soccer'))!;
     expect(soccer.days).toEqual(['2026-08-29']);
     expect(soccer.start_label).toBe('1:00 PM');
+    expect(soccer.calendar).toEqual({ name: 'family', color: '#2e7d32' });
     const camp = events.find((e) => e.title === 'Church camp')!;
     expect(camp.days).toEqual(['2026-08-29', '2026-08-30', '2026-08-31']);
+    db.close();
+  });
+
+  test('the calendar home: every event calendar, each in its own colour; tasks skipped', async () => {
+    configureCalDav();
+    process.env.BURROW_CAL_FAMILY_CALDAV_URL = HOME;
+    const calls: Call[] = [];
+    fakeNextcloud(calls);
+    const db = freshDb('caldav-home');
+    seedFeeds(db, NOW);
+    expect((await tick(db, NOW))[0]).toEqual({ feed: 'family', result: 'synced', events: 5 });
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+      `PROPFIND ${HOME}`,
+      `REPORT ${URL_}`,
+      `REPORT ${HOME}work/`,
+    ]);
+    const events = eventsBetween(db, '2026-08-29', '2026-09-30');
+    expect(events.find((e) => e.title === 'Standup')!.calendar).toEqual({ name: 'work', color: '#f4511e' });
+    db.close();
+  });
+
+  test('EXCLUDE and CALENDARS pick which calendars a feed reads', async () => {
+    configureCalDav();
+    process.env.BURROW_CAL_FAMILY_CALDAV_URL = HOME;
+    process.env.BURROW_CAL_FAMILY_CALDAV_EXCLUDE = 'Work';
+    const calls: Call[] = [];
+    fakeNextcloud(calls);
+    const db = freshDb('caldav-exclude');
+    seedFeeds(db, NOW);
+    await tick(db, NOW);
+    expect(calls.map((c) => c.url)).toEqual([HOME, URL_]);
+
+    delete process.env.BURROW_CAL_FAMILY_CALDAV_EXCLUDE;
+    process.env.BURROW_CAL_FAMILY_CALDAV_CALENDARS = 'work';
+    calls.length = 0;
+    await tick(db, NOW + 10 * 60 * 1000);
+    expect(calls.map((c) => c.url)).toEqual([HOME, `${HOME}work/`]);
     db.close();
   });
 

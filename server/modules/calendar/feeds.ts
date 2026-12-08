@@ -127,7 +127,12 @@ function caldavFor(id: CalendarFeedId): { url: string; config: CalDavConfig | nu
   if (!url) return null;
   const username = envValue(userName);
   const password = envValue(passwordName);
-  return { url, config: username && password ? { url, username, password } : null };
+  const list = (name: string) =>
+    (envValue(name) ?? '').split(',').map((part) => part.trim()).filter(Boolean);
+  const feed = id.toUpperCase();
+  const include = list(`BURROW_CAL_${feed}_CALDAV_CALENDARS`);
+  const exclude = list(`BURROW_CAL_${feed}_CALDAV_EXCLUDE`);
+  return { url, config: username && password ? { url, username, password, include, exclude } : null };
 }
 
 export function pollMs(): number {

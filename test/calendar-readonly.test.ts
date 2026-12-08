@@ -439,8 +439,8 @@ describe('two talkers: google.ts reads, write/writer.ts writes, and nothing else
   };
 
   test('every method in the module is a literal; outside the writer the only non-GET is the token POST', () => {
-    // REPORT is CalDAV's calendar-query: a read, the only verb caldav.ts holds.
-    expect(methodsOutsideWriter(code())).toEqual(['caldav.ts: REPORT', 'google.ts: POST']);
+    // PROPFIND (list calendars) and REPORT (calendar-query) are CalDAV reads: the only verbs caldav.ts holds.
+    expect(methodsOutsideWriter(code())).toEqual(['caldav.ts: PROPFIND', 'caldav.ts: REPORT', 'google.ts: POST']);
     expect(methodsOutsideWriter([{ path: 'sync.ts', body: 'request(u, { method: verb })' }])).toEqual(['sync.ts: non-literal verb']);
     expect(methodsOutsideWriter([{ path: 'sync.ts', body: "request(u, { method: 'PATCH' })" }])).toEqual(['sync.ts: PATCH']);
     // Review finding 9: the `{ method }` shorthand carries a verb from elsewhere and is no literal.
