@@ -350,7 +350,22 @@ const routes: BurrowModule['routes'] = [
     } },
 ];
 // Each list carries her Burrow Koin for the home board (koin-wall.ts): her balance and her newest row only when it is an earn.
-function board(db: DB, at = Date.now()) { const day = dayOf(at); return { day, current_part: currentPart(at), lists: namePeople(db, family(db), null).filter(p => p.role === 'member').map(({ id, name, glyph }) => ({ id, name, glyph, items: listFor(db, id, day, at, true), koin: koinBoardOf(db, id) })) }; }
+/** `BURROW_WALL_ADULT_TASKS=on`: grown-ups with something on their list today join the wall's Tasks card. */
+export function wallAdultTasks(env: Record<string, string | undefined> = process.env): boolean {
+  return /^(on|1|true|yes)$/i.test((env.BURROW_WALL_ADULT_TASKS ?? '').trim());
+}
+/**
+ * The wall's Tasks card: every kid. With `BURROW_WALL_ADULT_TASKS=on`, then
+ * each grown-up who has something on their list today (the same rule the
+ * parents' family view uses), for a house where the adults share the chores.
+ */
+function board(db: DB, at = Date.now()) {
+  const day = dayOf(at);
+  const all = namePeople(db, family(db), null).map(({ id, name, glyph, role }) => ({ id, name, glyph, role, items: listFor(db, id, day, at, true) }));
+  const adults = wallAdultTasks();
+  const listed = [...all.filter(p => p.role === 'member'), ...all.filter(p => adults && p.role !== 'member' && p.items.length > 0)];
+  return { day, current_part: currentPart(at), lists: listed.map(({ id, name, glyph, items }) => ({ id, name, glyph, items, koin: koinBoardOf(db, id) })) };
+}
 async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
   if (ctx.method === 'GET' && ctx.subPath === '/today')
     return json(board(ctx.db));
