@@ -792,3 +792,46 @@
       touches nothing else. If a theme needs a layout change, the design
       is wrong, not the theme.
    ============================================================ */
+
+/* ============================================================
+   HOLIDAY DECORATIONS (client/src/wall/holidays/): the drifting
+   pieces, card trim, visitors and the day's hidden find. Decoration
+   only, never text. --deco-sil paints silhouettes on the ground.
+   ============================================================ */
+:root {
+  --deco-1: var(--gold);
+  --deco-2: var(--on-bg);
+  --deco-3: var(--accent);
+  --deco-4: var(--on-bg-2);
+  --deco-ink: var(--bg-2);
+  --deco-sil: var(--on-bg);
+  --deco-web: var(--on-bg-3);
+  --deco-rb-1: #e0505a;
+  --deco-rb-2: #f2c14e;
+  --deco-rb-3: #5fbf6a;
+  --deco-rb-4: #4f8fe0;
+}
+:root[data-theme^="christmas"] {
+  --deco-1: #f7f3ec; --deco-2: #2f7a3d; --deco-3: #c8283a; --deco-4: #e8c46a; --deco-sil: #f4ead8;
+}
+:root[data-theme="halloween"] {
+  --deco-1: #e8731c; --deco-2: #4f7a2a; --deco-3: #f4efe6; --deco-4: #c75a12; --deco-ink: #1a0f1f; --deco-sil: #e9dcc6; --deco-web: #8a7a6a;
+}
+:root[data-theme="independence"] {
+  --deco-1: #c8283a; --deco-2: #f4f1ea; --deco-3: #3a5ba8; --deco-4: #e8c46a; --deco-sil: #f4f1ea;
+}
+:root[data-theme="valentine"] {
+  --deco-1: #e0506e; --deco-2: #f4a6b8; --deco-3: #fbe9ee; --deco-4: #b8324f; --deco-sil: #fbe9ee;
+}
+:root[data-theme="stpatrick"] {
+  --deco-1: #3fae5a; --deco-2: #9bd77a; --deco-3: #e6b422; --deco-4: #2e7d43; --deco-sil: #eef6e6;
+}
+:root[data-theme="easter"] {
+  --deco-1: #f2b5c8; --deco-2: #a9cdf0; --deco-3: #f4dd7a; --deco-4: #c9b3ec; --deco-sil: #fbf6ee;
+}
+:root[data-theme="thanksgiving"] {
+  --deco-1: #d9772b; --deco-2: #a8382a; --deco-3: #d9a62b; --deco-4: #6b4226; --deco-sil: #f2e6d2;
+}
+:root[data-theme="newyear"] {
+  --deco-1: #e8c46a; --deco-2: #dfe3ea; --deco-3: #e88aa6; --deco-4: #8fb8e8; --deco-sil: #f4efe6;
+}

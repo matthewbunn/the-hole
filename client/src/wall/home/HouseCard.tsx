@@ -1,3 +1,4 @@
+import { decorVisit } from '../holidays/HolidayDecor.tsx';
 import { useState } from 'react';
 import { api, type PetCareBlock, type PetCareItem, type TonightBlock, type TonightItem } from '../../api.ts';
 import { houseClock } from './header.ts';
@@ -46,7 +47,11 @@ export function HouseCard({ care, tonight, now, reload }: {
     setBusy(key);
     try {
       if (item.undo_id) await api.panelPetCareUndo(item.undo_id);
-      else await api.panelPetCare(pet.id, item.id);
+      else {
+        // The dog trots across the foot of the wall when its walk is marked.
+        if (/walk/i.test(item.label) || item.id === 'walk') decorVisit('dog');
+        await api.panelPetCare(pet.id, item.id);
+      }
     } catch { /* the next read shows the truth */ }
     setBusy(null);
     reload?.();
