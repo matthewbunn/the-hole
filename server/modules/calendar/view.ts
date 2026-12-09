@@ -44,10 +44,17 @@ type EventRecord = {
   end_at: number | null;
   start_date: string | null;
   end_date: string | null;
+  calendar_name?: string | null;
+  calendar_color?: string | null;
 };
 
 const EVENT_COLUMNS =
-  'id, feed_id, title, location, all_day, start_at, end_at, start_date, end_date';
+  'id, feed_id, title, location, all_day, start_at, end_at, start_date, end_date, calendar_name, calendar_color';
+
+/** The CalDAV source calendar, only when the row has one. */
+function sourceOf(row: EventRecord): Pick<CalendarEvent, 'calendar'> {
+  return row.calendar_name ? { calendar: { name: row.calendar_name, color: row.calendar_color ?? null } } : {};
+}
 
 /** One stored row as the contract's event, with its local days worked out. */
 export function toEvent(row: EventRecord, zone = tz()): CalendarEvent {
@@ -67,6 +74,7 @@ export function toEvent(row: EventRecord, zone = tz()): CalendarEvent {
       days: allDayDays(startDate, endDate),
       start_label: null,
       end_label: null,
+      ...sourceOf(row),
     };
   }
   const startAt = row.start_at!;
@@ -84,6 +92,7 @@ export function toEvent(row: EventRecord, zone = tz()): CalendarEvent {
     days: timedDays(startAt, endAt, zone),
     start_label: clockLabel(startAt, zone),
     end_label: clockLabel(endAt, zone),
+    ...sourceOf(row),
   };
 }
 

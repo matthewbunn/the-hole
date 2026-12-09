@@ -166,6 +166,8 @@
   background-color: var(--cal-work);
   background-image: repeating-linear-gradient(90deg, color-mix(in srgb, var(--surface) 16%, transparent) 0 6px, transparent 6px 12px);
 }
+/* Darkened toward ink so the cream title stays readable on any calendar colour, yellow included. */
+.wall-month-bar.has-source:not(.is-past) { background-color: color-mix(in srgb, var(--cal-source) 68%, var(--ink)); background-image: none; }
 .wall-month-bar.is-past { background-color: var(--surface-3); color: var(--ink-2); box-shadow: inset 6px 0 0 var(--cal-family); }
 /* A bar that runs on from last week or into next week loses its rounded end and carries an arrow. */
 .wall-month-bar.runs-in { margin-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
@@ -183,6 +185,9 @@
 .wall-month-chip::before { content: ''; flex: none; width: 5px; border-radius: 3px; background-color: var(--cal-family); }
 .wall-month-chip.is-work::before { background-color: transparent; background-image: repeating-linear-gradient(180deg, var(--cal-work) 0 5px, transparent 5px 9px); }
 .wall-month-chip span { min-width: 0; overflow-wrap: anywhere; }
+/* A Nextcloud calendar's own colour (`--cal-source`, set from data): a solid bar in that colour, work or not. */
+.wall-month-chip.has-source::before { width: 7px; background-color: var(--cal-source); background-image: none; }
+.wall-month-list.is-other .wall-month-chip.has-source::before { background-color: var(--cal-source); background-image: none; }
 .wall-month-chip time { margin-right: 6px; color: var(--gold-ink); font-size: 20px; font-weight: 700; white-space: nowrap; font-variant-numeric: lining-nums; }
 /* a timed event a week or longer: its dates beside its first day's start or its last day's end, in the time's own face */
 .wall-month-chip .wall-month-dates { font-weight: 600; }
@@ -253,6 +258,7 @@
 .wall-month-foot { flex: none; display: flex; align-items: center; gap: 30px; height: 40px; margin-top: 8px; color: var(--on-bg-2); font-size: 21px; white-space: nowrap; }
 .wall-month-foot > span { display: flex; align-items: center; gap: 10px; }
 .wall-month-key-family { width: 8px; height: 28px; border-radius: 3px; background-color: var(--on-cal-family); }
+.wall-month-key-source { width: 22px; height: 22px; border-radius: 50%; background-color: var(--cal-source); box-shadow: 0 0 0 2px var(--on-ground-muted); }
 .wall-month-key-work { width: 8px; height: 28px; border-radius: 3px; background-image: repeating-linear-gradient(180deg, var(--on-cal-work) 0 5px, transparent 5px 9px); }
 .wall-month-key-bar { width: 46px; height: 22px; border-radius: 6px; background-color: var(--on-cal-family); }
 .wall-month-foot .wall-month-case { width: 28px; height: 28px; margin: 0; stroke: var(--on-cal-work); }

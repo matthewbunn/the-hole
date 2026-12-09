@@ -250,6 +250,22 @@ export function calendarHealth(feeds: readonly CalendarFeed[], zone: string): Ca
  */
 export type KeptState = 'kept' | 'before' | 'after' | 'unread' | 'unknown';
 
+/** A Nextcloud calendar's colour, only when it is a plain `#rrggbb` (the server checks it too). */
+export function sourceColor(event: { calendar?: { color: string | null } | null }): string | null {
+  const color = event.calendar?.color ?? null;
+  return color && /^#[0-9a-f]{6}$/.test(color) ? color : null;
+}
+
+/** The Nextcloud calendars this month shows, by name, each with its colour, in first-seen order. */
+export function monthSources(events: readonly { calendar?: { name: string; color: string | null } | null }[]): { name: string; color: string }[] {
+  const seen = new Map<string, string>();
+  for (const event of events) {
+    const color = sourceColor(event);
+    if (event.calendar && color && !seen.has(event.calendar.name)) seen.set(event.calendar.name, color);
+  }
+  return [...seen].map(([name, color]) => ({ name, color }));
+}
+
 export type MonthChip = {
   id: string;
   title: string;
@@ -261,6 +277,8 @@ export type MonthChip = {
   /** A timed event a week or longer, on its first and last day: its dates beside its time. Otherwise null. */
   dates: string | null;
   work: boolean;
+  /** The colour of the Nextcloud calendar it came from, or null (Google: the feed's own colour). */
+  color: string | null;
   /** Today, and already over: struck, listed last, folded first. */
   done: boolean;
 };
@@ -269,6 +287,8 @@ export type MonthBar = {
   id: string;
   title: string;
   work: boolean;
+  /** The colour of the Nextcloud calendar it came from, or null. */
+  color: string | null;
   /** 0 to 6: the columns this week the bar lies across. */
   from: number;
   to: number;
@@ -335,6 +355,8 @@ export type MonthModel = {
    * wall-kit ISC-16, match.ts `workOf`); null when it names nobody.
    */
   workPerson: string | null;
+  /** The Nextcloud calendars shown this month, each with its colour, for the key under the grid. */
+  sources: { name: string; color: string }[];
   /** The words a quiet week says: a quiet week is only quiet when the newest read succeeded and the calendar is fresh. */
   quietWords: string;
   /** The newest read failed or the calendar is not fresh: a day with nothing drawn is not known to be empty. */
@@ -416,6 +438,7 @@ export function buildMonth({ cursor, data, kept, now, failed }: MonthInput): Mon
         id: event.id,
         title: event.title,
         work: event.feed === 'work',
+        color: sourceColor(event),
         from,
         to,
         lane,
@@ -440,12 +463,13 @@ export function buildMonth({ cursor, data, kept, now, failed }: MonthInput): Mon
         title: event.title,
         ...chipTime(event, day),
         work: event.feed === 'work',
+        color: sourceColor(event),
         done: isToday && eventDone(event, now),
       }));
       // Today lists what is still to come first; what is over goes last, struck, and folds first.
       if (isToday) timed.sort((a, b) => Number(a.done) - Number(b.done));
       const spilled = (overflow.get(day) ?? []).map((event): MonthChip => ({
-        id: event.id, title: event.title, time: 'All day', dates: longDates(event), work: event.feed === 'work', done: false,
+        id: event.id, title: event.title, time: 'All day', dates: longDates(event), work: event.feed === 'work', color: sourceColor(event), done: false,
       }));
       const top = bars.reduce((lane, bar) => (bar.from <= column && bar.to >= column ? Math.max(lane, bar.lane) : lane), -1);
       return {
@@ -505,6 +529,7 @@ export function buildMonth({ cursor, data, kept, now, failed }: MonthInput): Mon
     status: monthStatus({ key: MONTHS[cursor.month]!, data: data && data.month === key ? data : null, failed, ownDays, window, health }),
     work: (data?.work_label ?? '').trim() || 'Work',
     workPerson: data && data.month === key ? workOf(data, 'work:') : null,
+    sources: monthSources(events),
     quietWords: health?.fresh && !failed ? 'A quiet week: nothing on the calendar' : 'Not sure about this week: the wall cannot tell what is on',
     unsure: !(health?.fresh && !failed),
   };
@@ -669,7 +694,7 @@ export function capLanes(week: MonthWeek, lanes: number): MonthWeek {
     days: week.days.map((cell) => ({
       ...cell,
       chips: [
-        ...moved.filter((bar) => covers(bar, cell.column)).map((bar): MonthChip => ({ id: bar.id, title: bar.title, time: 'All day', dates: bar.dates ?? null, work: bar.work, done: false })),
+        ...moved.filter((bar) => covers(bar, cell.column)).map((bar): MonthChip => ({ id: bar.id, title: bar.title, time: 'All day', dates: bar.dates ?? null, work: bar.work, color: bar.color, done: false })),
         ...cell.chips,
       ],
       listRow: bars.reduce((row, bar) => (covers(bar, cell.column) ? Math.max(row, bar.lane + 1) : row), 0),

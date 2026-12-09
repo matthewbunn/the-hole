@@ -226,6 +226,10 @@ export const calendar: BurrowModule = {
     },
     ...laneList(wallEvents, wallEvents.MIGRATIONS),
     ...laneList(countdowns, countdowns.MIGRATIONS),
+    {
+      name: 'calendar/004_source_calendar.sql',
+      sql: readFileSync(join(import.meta.dir, '004_source_calendar.sql'), 'utf8'),
+    },
   ],
   routes: [
     { method: 'GET', path: '/state', scope: 'calendar:read', handler: (ctx) => stateView(ctx.db, nowMs(), { viewerId: actorPerson(ctx.actor) }) },

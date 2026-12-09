@@ -1114,6 +1114,11 @@ export type CalendarEvent = {
    * on an event the wall did not add (run ISA wall-kit, ISC-62).
    */
   added_by?: { name: string } | null;
+  /**
+   * The source calendar inside a CalDAV feed (Nextcloud), with the colour the
+   * family chose for it there; absent or null on a Google event.
+   */
+  calendar?: { name: string; color: string | null } | null;
 };
 /** One countdown on the wall (run ISA wall-kit F4). */
 export type CalendarCountdown = {
