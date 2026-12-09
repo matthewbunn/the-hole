@@ -1,0 +1,99 @@
+/* The wall's settings menu (settings/WallSettings.tsx). */
+.wall-settings-gear {
+  position: absolute; right: 0; bottom: 0; width: 64px; height: 64px; z-index: 45;
+  display: grid; place-items: center; padding: 0; border: 0; background: none;
+  color: var(--on-bg-3); opacity: .45; cursor: pointer;
+}
+.wall-settings-gear:focus-visible { outline: 3px solid var(--on-accent); outline-offset: -6px; opacity: 1; }
+.wall-settings-layer { position: absolute; inset: 0; z-index: 115; }
+.wall-settings-scrim { position: absolute; inset: 0; background: var(--backdrop); }
+.wall-settings-pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.wall-settings-nopin {
+  width: 760px; padding: 40px 48px; background: var(--surface); color: var(--ink);
+  border: 3px solid var(--line); border-radius: 18px; display: flex; flex-direction: column; gap: 18px; align-items: flex-start;
+}
+.wall-settings-nopin h2 { margin: 0; font-size: 34px; }
+.wall-settings-nopin p { margin: 0; font-size: 24px; color: var(--ink-2); }
+
+.wall-settings-sheet {
+  position: absolute; left: 120px; top: 70px; width: 1680px; height: 940px;
+  display: grid; grid-template-columns: 400px 1fr; overflow: hidden;
+  background: var(--surface); color: var(--ink); border: 3px solid var(--line); border-radius: 18px; box-shadow: var(--shadow);
+}
+.wall-settings-nav { display: flex; flex-direction: column; padding: 28px 0; background: var(--surface-2); border-right: 2px solid var(--line-soft); }
+.wall-settings-nav h1 { margin: 0 32px 22px; font-size: 30px; letter-spacing: .3em; text-transform: uppercase; color: var(--gold-ink); }
+.wall-settings-nav button {
+  height: 72px; padding: 0 32px; border: 0; border-left: 6px solid transparent; background: none; text-align: left;
+  font: inherit; font-size: 26px; color: var(--ink); cursor: pointer;
+}
+.wall-settings-nav button[aria-current="page"] { background: var(--surface); border-left-color: var(--accent); font-weight: 700; }
+.wall-settings-lockline { margin-top: auto; padding: 0 32px; font-size: 20px; color: var(--ink-2); }
+
+.wall-settings-main { position: relative; padding: 36px 48px; overflow: hidden; }
+.wall-settings-main h2 { margin: 0 0 6px; font-size: 36px; }
+.wall-settings-sub { margin: 0 0 24px; font-size: 22px; color: var(--ink-2); }
+.wall-settings-close {
+  position: absolute; right: 28px; top: 24px; width: 72px; height: 72px; border-radius: 50%;
+  border: 2px solid var(--line); background: var(--surface-2); color: var(--ink); cursor: pointer;
+  display: grid; place-items: center; padding: 0;
+}
+.wall-settings-colhead, .wall-settings-row { display: grid; grid-template-columns: 88px 1fr 300px 128px; gap: 18px; align-items: center; }
+.wall-settings-colhead { padding-bottom: 8px; border-bottom: 2px solid var(--line-soft); font-size: 20px; letter-spacing: .2em; text-transform: uppercase; color: var(--ink-2); }
+.wall-settings-colhead.is-servers, .wall-settings-row.is-server { grid-template-columns: 300px 1fr 128px; }
+.wall-settings-row { min-height: 92px; border-bottom: 1.5px solid var(--surface-3); font-size: 26px; }
+.wall-settings-row.is-pet { grid-template-columns: 88px 1fr; border-bottom: 0; margin-bottom: 12px; }
+.wall-settings-row.is-arr { grid-template-columns: 140px 1fr 300px; }
+.wall-settings-icon {
+  width: 72px; height: 72px; border-radius: 14px; border: 2px solid var(--line-soft); background: var(--surface-2);
+  font-size: 36px; cursor: pointer; padding: 0;
+}
+.wall-settings-field {
+  height: 64px; padding: 0 18px; border: 2px solid var(--line-soft); border-radius: 10px; background: var(--surface);
+  font: inherit; font-size: 26px; color: var(--ink); text-align: left; cursor: text;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.wall-settings-field[data-empty="true"] { color: var(--ink-2); font-style: italic; }
+.wall-settings-step { display: flex; align-items: center; gap: 10px; }
+.wall-settings-step button {
+  width: 64px; height: 64px; border-radius: 10px; border: 2px solid var(--line-soft); background: var(--surface-2);
+  font-size: 30px; color: var(--ink); cursor: pointer;
+}
+.wall-settings-step span { min-width: 130px; text-align: center; font-size: 24px; }
+.wall-settings-del {
+  height: 64px; border-radius: 10px; border: 2px solid var(--accent); background: var(--surface);
+  font: inherit; font-size: 22px; font-weight: 700; color: var(--accent-ink); cursor: pointer;
+}
+.wall-settings-add {
+  margin-top: 20px; height: 72px; width: 360px; border-radius: 12px; border: 2px dashed var(--line); background: none;
+  font: inherit; font-size: 26px; font-weight: 700; color: var(--gold-ink); cursor: pointer;
+}
+.wall-settings-key { font-size: 20px; color: var(--ink-2); }
+.wall-settings-key[data-on="true"] { color: var(--accent-2); font-weight: 700; }
+.wall-settings-actions { position: absolute; right: 48px; bottom: 36px; display: flex; gap: 16px; }
+.wall-settings-btn {
+  min-height: 72px; padding: 0 32px; border-radius: 14px; border: 2px solid var(--line); background: var(--surface-2);
+  font: inherit; font-size: 26px; font-weight: 700; color: var(--ink); cursor: pointer;
+}
+.wall-settings-btn.is-go { background: var(--accent-2); border-color: var(--accent-2); color: var(--surface); }
+.wall-settings-btn:disabled { background: var(--disabled-bg); border-color: var(--disabled-line); color: var(--disabled-ink); cursor: default; }
+.wall-settings-note { position: absolute; left: 48px; bottom: 50px; margin: 0; font-size: 24px; font-weight: 700; color: var(--accent-2); }
+.wall-settings-toggle {
+  display: flex; align-items: center; gap: 24px; width: 100%; min-height: 104px; padding: 0 8px;
+  border: 0; border-bottom: 1.5px solid var(--surface-3); background: none; text-align: left; font: inherit; color: var(--ink); cursor: pointer;
+}
+.wall-settings-toggle b { display: block; font-size: 26px; }
+.wall-settings-toggle small { display: block; font-size: 21px; color: var(--ink-2); }
+.wall-settings-switch { flex: none; position: relative; width: 96px; height: 52px; border-radius: 26px; background: var(--surface-3); border: 2px solid var(--line-soft); }
+.wall-settings-switch span { position: absolute; top: 4px; left: 4px; width: 40px; height: 40px; border-radius: 50%; background: var(--surface); box-shadow: var(--shadow-sm); }
+.wall-settings-toggle[aria-pressed="true"] .wall-settings-switch { background: var(--accent-2); border-color: var(--accent-2); }
+.wall-settings-toggle[aria-pressed="true"] .wall-settings-switch span { left: 48px; }
+
+/* The keyboard over the sheet's foot. */
+.wall-settings-type {
+  position: absolute; left: 76px; right: 76px; bottom: 12px; z-index: 2; padding: 16px 0 12px;
+  background: var(--surface-2); border: 3px solid var(--line); border-radius: 18px; box-shadow: var(--shadow);
+  display: flex; flex-direction: column; align-items: center;
+}
+.wall-settings-typed { display: flex; align-items: center; gap: 16px; width: calc(100% - 48px); margin-bottom: 12px; }
+.wall-settings-typed span { flex: none; font-size: 22px; color: var(--ink-2); }
+.wall-settings-typed b { flex: 1; min-width: 0; padding: 12px 18px; border-radius: 10px; background: var(--surface); border: 2px solid var(--line-soft); font-size: 28px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

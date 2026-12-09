@@ -329,6 +329,7 @@ describe('the Perch letter half and schema', () => {
       'map_dog_sightings',
       'map_entities',
       'map_pet_care',
+      'map_settings',
       'map_spells',
       'media',
       'module_grants',

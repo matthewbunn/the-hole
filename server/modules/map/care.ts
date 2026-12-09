@@ -86,11 +86,25 @@ export function petsPath(): string {
 }
 
 let override: PetConfig[] | null = null;
+
+/** The pets saved from the wall's settings menu, when any (map_settings 'pets'). */
+function settingsPets(db: DB): PetConfig[] | null {
+  try {
+    const row = db.query<{ value: string }, []>("SELECT value FROM map_settings WHERE key = 'pets'").get();
+    return row ? parsePets({ pets: JSON.parse(row.value) }) : null;
+  } catch {
+    return null;
+  }
+}
 /** Tests: use these pets instead of the file (null to read the file again). */
 export function setPetsForTest(pets: PetConfig[] | null): void { override = pets; }
 
-export function readPets(): PetConfig[] {
+export function readPets(db?: DB): PetConfig[] {
   if (override) return override;
+  if (db) {
+    const row = settingsPets(db);
+    if (row) return row;
+  }
   const path = petsPath();
   if (!existsSync(path)) return [];
   try {
@@ -104,7 +118,7 @@ type CareRow = { id: string; pet: string; item: string; at: string; via: 'wall' 
 
 /** The care block the wall draws, or undefined when no pets are set up. */
 export function panelCare(db: DB, today: Date = new Date()): PetCareBlock | undefined {
-  const pets = readPets();
+  const pets = readPets(db);
   if (!pets.length) return undefined;
   const last = db.query<CareRow, [string, string]>(
     'SELECT id, pet, item, at, via, by_user FROM map_pet_care WHERE pet = ? AND item = ? ORDER BY at DESC, id DESC LIMIT 1',
@@ -129,8 +143,8 @@ export function panelCare(db: DB, today: Date = new Date()): PetCareBlock | unde
   };
 }
 
-function careItem(pet: unknown, item: unknown): { pet: PetConfig; item: CareItemConfig } {
-  const p = readPets().find((x) => x.id === pet);
+function careItem(db: DB, pet: unknown, item: unknown): { pet: PetConfig; item: CareItemConfig } {
+  const p = readPets(db).find((x) => x.id === pet);
   const i = p?.care.find((x) => x.id === item);
   if (!p || !i) throw notFound('no such pet care item');
   return { pet: p, item: i };
@@ -138,7 +152,7 @@ function careItem(pet: unknown, item: unknown): { pet: PetConfig; item: CareItem
 
 /** Record one tap. `byUser` is the signed-in person, or null at the wall. */
 export function markCare(db: DB, petId: unknown, itemId: unknown, via: 'wall' | 'portal', byUser: string | null): CareRow {
-  const { pet, item } = careItem(petId, itemId);
+  const { pet, item } = careItem(db, petId, itemId);
   const row: CareRow = { id: rid('pc'), pet: pet.id, item: item.id, at: now(), via, by_user: byUser };
   db.query('INSERT INTO map_pet_care (id, pet, item, at, via, by_user) VALUES (?, ?, ?, ?, ?, ?)')
     .run(row.id, row.pet, row.item, row.at, row.via, row.by_user);

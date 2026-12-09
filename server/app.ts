@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { downServers } from './health.ts';
+import { readSettings, settingsPin } from './modules/map/settings.ts';
 import { ankiMark } from './modules/scriptorium/anki-state.ts';
 import { studySwitched } from './modules/scriptorium/study/state.ts';
 import { join } from 'node:path';
@@ -352,7 +353,7 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
         scopes: actor.scopes,
       }),
       season: houseSeason(db, { userId: id, family: role !== 'guest', today: new Date() }),
-      branding: readBranding(),
+      branding: houseBranding(db),
       ...(impersonating ? { impersonating } : {}),
     });
   }
@@ -377,7 +378,7 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
     }
     // The wall belongs to the house, not a guest surface: it wears the house season.
     const season = houseSeason(db, { userId: null, family: true, today });
-    return json({ today: today.toISOString(), tz: houseTimeZone(), season, branding: readBranding(), down: downServers(), blocks });
+    return json({ today: today.toISOString(), tz: houseTimeZone(), season, branding: houseBranding(db), down: downServers(), settings: { pin: settingsPin() !== null }, blocks });
   }
 
   if (path.startsWith('/api/panel/m/')) {
@@ -700,4 +701,11 @@ export function staticFile(path: string, clientRoot = CLIENT_DIST, theme: () => 
       ...(ext === '.html' ? { vary: 'Cookie' } : {}),
     },
   });
+}
+
+/** The family config's branding, with the name saved from the wall's settings menu, when any. */
+function houseBranding(db: DB) {
+  const saved = readSettings(db).house_name;
+  const branding = readBranding();
+  return saved ? { ...branding, houseName: saved } : branding;
 }

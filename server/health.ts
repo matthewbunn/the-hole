@@ -83,6 +83,23 @@ export function downServers(): string[] {
 export function startHealthChecks(raw = process.env.BURROW_HEALTH_CHECKS): void {
   configureHealthChecks(raw);
   if (!checks.length || timer) return;
+  startLoop();
+}
+
+/** Point the checks somewhere new (the wall's settings menu) and keep the loop running while any remain. */
+export function useHealthChecks(list: readonly HealthCheck[] | undefined, fallback = process.env.BURROW_HEALTH_CHECKS): void {
+  const raw = list ? list.map((c) => `${c.name}=${c.url}`).join(',') : fallback;
+  configureHealthChecks(raw);
+  if (!checks.length) {
+    if (timer) clearInterval(timer);
+    timer = null;
+    return;
+  }
+  if (!timer) startLoop();
+  else void runHealthChecks();
+}
+
+function startLoop(): void {
   void runHealthChecks();
   timer = setInterval(() => void runHealthChecks(), INTERVAL_MS);
   timer.unref?.();

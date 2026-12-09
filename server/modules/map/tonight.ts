@@ -39,8 +39,12 @@ let fetcher: Fetch = (url, init) => fetch(url, init);
 let cache: { at: number; block: TonightBlock } | null = null;
 let inflight: Promise<void> | null = null;
 
+/** Addresses saved from the wall's settings menu win over .env (the keys always come from .env). */
+let urlOverride: { sonarr_url?: string; radarr_url?: string } = {};
+
 function arr(prefix: 'SONARR' | 'RADARR'): Arr | null {
-  const url = process.env[`BURROW_${prefix}_URL`]?.trim().replace(/\/+$/, '');
+  const saved = prefix === 'SONARR' ? urlOverride.sonarr_url : urlOverride.radarr_url;
+  const url = (saved ?? process.env[`BURROW_${prefix}_URL`])?.trim().replace(/\/+$/, '');
   const key = process.env[`BURROW_${prefix}_KEY`]?.trim();
   return url && key && /^https?:\/\//i.test(url) ? { url, key } : null;
 }
@@ -124,7 +128,11 @@ export async function refreshTonight(today: Date = new Date()): Promise<void> {
 }
 
 /** The block the wall draws; starts a refresh in the background when the list is stale. */
-export function panelTonight(today: Date = new Date()): TonightBlock | undefined {
+export function panelTonight(today: Date = new Date(), saved: { sonarr_url?: string; radarr_url?: string } = {}): TonightBlock | undefined {
+  if (saved.sonarr_url !== urlOverride.sonarr_url || saved.radarr_url !== urlOverride.radarr_url) {
+    urlOverride = { sonarr_url: saved.sonarr_url, radarr_url: saved.radarr_url };
+    cache = null;
+  }
   if (!tonightConfigured()) return undefined;
   if ((!cache || Date.now() - cache.at > REFRESH_MS) && !inflight) {
     inflight = refreshTonight(today).finally(() => { inflight = null; });
@@ -137,4 +145,5 @@ export function setTonightFetch(f: Fetch | null): void {
   fetcher = f ?? ((url, init) => fetch(url, init));
   cache = null;
   inflight = null;
+  urlOverride = {};
 }
