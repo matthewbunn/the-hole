@@ -66,7 +66,7 @@ describe('wall settings menu', () => {
     setPetsForTest(null);
     const a = app();
     const token = await unlocked(a);
-    await post(a, 'save', { token, patch: { pets: [{ name: 'Casper', icon: '🐶', care: [{ label: 'Fed', icon: null, every_hours: 12 }, { label: 'Meds', icon: '💊', every_hours: 24 }] }] } });
+    await post(a, 'save', { token, patch: { pets: [{ name: 'Buddy', icon: '🐶', care: [{ label: 'Fed', icon: null, every_hours: 12 }, { label: 'Meds', icon: '💊', every_hours: 24 }] }] } });
     expect(panelCare(a.db)!.pets[0]!.items.map((i) => i.id)).toEqual(['fed', 'meds']);
   });
 

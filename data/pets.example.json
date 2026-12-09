@@ -1,7 +1,7 @@
 {
   "pets": [
     {
-      "name": "Casper",
+      "name": "Buddy",
       "icon": "🐶",
       "care": [
         { "id": "fed", "label": "Fed", "icon": "🍖", "every_hours": 12 },
