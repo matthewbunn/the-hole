@@ -9,6 +9,11 @@ import { HomeAssistantClient, type HAState } from '../server/modules/map/ha.ts';
 import { configureMapHomeAssistant } from '../server/modules/map/index.ts';
 import { seedUsers, userId } from '../server/seed.ts';
 
+// These payloads are captured shapes with the Everyday look; holiday looks would make them depend on the date.
+const holidayLooks = process.env.BURROW_HOLIDAY_LOOKS;
+beforeAll(() => { process.env.BURROW_HOLIDAY_LOOKS = 'off'; });
+afterAll(() => { if (holidayLooks === undefined) delete process.env.BURROW_HOLIDAY_LOOKS; else process.env.BURROW_HOLIDAY_LOOKS = holidayLooks; });
+
 type App = ReturnType<typeof createApp>;
 
 const MAP_ENTITY = 'light.guest_candle';

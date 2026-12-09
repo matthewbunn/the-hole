@@ -259,6 +259,300 @@
   --parch-stain: rgba(150,89,26,.08);
 }
 
+/* ---------------- NEW YEAR · midnight and gold ---------------- */
+/* A holiday look (map/holidays.ts): the Everyday layout, this palette. */
+:root[data-theme="newyear"] {
+  --bg:         #121a3a;
+  --bg-2:       #0c1230;
+
+  --surface:    #f8f3e4;
+  --surface-2:  #efe8d2;
+  --surface-3:  #e3d9bb;
+
+  --line:       #d4b45a;
+  --line-soft:  #cdbf8f;
+
+  --ink:        #1c2a29;
+  --ink-2:      #5c5340;
+  --ink-3:      #7a6f56;
+
+  --on-bg:      #f8f3e4;
+  --on-bg-2:    #d6cfae;
+  --on-bg-3:    #a9a27f;
+  --on-accent:  #e9c766;
+  --on-ok:      #9fd3c0;
+
+  --accent:     #2b3a8c;
+  --accent-ink: #2b3a8c;
+  --accent-2:   #1d5a6b;
+  --gold:       #c9a227;
+  --gold-ink:   #6f5514;
+  --disabled-bg: #e3d9bb;
+  --disabled-ink: #5c5340;
+  --disabled-line: #6f5514;
+  --cal-family:    #1d5a6b;
+  --cal-work:      #2b3a8c;
+  --cal-today:     #2b3a8c;
+  --on-cal-family: #9fd3c0;
+  --on-cal-work:   #e9c766;
+  --on-cal-today:  #e9c766;
+
+  --glow:       rgba(212,180,90,.24);
+  --glow-2:     rgba(43,58,140,.20);
+  --backdrop:   rgba(18,26,58,.78);
+  --shadow:     5px 5px 0 rgba(6,10,28,.5);
+  --shadow-sm:  2px 2px 0 rgba(6,10,28,.5);
+  --candle:      #e9c766;
+  --candle-halo: rgba(233,199,102,.30);
+  --wash:        rgba(233,199,102,.18);
+  --parch-stain: rgba(150,89,26,.08);
+}
+
+/* ---------------- VALENTINE'S · wine and rose ---------------- */
+/* A holiday look (map/holidays.ts): the Everyday layout, this palette. */
+:root[data-theme="valentine"] {
+  --bg:         #4a0f24;
+  --bg-2:       #3a0a1b;
+
+  --surface:    #fbf1ee;
+  --surface-2:  #f4e2df;
+  --surface-3:  #e9cfcc;
+
+  --line:       #e0a35a;
+  --line-soft:  #dcb9a6;
+
+  --ink:        #1c2a29;
+  --ink-2:      #5c5340;
+  --ink-3:      #7a6f56;
+
+  --on-bg:      #fbf1ee;
+  --on-bg-2:    #efb7c4;
+  --on-bg-3:    #c98d9c;
+  --on-accent:  #f2a0b8;
+  --on-ok:      #aada8c;
+
+  --accent:     #a3213f;
+  --accent-ink: #8c1c36;
+  --accent-2:   #6b2a4a;
+  --gold:       #c98a3a;
+  --gold-ink:   #6f4a14;
+  --disabled-bg: #e9cfcc;
+  --disabled-ink: #5c5340;
+  --disabled-line: #6f4a14;
+  --cal-family:    #6b2a4a;
+  --cal-work:      #8c1c36;
+  --cal-today:     #8c1c36;
+  --on-cal-family: #aada8c;
+  --on-cal-work:   #f2a0b8;
+  --on-cal-today:  #f2a0b8;
+
+  --glow:       rgba(224,163,90,.24);
+  --glow-2:     rgba(163,33,63,.20);
+  --backdrop:   rgba(74,15,36,.78);
+  --shadow:     5px 5px 0 rgba(36,5,15,.5);
+  --shadow-sm:  2px 2px 0 rgba(36,5,15,.5);
+  --candle:      #f2a0b8;
+  --candle-halo: rgba(242,160,184,.30);
+  --wash:        rgba(242,160,184,.18);
+  --parch-stain: rgba(150,89,26,.08);
+}
+
+/* ---------------- ST. PATRICK'S · clover and gold ---------------- */
+/* A holiday look (map/holidays.ts): the Everyday layout, this palette. */
+:root[data-theme="stpatrick"] {
+  --bg:         #0f3a1f;
+  --bg-2:       #0b2e18;
+
+  --surface:    #f7f3df;
+  --surface-2:  #ece6c8;
+  --surface-3:  #ded5ad;
+
+  --line:       #d4b03a;
+  --line-soft:  #cfc184;
+
+  --ink:        #1c2a29;
+  --ink-2:      #5c5340;
+  --ink-3:      #7a6f56;
+
+  --on-bg:      #f7f3df;
+  --on-bg-2:    #cfe0b0;
+  --on-bg-3:    #a3b886;
+  --on-accent:  #e8c34a;
+  --on-ok:      #9fe0a8;
+
+  --accent:     #1f6b37;
+  --accent-ink: #1b5e30;
+  --accent-2:   #6b4a14;
+  --gold:       #c9a227;
+  --gold-ink:   #6b5212;
+  --disabled-bg: #ded5ad;
+  --disabled-ink: #5c5340;
+  --disabled-line: #6b5212;
+  --cal-family:    #1b5e30;
+  --cal-work:      #6b4a14;
+  --cal-today:     #6b4a14;
+  --on-cal-family: #9fe0a8;
+  --on-cal-work:   #e8c34a;
+  --on-cal-today:  #e8c34a;
+
+  --glow:       rgba(212,176,58,.24);
+  --glow-2:     rgba(31,107,55,.20);
+  --backdrop:   rgba(15,58,31,.78);
+  --shadow:     5px 5px 0 rgba(5,25,12,.5);
+  --shadow-sm:  2px 2px 0 rgba(5,25,12,.5);
+  --candle:      #e8c34a;
+  --candle-halo: rgba(232,195,74,.30);
+  --wash:        rgba(232,195,74,.18);
+  --parch-stain: rgba(150,89,26,.08);
+}
+
+/* ---------------- EASTER · lavender and spring ---------------- */
+/* A holiday look (map/holidays.ts): the Everyday layout, this palette. */
+:root[data-theme="easter"] {
+  --bg:         #3b2a5c;
+  --bg-2:       #2f2149;
+
+  --surface:    #fbf6ec;
+  --surface-2:  #f1ead9;
+  --surface-3:  #e4dac2;
+
+  --line:       #e6c46a;
+  --line-soft:  #d6c79c;
+
+  --ink:        #1c2a29;
+  --ink-2:      #5c5340;
+  --ink-3:      #7a6f56;
+
+  --on-bg:      #fbf6ec;
+  --on-bg-2:    #d9c8ef;
+  --on-bg-3:    #ab9bc4;
+  --on-accent:  #f2d27a;
+  --on-ok:      #b6e3b0;
+
+  --accent:     #7a3d8f;
+  --accent-ink: #6a3480;
+  --accent-2:   #2f6b5a;
+  --gold:       #c9a227;
+  --gold-ink:   #6f5514;
+  --disabled-bg: #e4dac2;
+  --disabled-ink: #5c5340;
+  --disabled-line: #6f5514;
+  --cal-family:    #2f6b5a;
+  --cal-work:      #6a3480;
+  --cal-today:     #6a3480;
+  --on-cal-family: #b6e3b0;
+  --on-cal-work:   #f2d27a;
+  --on-cal-today:  #f2d27a;
+
+  --glow:       rgba(230,196,106,.24);
+  --glow-2:     rgba(122,61,143,.20);
+  --backdrop:   rgba(59,42,92,.78);
+  --shadow:     5px 5px 0 rgba(26,16,41,.5);
+  --shadow-sm:  2px 2px 0 rgba(26,16,41,.5);
+  --candle:      #f2d27a;
+  --candle-halo: rgba(242,210,122,.30);
+  --wash:        rgba(242,210,122,.18);
+  --parch-stain: rgba(150,89,26,.08);
+}
+
+/* ---------------- FOURTH OF JULY · navy, red and white ---------------- */
+/* A holiday look (map/holidays.ts): the Everyday layout, this palette. */
+:root[data-theme="independence"] {
+  --bg:         #10213f;
+  --bg-2:       #0b1830;
+
+  --surface:    #f8f4ea;
+  --surface-2:  #eee8d8;
+  --surface-3:  #e1d9c2;
+
+  --line:       #d9c27a;
+  --line-soft:  #cdc3a0;
+
+  --ink:        #1c2a29;
+  --ink-2:      #5c5340;
+  --ink-3:      #7a6f56;
+
+  --on-bg:      #f8f4ea;
+  --on-bg-2:    #cfd8ea;
+  --on-bg-3:    #9fabc4;
+  --on-accent:  #f28b82;
+  --on-ok:      #9fd3c0;
+
+  --accent:     #a51f2d;
+  --accent-ink: #9a1d2a;
+  --accent-2:   #1f3f7a;
+  --gold:       #c9a227;
+  --gold-ink:   #6f5514;
+  --disabled-bg: #e1d9c2;
+  --disabled-ink: #5c5340;
+  --disabled-line: #6f5514;
+  --cal-family:    #1f3f7a;
+  --cal-work:      #9a1d2a;
+  --cal-today:     #9a1d2a;
+  --on-cal-family: #9fd3c0;
+  --on-cal-work:   #f28b82;
+  --on-cal-today:  #f28b82;
+
+  --glow:       rgba(217,194,122,.24);
+  --glow-2:     rgba(165,31,45,.20);
+  --backdrop:   rgba(16,33,63,.78);
+  --shadow:     5px 5px 0 rgba(5,12,28,.5);
+  --shadow-sm:  2px 2px 0 rgba(5,12,28,.5);
+  --candle:      #f28b82;
+  --candle-halo: rgba(242,139,130,.30);
+  --wash:        rgba(242,139,130,.18);
+  --parch-stain: rgba(150,89,26,.08);
+}
+
+/* ---------------- THANKSGIVING · walnut and harvest ---------------- */
+/* A holiday look (map/holidays.ts): the Everyday layout, this palette. */
+:root[data-theme="thanksgiving"] {
+  --bg:         #3a2312;
+  --bg-2:       #2d1a0c;
+
+  --surface:    #f8eed8;
+  --surface-2:  #efe1c3;
+  --surface-3:  #e3d0a8;
+
+  --line:       #d9932b;
+  --line-soft:  #cfae7a;
+
+  --ink:        #1c2a29;
+  --ink-2:      #5c5340;
+  --ink-3:      #7a6f56;
+
+  --on-bg:      #f8eed8;
+  --on-bg-2:    #e8c08a;
+  --on-bg-3:    #bf9a68;
+  --on-accent:  #f0a944;
+  --on-ok:      #c7d98c;
+
+  --accent:     #9a3f12;
+  --accent-ink: #8a3810;
+  --accent-2:   #4f5a1f;
+  --gold:       #d9932b;
+  --gold-ink:   #6b4a12;
+  --disabled-bg: #e3d0a8;
+  --disabled-ink: #5c5340;
+  --disabled-line: #6b4a12;
+  --cal-family:    #4f5a1f;
+  --cal-work:      #8a3810;
+  --cal-today:     #8a3810;
+  --on-cal-family: #c7d98c;
+  --on-cal-work:   #f0a944;
+  --on-cal-today:  #f0a944;
+
+  --glow:       rgba(217,147,43,.24);
+  --glow-2:     rgba(154,63,18,.20);
+  --backdrop:   rgba(58,35,18,.78);
+  --shadow:     5px 5px 0 rgba(23,12,4,.5);
+  --shadow-sm:  2px 2px 0 rgba(23,12,4,.5);
+  --candle:      #f0a944;
+  --candle-halo: rgba(240,169,68,.30);
+  --wash:        rgba(240,169,68,.18);
+  --parch-stain: rgba(150,89,26,.08);
+}
+
 /* ---------------- CHRISTMAS · Fireside red ----------------
    Christmas in the Burrow (run ISA christmas-season, F2; D-theme). Three
    looks, one block each, every block self-contained so a sweep that reads one

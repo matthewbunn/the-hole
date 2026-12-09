@@ -327,6 +327,8 @@ function CardsSection({ saved, save }: Omit<SectionProps, 'edit'>) {
         flip={() => void save({ wall_adult_tasks: !(saved.wall_adult_tasks === true) })} />
       <Toggle on={saved.wall_verse === true} label="Verse card instead of pet care" sub="Hides the pet and New tonight card."
         flip={() => void save({ wall_verse: !(saved.wall_verse === true) })} />
+      <Toggle on={saved.holiday_looks !== false} label="Holiday looks" sub="Christmas, Halloween, Fourth of July and more change the colors on their dates."
+        flip={() => void save({ holiday_looks: saved.holiday_looks === false })} />
     </section>
   );
 }

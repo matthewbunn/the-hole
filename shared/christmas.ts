@@ -5,12 +5,12 @@
  * works without the seasonal Christmas module.
  */
 
-export const SEASON_NAMES = ['base', 'halloween', 'christmas'] as const;
+export const SEASON_NAMES = ['base', 'halloween', 'christmas', 'newyear', 'valentine', 'stpatrick', 'easter', 'independence', 'thanksgiving'] as const;
 export type SeasonName = (typeof SEASON_NAMES)[number];
 export const SEASON_THEMES = SEASON_NAMES;
 export type SeasonTheme = SeasonName;
 
-export const THEME_NAMES = ['base', 'halloween', 'christmas', 'christmas-evergreen', 'christmas-gingerbread'] as const;
+export const THEME_NAMES = ['base', 'halloween', 'christmas', 'christmas-evergreen', 'christmas-gingerbread', 'newyear', 'valentine', 'stpatrick', 'easter', 'independence', 'thanksgiving'] as const;
 export type ThemeName = (typeof THEME_NAMES)[number];
 
 export const SEASON_CHOICES = ['auto', 'off', 'christmas', 'halloween'] as const;
@@ -32,6 +32,11 @@ export const BASE_SEASON: SeasonPayload = { name: 'base', theme: 'base' };
 
 export function isChristmasSeason(season: Pick<SeasonPayload, 'name'>): boolean {
   return season.name === 'christmas';
+}
+
+/** The season a painted theme belongs to: the three Christmas looks are Christmas; every other theme is its own season. */
+export function seasonOfTheme(theme: SeasonTheme | ThemeName): SeasonName {
+  return theme.startsWith('christmas') ? 'christmas' : (theme as SeasonName);
 }
 
 export function isSeasonTheme(raw: string | undefined): raw is SeasonTheme {

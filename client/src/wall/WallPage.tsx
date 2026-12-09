@@ -3,13 +3,13 @@ import { api, call, type MapCommandResult, type MapDevice, type PensievePanelBlo
 import { pensieveSrc } from '../pensieve.ts';
 import { wallSlides } from '../screens/PensieveWall.tsx';
 import { WallMemories } from './memories/Memories.tsx';
-import { BASE_SEASON, isSeasonTheme, type SeasonPayload } from '../../../shared/christmas.ts';
+import { BASE_SEASON, isSeasonTheme, seasonOfTheme, type SeasonPayload } from '../../../shared/christmas.ts';
 import { createAnswerOrder } from '../answer-order.ts';
 
 function seasonFromDocument(): SeasonPayload {
   if (typeof document === 'undefined') return BASE_SEASON;
   const theme = document.documentElement.dataset.theme;
-  return isSeasonTheme(theme) ? { name: 'christmas', theme } : BASE_SEASON;
+  return isSeasonTheme(theme) ? { name: seasonOfTheme(theme), theme } : BASE_SEASON;
 }
 import { WALL_H, WALL_W, type WallDoor, type WallPanel, type WallView, type WallViewHostProps } from './contract.ts';
 import { HomeBoard } from './home/HomeBoard.tsx';
@@ -162,6 +162,10 @@ function WallStage() {
   // document and is read again with every wall refresh, so an open wall
   // follows a parent's switch on its next read.
   const [season, setSeason] = useState<SeasonPayload>(() => seasonFromDocument());
+  // Paint the house's season as it changes (a holiday starting or ending while the wall stays open).
+  useEffect(() => {
+    if (document.documentElement.dataset.theme !== season.theme) document.documentElement.dataset.theme = season.theme;
+  }, [season.theme]);
   // The view under everything: the home board or a door. The memories viewer is
   // a layer over it, held apart, so closing the viewer shows this view as it was.
   const [view, setViewState] = useState<WallBaseView>('home');
