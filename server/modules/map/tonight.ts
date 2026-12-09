@@ -8,7 +8,7 @@
  * wall keeps its verse card. Read-only: only GET /api/v3/calendar is ever
  * asked, with the key in the X-Api-Key header (never in the URL).
  *
- * Episodes airing from 4 AM today to 4 AM tomorrow (house time) show their
+ * Episodes that aired in the last 20 hours or air in the next 12 show their
  * air time, or "ready" once the file is in. Movies whose digital or physical
  * release fell in the last three days show once their file is in. The answer
  * is kept for ten minutes; a failed read keeps the last good list.
@@ -110,7 +110,6 @@ export function order(items: TonightItem[]): TonightItem[] {
 export async function refreshTonight(today: Date = new Date()): Promise<void> {
   const sonarr = arr('SONARR'), radarr = arr('RADARR');
   if (!sonarr && !radarr) { cache = null; return; }
-  // "Today" in the house's sense: 4 AM to 4 AM, close enough without the zone for an air-time window.
   const start = new Date(today.getTime() - 20 * 3_600_000);
   const end = new Date(today.getTime() + 12 * 3_600_000);
   const items: TonightItem[] = [];
