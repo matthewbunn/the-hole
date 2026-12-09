@@ -1,4 +1,4 @@
-import type { MapWeather } from '../../api.ts';
+import type { HouseBranding, MapWeather } from '../../api.ts';
 import { houseClock } from './header.ts';
 import { houseShortDate } from '../timers/model.ts';
 import { TimerPills } from '../timers/Timers.tsx';
@@ -14,6 +14,8 @@ export type WallHeaderProps = {
   weather?: MapWeather;
   /** The board's places that are on. */
   places?: readonly WallPlaceId[];
+  /** The house's own name (houseName in data/family.local.json, or BURROW_HOUSE_NAME); THE BURROW until the house answers. */
+  branding?: HouseBranding;
 };
 
 /**
@@ -50,7 +52,8 @@ export function WallHeader(props: WallHeaderProps) {
   return <HeaderRoomGate><WallHeaderRow {...props} /></HeaderRoomGate>;
 }
 
-function WallHeaderRow({ now, lost, weather, places = [] }: WallHeaderProps) {
+function WallHeaderRow({ now, lost, weather, places = [], branding }: WallHeaderProps) {
+  const name = (branding?.houseName || 'The Burrow').toUpperCase();
   const clock = houseClock(now);
   const room = useHeaderRoom();
   const timers = room.timers;
@@ -59,7 +62,7 @@ function WallHeaderRow({ now, lost, weather, places = [] }: WallHeaderProps) {
   return (
     <header className="wall-header" data-wall-card="header">
       <div className="wall-word">
-        THE BURROW
+        {name}
         {lost
           ? <small className="wall-lost" role="alert"><span className="wall-lost-mark" aria-hidden="true">!</span>{lost}</small>
           : <small>{dateUnder ? clock.date : 'FAMILY PORTAL'}</small>}
