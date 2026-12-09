@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
+import { downServers } from './health.ts';
 import { ankiMark } from './modules/scriptorium/anki-state.ts';
 import { studySwitched } from './modules/scriptorium/study/state.ts';
 import { join } from 'node:path';
@@ -376,7 +377,7 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
     }
     // The wall belongs to the house, not a guest surface: it wears the house season.
     const season = houseSeason(db, { userId: null, family: true, today });
-    return json({ today: today.toISOString(), tz: houseTimeZone(), season, branding: readBranding(), blocks });
+    return json({ today: today.toISOString(), tz: houseTimeZone(), season, branding: readBranding(), down: downServers(), blocks });
   }
 
   if (path.startsWith('/api/panel/m/')) {

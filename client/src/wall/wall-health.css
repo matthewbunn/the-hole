@@ -1,0 +1,12 @@
+/* The server health pill (health/HealthPill.tsx): top of the stage, over the
+   header's free band between the weather and the date, on every view. */
+.wall-health {
+  position: absolute; top: 34px; right: 432px; z-index: 40;
+  display: flex; align-items: center; gap: 10px;
+  max-width: 560px; height: 36px; padding: 0 16px;
+  border-radius: 18px; background: var(--accent); color: var(--on-bg);
+  font-size: 20px; font-weight: 700; white-space: nowrap;
+  pointer-events: none;
+}
+.wall-health-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--on-bg); }
+.wall-health-text { overflow: hidden; text-overflow: ellipsis; }
