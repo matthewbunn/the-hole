@@ -45,6 +45,8 @@ import {
 import { firstPanelAnswer, withLaneFields } from '../../lib/lane-seams.ts';
 import * as timerStart from './timer-start.ts';
 import * as weather from './weather.ts';
+import * as care from './care.ts';
+import * as tonight from './tonight.ts';
 import { houseControlRoutes } from './controls.ts';
 import { dinnerControl, dinnerRoute, isDinnerScript } from './dinner.ts';
 import { sonosMembers } from './music.ts';
@@ -289,6 +291,7 @@ function exportMap(db: DB): ExportFile[] {
       path: 'map/dog-sightings.json',
       content: JSON.stringify(dogSightings, null, 2) + '\n',
     },
+    care.exportCare(db),
   ];
 }
 
@@ -1580,7 +1583,7 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
   }
 
   // The lanes' wall routes, each only while its lane is on (wall beats Skylight, foundation A-R1).
-  return firstPanelAnswer(ctx, () => null, [[timerStart, timerStart.timerStartPanelApi]]);
+  return firstPanelAnswer(ctx, () => null, [[timerStart, timerStart.timerStartPanelApi], [care, care.careApi]]);
 }
 
 export const map: BurrowModule = {
@@ -1660,6 +1663,10 @@ export const map: BurrowModule = {
       name: 'map/012_wall_expansion',
       sql: 'SELECT 1;', // Wall expansion placement runs in this ledger transaction.
       run: migrateWallExpansionPlacements,
+    },
+    {
+      name: 'map/013_pet_care.sql',
+      sql: readFileSync(join(import.meta.dir, 'migrations', '013_pet_care.sql'), 'utf8'),
     },
   ],
 
@@ -1867,11 +1874,18 @@ export const map: BurrowModule = {
       ctx.db,
       client,
       ctx.today,
-    ), [['weather', weather, () => weather.panelWeather(ctx.db, client, ctx.today)]]);
+    ), [
+      ['weather', weather, () => weather.panelWeather(ctx.db, client, ctx.today)],
+      ['care', care, () => care.panelCare(ctx.db, ctx.today)],
+      ['tonight', tonight, () => tonight.panelTonight(ctx.today)],
+    ]);
   },
 
   panelApi,
 
   exportContent: exportMap,
-  restore: restoreMap,
+  restore: (db, files, people) => db.transaction(() => {
+    restoreMap(db, files.filter((file) => file.path !== care.CARE_EXPORT_PATH));
+    care.restoreCare(db, files, (id) => people.hasId(id));
+  })(),
 };
