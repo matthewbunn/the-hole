@@ -47,6 +47,7 @@ import * as timerStart from './timer-start.ts';
 import * as weather from './weather.ts';
 import * as care from './care.ts';
 import * as tonight from './tonight.ts';
+import * as settings from './settings.ts';
 import { houseControlRoutes } from './controls.ts';
 import { dinnerControl, dinnerRoute, isDinnerScript } from './dinner.ts';
 import { sonosMembers } from './music.ts';
@@ -292,6 +293,7 @@ function exportMap(db: DB): ExportFile[] {
       content: JSON.stringify(dogSightings, null, 2) + '\n',
     },
     care.exportCare(db),
+    settings.exportSettings(db),
   ];
 }
 
@@ -1583,7 +1585,7 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
   }
 
   // The lanes' wall routes, each only while its lane is on (wall beats Skylight, foundation A-R1).
-  return firstPanelAnswer(ctx, () => null, [[timerStart, timerStart.timerStartPanelApi], [care, care.careApi]]);
+  return firstPanelAnswer(ctx, () => null, [[timerStart, timerStart.timerStartPanelApi], [care, care.careApi], [settings, settings.settingsApi]]);
 }
 
 export const map: BurrowModule = {
@@ -1667,6 +1669,10 @@ export const map: BurrowModule = {
     {
       name: 'map/013_pet_care.sql',
       sql: readFileSync(join(import.meta.dir, 'migrations', '013_pet_care.sql'), 'utf8'),
+    },
+    {
+      name: 'map/014_settings.sql',
+      sql: readFileSync(join(import.meta.dir, 'migrations', '014_settings.sql'), 'utf8'),
     },
   ],
 
@@ -1869,6 +1875,7 @@ export const map: BurrowModule = {
   panel: (ctx: ViewCtx) => {
     warmHomeAssistant();
     const client = currentHomeAssistant();
+    const house = settings.readSettings(ctx.db);
     // The weather is lane D3's (`weather.ts`); while it is off the block is the house state alone.
     return withLaneFields(anonymousPanelState(
       ctx.db,
@@ -1876,8 +1883,8 @@ export const map: BurrowModule = {
       ctx.today,
     ), [
       ['weather', weather, () => weather.panelWeather(ctx.db, client, ctx.today)],
-      ['care', care, () => care.panelCare(ctx.db, ctx.today)],
-      ['tonight', tonight, () => tonight.panelTonight(ctx.today)],
+      ['care', care, () => (house.wall_verse ? undefined : care.panelCare(ctx.db, ctx.today))],
+      ['tonight', tonight, () => (house.wall_verse ? undefined : tonight.panelTonight(ctx.today, house))],
     ]);
   },
 
@@ -1885,7 +1892,8 @@ export const map: BurrowModule = {
 
   exportContent: exportMap,
   restore: (db, files, people) => db.transaction(() => {
-    restoreMap(db, files.filter((file) => file.path !== care.CARE_EXPORT_PATH));
+    restoreMap(db, files.filter((file) => file.path !== care.CARE_EXPORT_PATH && file.path !== settings.SETTINGS_EXPORT_PATH));
     care.restoreCare(db, files, (id) => people.hasId(id));
+    settings.restoreSettings(db, files);
   })(),
 };

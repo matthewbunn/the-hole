@@ -159,6 +159,7 @@ describe("Marauder's Map registry contract", () => {
       'map/011_same_walls',
       'map/012_wall_expansion',
       'map/013_pet_care.sql',
+      'map/014_settings.sql',
     ]);
     expect(typeof map.widget).toBe('function');
     expect(typeof map.panel).toBe('function');
@@ -168,6 +169,7 @@ describe("Marauder's Map registry contract", () => {
       { path: 'map/spells.json', content: '[]\n' },
       { path: 'map/dog-sightings.json', content: '[]\n' },
       { path: 'map/pet-care.json', content: '[]\n' },
+      { path: 'map/settings.json', content: '[]\n' },
     ]);
     expect(map.widget({ db: freshDb(), userId: '', today: new Date() })).toEqual({
       candles: 0,
@@ -455,7 +457,7 @@ describe("Marauder's Map state without an entrance", () => {
     };
     const before = snapshot(fresh);
     expect(before.tables.filter(table => table.name.startsWith('map_')).map(table => table.name))
-      .toEqual(['map_dog_sightings', 'map_entities', 'map_pet_care', 'map_spells']);
+      .toEqual(['map_dog_sightings', 'map_entities', 'map_pet_care', 'map_settings', 'map_spells']);
     fresh.close();
     const secondBoot = openDb(freshPath, allMigrations());
     expect(snapshot(secondBoot)).toEqual(before);

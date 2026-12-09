@@ -796,6 +796,24 @@ export type PetCareBlock = { pets: { id: string; name: string; icon: string | nu
 /** "New tonight" from Sonarr/Radarr (server/modules/map/tonight.ts). */
 export type TonightItem = { kind: 'episode' | 'movie'; title: string; sub: string | null; at: string | null; ready: boolean };
 export type TonightBlock = { items: TonightItem[] };
+/** What the wall's settings menu holds (server/modules/map/settings.ts). */
+export type WallSettings = {
+  house_name?: string;
+  pets?: { id?: string; name: string; icon: string | null; care: { id?: string; label: string; icon: string | null; every_hours: number }[] }[];
+  health_checks?: { name: string; url: string }[];
+  sonarr_url?: string;
+  radarr_url?: string;
+  wall_adult_tasks?: boolean;
+  wall_verse?: boolean;
+};
+export type WallSettingsAnswer = {
+  ok: boolean;
+  reason?: 'no_pin' | 'resting' | 'wrong';
+  token?: string;
+  idle_ms?: number;
+  settings?: WallSettings;
+  secrets?: { sonarr_key: boolean; radarr_key: boolean; home_assistant: boolean };
+};
 export type MapPanelBlock = MapLiveState & { weather?: MapWeather; care?: PetCareBlock; tonight?: TonightBlock };
 export type TrainingMeal = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 export type TrainingTrackerSet = {
@@ -3671,6 +3689,8 @@ export const api = {
         qty_note === undefined ? { name } : { name, qty_note },
       ),
     }),
+  panelSettings: <T = WallSettingsAnswer>(verb: 'unlock' | 'read' | 'save' | 'ping' | 'lock', body: Record<string, unknown>) =>
+    call<T>(`/api/panel/m/map/settings/${verb}`, { method: 'POST', body: JSON.stringify(body) }),
   panelPetCare: (pet: string, item: string) =>
     call<{ ok: true; id: string; at: string }>('/api/panel/m/map/care', {
       method: 'POST',
@@ -3737,6 +3757,8 @@ export const api = {
       branding?: HouseBranding;
       /** Names of the house's own servers that are not answering (BURROW_HEALTH_CHECKS); empty when all are up. */
       down?: string[];
+      /** The wall's settings menu: whether a PIN is set (BURROW_SETTINGS_PIN). */
+      settings?: { pin: boolean };
       blocks: {
         christmas?: ChristmasPanelBlock;
         scriptorium?: { people: PanelProgress[]; verse: { reference: string; text: string } | null };
