@@ -7,6 +7,8 @@ import { MusicCard } from './MusicCard.tsx';
 import { TasksCard } from './TasksCard.tsx';
 import { PhotoCard } from './PhotoCard.tsx';
 import { VerseCard } from './VerseCard.tsx';
+import { HouseCard, houseCardOn } from './HouseCard.tsx';
+import '../wall-house.css';
 import { Dock } from './Dock.tsx';
 import { wallPlacesOn, wallPlacesToday, WallPlacesShown, type WallPlaceId } from './places.ts';
 import { NoteSlip } from '../note/NoteSlip.tsx';
@@ -41,6 +43,7 @@ export function HomeBoard({
   under = false,
   pat,
   places = wallPlacesOn(),
+  reload,
 }: {
   panel: WallPanel | null;
   now: Date;
@@ -55,6 +58,8 @@ export function HomeBoard({
   /** True while the memories viewer covers the board: it stays mounted, hidden and inert. */
   under?: boolean;
   pat: ReactNode;
+  /** Read the panel again now (after a pet care tap). */
+  reload?: () => void;
   /** The places that are on: every lane's switch, unless a test names them. */
   places?: readonly WallPlaceId[];
 }) {
@@ -72,7 +77,9 @@ export function HomeBoard({
       <TasksCard board={blocks?.tasks} onRing={onRing} countdowns={blocks?.calendar?.countdowns} now={now} places={shown} />
       {shown.includes('note') ? <div className="wall-place" data-place="note"><NoteSlip note={blocks?.owlery?.note} onOpen={() => onNote?.()} /></div> : null}
       <PhotoCard block={blocks?.pensieve} index={turn} onOpen={onMemories} />
-      <VerseCard verse={blocks?.scriptorium?.verse} bread={blocks?.devotions} />
+      {houseCardOn(blocks?.map?.care, blocks?.map?.tonight)
+        ? <HouseCard care={blocks?.map?.care} tonight={blocks?.map?.tonight} now={now} reload={reload} />
+        : <VerseCard verse={blocks?.scriptorium?.verse} bread={blocks?.devotions} />}
       <Dock onDoor={onDoor} pat={pat} />
     </div>
     </WallPlacesShown.Provider>

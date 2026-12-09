@@ -1,0 +1,12 @@
+{
+  "pets": [
+    {
+      "name": "Casper",
+      "icon": "🐶",
+      "care": [
+        { "id": "fed", "label": "Fed", "icon": "🍖", "every_hours": 12 },
+        { "id": "walk", "label": "Walk", "icon": "🦮", "every_hours": 6 }
+      ]
+    }
+  ]
+}

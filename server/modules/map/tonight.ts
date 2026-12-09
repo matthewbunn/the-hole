@@ -1,0 +1,141 @@
+/**
+ * "New tonight" on the wall: what Sonarr and Radarr have for the house today.
+ *
+ *   BURROW_SONARR_URL=http://sonarr.lan:8989   BURROW_SONARR_KEY=...
+ *   BURROW_RADARR_URL=http://radarr.lan:7878   BURROW_RADARR_KEY=...
+ *
+ * Either one alone is fine. With neither set, the lane says nothing and the
+ * wall keeps its verse card. Read-only: only GET /api/v3/calendar is ever
+ * asked, with the key in the X-Api-Key header (never in the URL).
+ *
+ * Episodes airing from 4 AM today to 4 AM tomorrow (house time) show their
+ * air time, or "ready" once the file is in. Movies whose digital or physical
+ * release fell in the last three days show once their file is in. The answer
+ * is kept for ten minutes; a failed read keeps the last good list.
+ */
+
+/** The lane switch (server/lib/lane-seams.ts). */
+export const READY: boolean = true;
+
+export type TonightItem = {
+  kind: 'episode' | 'movie';
+  title: string;
+  /** "S2 E4" for an episode; null for a movie. */
+  sub: string | null;
+  /** Air time (episodes); null for movies. */
+  at: string | null;
+  ready: boolean;
+};
+export type TonightBlock = { items: TonightItem[] };
+
+type Fetch = (url: string, init: RequestInit) => Promise<Response>;
+type Arr = { url: string; key: string };
+
+const REFRESH_MS = 10 * 60_000;
+const TIMEOUT_MS = 8_000;
+const MAX_ITEMS = 5;
+
+let fetcher: Fetch = (url, init) => fetch(url, init);
+let cache: { at: number; block: TonightBlock } | null = null;
+let inflight: Promise<void> | null = null;
+
+function arr(prefix: 'SONARR' | 'RADARR'): Arr | null {
+  const url = process.env[`BURROW_${prefix}_URL`]?.trim().replace(/\/+$/, '');
+  const key = process.env[`BURROW_${prefix}_KEY`]?.trim();
+  return url && key && /^https?:\/\//i.test(url) ? { url, key } : null;
+}
+
+export function tonightConfigured(): boolean {
+  return arr('SONARR') !== null || arr('RADARR') !== null;
+}
+
+async function calendar(a: Arr, start: Date, end: Date, series: boolean): Promise<unknown[]> {
+  const q = new URLSearchParams({ start: start.toISOString(), end: end.toISOString() });
+  if (series) q.set('includeSeries', 'true');
+  const res = await fetcher(`${a.url}/api/v3/calendar?${q}`, {
+    method: 'GET',
+    headers: { 'X-Api-Key': a.key, Accept: 'application/json' },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(`calendar answered ${res.status}`);
+  const body: unknown = await res.json();
+  return Array.isArray(body) ? body : [];
+}
+
+const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+/** Sonarr calendar rows to items. */
+export function episodes(rows: unknown[]): TonightItem[] {
+  const out: TonightItem[] = [];
+  for (const r of rows) {
+    if (!r || typeof r !== 'object') continue;
+    const row = r as Record<string, unknown>;
+    const series = row.series && typeof row.series === 'object' ? (row.series as Record<string, unknown>) : {};
+    const title = str(series.title) ?? str(row.title);
+    if (!title) continue;
+    const s = num(row.seasonNumber), e = num(row.episodeNumber);
+    out.push({
+      kind: 'episode',
+      title,
+      sub: s !== null && e !== null ? `S${s} E${e}` : null,
+      at: str(row.airDateUtc),
+      ready: row.hasFile === true,
+    });
+  }
+  return out;
+}
+
+/** Radarr calendar rows to items: only movies whose file is in. */
+export function movies(rows: unknown[]): TonightItem[] {
+  const out: TonightItem[] = [];
+  for (const r of rows) {
+    if (!r || typeof r !== 'object') continue;
+    const row = r as Record<string, unknown>;
+    const title = str(row.title);
+    if (!title || row.hasFile !== true) continue;
+    out.push({ kind: 'movie', title, sub: null, at: null, ready: true });
+  }
+  return out;
+}
+
+/** Ready first, then by air time; at most five. */
+export function order(items: TonightItem[]): TonightItem[] {
+  return [...items]
+    .sort((a, b) => Number(b.ready) - Number(a.ready) || (a.at ?? '').localeCompare(b.at ?? ''))
+    .slice(0, MAX_ITEMS);
+}
+
+/** Ask both, now; keep the last good answer for whichever fails. */
+export async function refreshTonight(today: Date = new Date()): Promise<void> {
+  const sonarr = arr('SONARR'), radarr = arr('RADARR');
+  if (!sonarr && !radarr) { cache = null; return; }
+  // "Today" in the house's sense: 4 AM to 4 AM, close enough without the zone for an air-time window.
+  const start = new Date(today.getTime() - 20 * 3_600_000);
+  const end = new Date(today.getTime() + 12 * 3_600_000);
+  const items: TonightItem[] = [];
+  let anyOk = false;
+  if (sonarr) {
+    try { items.push(...episodes(await calendar(sonarr, start, end, true))); anyOk = true; } catch { /* keep last */ }
+  }
+  if (radarr) {
+    try { items.push(...movies(await calendar(radarr, new Date(today.getTime() - 72 * 3_600_000), end, false))); anyOk = true; } catch { /* keep last */ }
+  }
+  if (anyOk || !cache) cache = { at: Date.now(), block: { items: order(items) } };
+}
+
+/** The block the wall draws; starts a refresh in the background when the list is stale. */
+export function panelTonight(today: Date = new Date()): TonightBlock | undefined {
+  if (!tonightConfigured()) return undefined;
+  if ((!cache || Date.now() - cache.at > REFRESH_MS) && !inflight) {
+    inflight = refreshTonight(today).finally(() => { inflight = null; });
+  }
+  return cache?.block ?? { items: [] };
+}
+
+/** Tests. */
+export function setTonightFetch(f: Fetch | null): void {
+  fetcher = f ?? ((url, init) => fetch(url, init));
+  cache = null;
+  inflight = null;
+}

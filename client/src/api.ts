@@ -787,7 +787,16 @@ export type MapWeather = {
   /** When the house gave the forecast, or null with none; the wall withholds a forecast held over two hours (ISC-32). */
   forecast_at: string | null;
 };
-export type MapPanelBlock = MapLiveState & { weather?: MapWeather };
+/** One pet care item on the wall (server/modules/map/care.ts). */
+export type PetCareItem = {
+  id: string; label: string; icon: string | null; every_hours: number;
+  last_at: string | null; undo_id: string | null; due_at: string | null;
+};
+export type PetCareBlock = { pets: { id: string; name: string; icon: string | null; items: PetCareItem[] }[] };
+/** "New tonight" from Sonarr/Radarr (server/modules/map/tonight.ts). */
+export type TonightItem = { kind: 'episode' | 'movie'; title: string; sub: string | null; at: string | null; ready: boolean };
+export type TonightBlock = { items: TonightItem[] };
+export type MapPanelBlock = MapLiveState & { weather?: MapWeather; care?: PetCareBlock; tonight?: TonightBlock };
 export type TrainingMeal = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 export type TrainingTrackerSet = {
   id: string;
@@ -3656,6 +3665,16 @@ export const api = {
       body: JSON.stringify(
         qty_note === undefined ? { name } : { name, qty_note },
       ),
+    }),
+  panelPetCare: (pet: string, item: string) =>
+    call<{ ok: true; id: string; at: string }>('/api/panel/m/map/care', {
+      method: 'POST',
+      body: JSON.stringify({ pet, item }),
+    }),
+  panelPetCareUndo: (id: string) =>
+    call<{ ok: true }>('/api/panel/m/map/care/undo', {
+      method: 'POST',
+      body: JSON.stringify({ id }),
     }),
   panelCastMapSpell: (entity_id: string, verb: MapSpellVerb) =>
     call<Record<string, unknown>>('/api/panel/m/map/spells/cast', {

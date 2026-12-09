@@ -1,0 +1,22 @@
+/* The verse slot's house card (home/HouseCard.tsx): pet care and New tonight. Same box as .wall-verse. */
+.wall-house { left: 1340px; top: 560px; width: 536px; height: 280px; padding: 20px 28px; display: flex; flex-direction: column; overflow: hidden; }
+.wall-house .wall-label em { font-style: italic; letter-spacing: .02em; font-weight: 400; color: var(--ink-2); margin-left: 8px; }
+.wall-care { display: grid; gap: 12px; margin-top: 10px; }
+.wall-care-btn {
+  min-height: 88px; border-radius: 12px; border: 2px solid var(--line-soft); background: var(--surface-2);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font: inherit; font-size: 24px; font-weight: 700; color: var(--ink); cursor: pointer; padding: 4px 6px;
+}
+.wall-care-btn small { font-size: 20px; font-weight: 400; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.wall-care-btn[data-state="done"] { background: var(--accent-2); border-color: var(--accent-2); color: var(--surface); }
+.wall-care-btn[data-state="done"] small { color: var(--surface); }
+.wall-care-btn[data-state="due"] { border-color: var(--accent); border-width: 3px; }
+.wall-care-btn[data-state="due"] small { color: var(--accent-ink); font-weight: 700; }
+.wall-care-btn[data-busy="true"] { opacity: .6; }
+.wall-house[data-pet="false"] .wall-care-btn { min-height: 120px; }
+.wall-tonight { margin-top: 12px; padding-top: 8px; border-top: 1.5px solid var(--surface-3); min-height: 0; }
+.wall-tonight[data-alone="true"] { margin-top: 0; padding-top: 0; border-top: 0; }
+.wall-tonight-row { display: flex; gap: 12px; align-items: baseline; margin: 2px 0 0; font-size: 22px; line-height: 1.3; white-space: nowrap; overflow: hidden; }
+.wall-tonight-row b { flex: none; min-width: 80px; font-size: 20px; color: var(--gold-ink); }
+.wall-tonight-row span { overflow: hidden; text-overflow: ellipsis; }
+.wall-tonight-none span { color: var(--ink-2); font-style: italic; }
