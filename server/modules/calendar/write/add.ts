@@ -23,6 +23,7 @@ import { toEvent, validDay } from '../view.ts';
 import * as wallEvents from '../wall-events.ts';
 import { WALL_KEY, WALL_SOURCE_TITLE, wallIdFor, wallSourceUrl } from './ids.ts';
 import { ownedRow, scheduleSettle, settleOne } from './settle.ts';
+import { announce, personName } from '../../../house-events.ts';
 import {
   ADDS_PER_HOUR, addsAllowed, answerAdd, capUse, familyState, newestWrite, pruneWrites,
   setWallState, wallRow, writeMirrorRow, type Via,
@@ -220,7 +221,16 @@ function saved(db: DB, id: string, row: EventRow, input: AddInput): AddAnswer {
     recordAdd(db, input, id, 'saved');
   }).immediate();
   logOutcome('saved');
-  return answer(200, 'saved', id, SAVED_WORDS, { event: wallEventOf(db, row) });
+  const event = wallEventOf(db, row);
+  // Committed: tell Home Assistant, for a phone alert (`server/house-events.ts`). Never awaited.
+  void announce('event_added', {
+    title: row.title,
+    day: event.days[0] ?? null,
+    time: event.start_label ?? 'All day',
+    by: personName(db, input.adder),
+    via: input.via,
+  });
+  return answer(200, 'saved', id, SAVED_WORDS, { event });
 }
 
 /** A definite no: nothing landed, so the row goes and the sheet may try its key again. */

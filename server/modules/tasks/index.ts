@@ -22,6 +22,7 @@ import { koinBoardOf, koinStory } from './koin-wall.ts';
 import { askForItem, parentAsks, wallShop } from './koin-shop.ts';
 import { earnsKoin } from './koin-pay.ts';
 import { inNets } from '../../lib/nets.ts';
+import { announce, personName } from '../../house-events.ts';
 import { saveZoneSettings, startZoneClock, zoneAfterMark, zoneBriefly, zoneCaller, zoneControl, zoneGirlOpen, zoneNow, zoneSettings, zoneUnlock, zoneView, type ZoneAction, type ZoneCaller, type ZoneControlResponse, type ZoneGirlOpen } from './zone.ts';
 const ZONE_ACTIONS: readonly ZoneAction[] = ['start', 'stop', 'restart', 'extend'];
 
@@ -156,6 +157,18 @@ function markTarget(ctx: Ctx, b: Record<string, unknown>, allowPast = false) {
     throw badRequest('choose a task step');
   return { task, version_seq:occurrence!.seq, user, day, part: part as Part, by };
 }
+/** A whole task ticked or unticked: `burrow_task_done` / `burrow_task_undone` on the house bus. */
+function announceMark(ctx: Ctx, marked: { user: string; task_id: string }, b: Record<string, unknown>): void {
+  const by = actorPerson(ctx.actor);
+  void announce(b.done === true ? 'task_done' : 'task_undone', {
+    task: taskById(ctx.db, marked.task_id).name,
+    for: personName(ctx.db, marked.user),
+    by: personName(ctx.db, by),
+    day: typeof b.day === 'string' ? b.day : todayKey(),
+    part: typeof b.part === 'string' ? b.part : 'anytime',
+    via: koinVia(ctx),
+  });
+}
 function mark(ctx: Ctx, b: Record<string, unknown>, kind: 'mark' | 'step' | 'send_back') {
   if (kind === 'send_back')
     parent(ctx);
@@ -240,6 +253,8 @@ const routes: BurrowModule['routes'] = [
       const marked = ctx.db.transaction(() => { const result = mark(ctx, b, kind); audit(ctx.db, ctx.actor, `tasks.${kind}`, result.task_id, { for: result.user, day: b.day ?? todayKey(), part: b.part ?? 'anytime' }); return result; }).immediate();
       // A running Zone Mode hears every check: a finish, an un-finish, or the sweep.
       zoneAfterMark(ctx.db, ctx.actor);
+      // Committed: tell Home Assistant, for a phone alert (`server/house-events.ts`). Never awaited.
+      if (kind === 'mark') announceMark(ctx, marked, b);
       return marked;
     } })),
   // ── Zone Mode (Phase 48) ──
