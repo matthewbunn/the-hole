@@ -805,6 +805,7 @@ export type WallSettings = {
   radarr_url?: string;
   wall_adult_tasks?: boolean;
   wall_verse?: boolean;
+  holiday_looks?: boolean;
 };
 export type WallSettingsAnswer = {
   ok: boolean;

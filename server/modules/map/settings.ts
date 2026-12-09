@@ -16,6 +16,7 @@
  *   radarr_url        New tonight's Radarr address   (the API key stays in .env)
  *   wall_adult_tasks  grown-ups with a task today on the wall's Tasks card
  *   wall_verse        the verse card instead of the pet / New tonight card
+ *   holiday_looks     false turns the holiday palettes off
  *
  * Passwords and API keys are never stored or shown here; the menu says only
  * whether each is set in .env.
@@ -48,8 +49,10 @@ export type HouseSettings = {
   radarr_url?: string;
   wall_adult_tasks?: boolean;
   wall_verse?: boolean;
+  /** false turns the holiday looks off (map/holidays.ts); unset or true leaves them on. */
+  holiday_looks?: boolean;
 };
-export const SETTING_KEYS = ['house_name', 'pets', 'health_checks', 'sonarr_url', 'radarr_url', 'wall_adult_tasks', 'wall_verse'] as const;
+export const SETTING_KEYS = ['house_name', 'pets', 'health_checks', 'sonarr_url', 'radarr_url', 'wall_adult_tasks', 'wall_verse', 'holiday_looks'] as const;
 type Key = (typeof SETTING_KEYS)[number];
 
 const PANEL_ACTOR = { kind: 'agent', id: 'panel', name: 'Kitchen panel (settings)', scopes: [] } as const satisfies Actor;
@@ -90,6 +93,7 @@ export function checkSetting(key: Key, value: unknown): HouseSettings[Key] | nul
       return url(value) ?? undefined;
     case 'wall_adult_tasks':
     case 'wall_verse':
+    case 'holiday_looks':
       return typeof value === 'boolean' ? value : undefined;
   }
 }

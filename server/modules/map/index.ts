@@ -48,6 +48,7 @@ import * as weather from './weather.ts';
 import * as care from './care.ts';
 import * as tonight from './tonight.ts';
 import * as settings from './settings.ts';
+import { holidaySeason } from './holidays.ts';
 import { houseControlRoutes } from './controls.ts';
 import { dinnerControl, dinnerRoute, isDinnerScript } from './dinner.ts';
 import { sonosMembers } from './music.ts';
@@ -1871,6 +1872,8 @@ export const map: BurrowModule = {
   ],
 
   widget: (_ctx: ViewCtx) => ({ candles: 0, quiet: true }),
+
+  season: holidaySeason,
 
   panel: (ctx: ViewCtx) => {
     warmHomeAssistant();
