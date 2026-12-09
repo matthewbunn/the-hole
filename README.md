@@ -1,4 +1,62 @@
-# The Burrow · Open-Source Family Command Center
+# Hearth · Our Family Wall Dashboard
+
+**Hearth** is our fork of NetworkChuck's [The Burrow](https://github.com/theNetworkChuck/the-burrow) (MIT): a local-first, self-hosted kitchen wall dashboard (`/panel`, 1920×1080) and family portal (`/`), built with **Bun + TypeScript + React + SQLite**. It is set up for a two-adult house with a dog, running against our own self-hosted services instead of Google or Amazon.
+
+Everything from the upstream project still works (see [The Burrow (upstream)](#the-burrow-upstream) below). This section covers what this fork adds.
+
+## What this fork adds
+
+| Feature | What you see | Turn it on |
+|---|---|---|
+| **House name** | Your own name at the top of the wall (ours: HEARTH), FAMILY PORTAL under it | `houseName` in `data/family.local.json`, `BURROW_HOUSE_NAME`, or the settings menu |
+| **Nextcloud calendars** | Every Nextcloud calendar on the wall, each in its own Nextcloud color, updating when you recolor it in Nextcloud | `BURROW_CAL_FAMILY_CALDAV_URL` / `_USERNAME` / `_PASSWORD` (app password); filter with `_CALDAV_CALENDARS` / `_CALDAV_EXCLUDE` |
+| **Phone alerts** | A Home Assistant phone notification when a task is checked off or an event is added on the wall | `BURROW_HA_EVENTS=on` + `examples/home-assistant/burrow-phone-alerts.yaml` |
+| **Grown-ups on the Tasks card** | Adults with a task today show on the wall next to the kids | `BURROW_WALL_ADULT_TASKS=on` or the settings menu |
+| **Server health pill** | A small red pill at the top of the wall while a home server stops answering | `BURROW_HEALTH_CHECKS=Name=URL,...` or the settings menu |
+| **Pet care card** | Fed / Walk buttons (add Meds or anything else later); green when done, red when due again; tap again within 10 min to undo | `data/pets.local.json` (copy `data/pets.example.json`) or the settings menu |
+| **New tonight** | Today's Sonarr episodes and newly downloaded Radarr movies, read-only | `BURROW_SONARR_URL/_KEY`, `BURROW_RADARR_URL/_KEY` |
+| **Settings menu** | A faint gear in the wall's bottom-right corner opens a PIN-locked menu for all of the above; locks after 2 minutes with no taps | `BURROW_SETTINGS_PIN` (4 to 8 digits) |
+| **Holiday looks** | The colors change on their own for New Year, Valentine's, St. Patrick's, Easter, Fourth of July, Halloween, Thanksgiving and Christmas; the layout never changes | On by default; off with `BURROW_HOLIDAY_LOOKS=off` or the settings menu |
+
+The pet care card and New tonight share the spot the verse card used to have. The verse card comes back if neither is set up, or with the settings menu's "Verse card" switch.
+
+### Secrets
+
+API keys, tokens and passwords live only in `.env`. The settings menu never stores or shows them; it only says whether each one is set. `data/family.local.json` and `data/pets.local.json` are gitignored, so real names never reach this public repo.
+
+## Our setup
+
+```
+ Kitchen wall                      Home servers
+┌───────────────────────────┐     ┌──────────────────────────────────────┐
+│ 27" capacitive touch      │     │ TrueNAS apps: Home Assistant,        │
+│ Raspberry Pi 5 (8 GB)     │────▶│   Nextcloud, Immich, Jellyfin,       │
+│ ReSpeaker Lite USB mic    │ LAN │   Sonarr, Radarr                     │
+│ Chromium kiosk -> /panel  │     │ Portainer: Hearth (docker compose)   │
+└───────────────────────────┘     └──────────────────────────────────────┘
+```
+
+- **Hearth** runs as a Docker Compose stack (`docker-compose.yml`) on the home server; the Pi only shows `/panel` in a kiosk browser.
+- **Home Assistant** (`BURROW_HASS_URL` / `BURROW_HASS_TOKEN`) drives lights on the map, phone alerts and the voice assistant.
+- **Calendars** come from Nextcloud over CalDAV; **photos** from Immich (`BURROW_IMMICH_*`).
+- **Voice**: the ReSpeaker Lite is a USB mic, so skip the 2-Mic HAT overlay step in the Pi setup script and point `WALL_AUDIO_SOURCE_MATCH` at the USB mic.
+- **Room presence** (planned): ESP32 BLE proxies in each room + the Bermuda integration in Home Assistant, with a BLE tag on the dog, shown as customizable name tags on the map.
+
+## Quick start (this fork)
+
+```bash
+git clone https://github.com/matthewbunn/the-hole.git hearth
+cd hearth
+cp .env.example .env                                  # fill in what you use
+cp data/pets.example.json data/pets.local.json        # optional: pet care card
+bun install && bun run seed && bun run build && bun start
+```
+
+Then open `http://<server>:7780/panel` on the wall and `http://<server>:7780/` on phones. Every option above is documented in `.env.example`.
+
+---
+
+# The Burrow (upstream)
 
 **Own your family calendar, chore board, reward currency, moving-photo newspaper, and home dashboard—without a locked-down screen, a monthly subscription, or a cloud account.**
 
