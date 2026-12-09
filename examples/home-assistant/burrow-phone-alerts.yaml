@@ -1,0 +1,45 @@
+# Phone alerts from the Burrow, through the Home Assistant Companion app.
+#
+# 1. In the Burrow's .env:   BURROW_HA_EVENTS=on
+#    (with BURROW_HASS_URL and BURROW_HASS_TOKEN already set)
+# 2. Replace notify.mobile_app_YOUR_PHONE below with your phone's notify
+#    service (Developer tools > Actions, search "mobile_app").
+# 3. Paste into automations.yaml, or Settings > Automations > New > Edit in YAML
+#    (one automation at a time), then reload automations.
+#
+# Events the Burrow fires (all on the HA event bus):
+#   burrow_task_done     task, for, by, day, part, via ('wall' | 'phone' | ...)
+#   burrow_task_undone   task, for, by, day, part, via
+#   burrow_event_added   title, day, time, by, via
+
+- alias: "Burrow: a task was done"
+  mode: queued
+  triggers:
+    - trigger: event
+      event_type: burrow_task_done
+  conditions:
+    # Not when you tick your own task. Use your name as the Burrow shows it.
+    - condition: template
+      value_template: "{{ trigger.event.data.by != 'YOUR_NAME' }}"
+  actions:
+    - action: notify.mobile_app_YOUR_PHONE
+      data:
+        title: "✅ {{ trigger.event.data.by or 'Someone' }} did a task"
+        message: >-
+          {{ trigger.event.data.task }}{% if trigger.event.data.for and trigger.event.data.for != trigger.event.data.by %} (for {{ trigger.event.data.for }}){% endif %}
+        data:
+          group: burrow-tasks
+
+- alias: "Burrow: an event was added at the wall"
+  mode: queued
+  triggers:
+    - trigger: event
+      event_type: burrow_event_added
+  actions:
+    - action: notify.mobile_app_YOUR_PHONE
+      data:
+        title: "📅 {{ trigger.event.data.by or 'Someone' }} added an event"
+        message: >-
+          {{ trigger.event.data.title }}: {{ as_datetime(trigger.event.data.day).strftime('%a %b %-d') }}, {{ trigger.event.data.time }}
+        data:
+          group: burrow-calendar

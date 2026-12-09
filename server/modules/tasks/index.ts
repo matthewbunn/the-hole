@@ -22,6 +22,7 @@ import { koinBoardOf, koinStory } from './koin-wall.ts';
 import { askForItem, parentAsks, wallShop } from './koin-shop.ts';
 import { earnsKoin } from './koin-pay.ts';
 import { inNets } from '../../lib/nets.ts';
+import { announce, personName } from '../../house-events.ts';
 import { saveZoneSettings, startZoneClock, zoneAfterMark, zoneBriefly, zoneCaller, zoneControl, zoneGirlOpen, zoneNow, zoneSettings, zoneUnlock, zoneView, type ZoneAction, type ZoneCaller, type ZoneControlResponse, type ZoneGirlOpen } from './zone.ts';
 const ZONE_ACTIONS: readonly ZoneAction[] = ['start', 'stop', 'restart', 'extend'];
 
@@ -156,6 +157,18 @@ function markTarget(ctx: Ctx, b: Record<string, unknown>, allowPast = false) {
     throw badRequest('choose a task step');
   return { task, version_seq:occurrence!.seq, user, day, part: part as Part, by };
 }
+/** A whole task ticked or unticked: `burrow_task_done` / `burrow_task_undone` on the house bus. */
+function announceMark(ctx: Ctx, marked: { user: string; task_id: string }, b: Record<string, unknown>): void {
+  const by = actorPerson(ctx.actor);
+  void announce(b.done === true ? 'task_done' : 'task_undone', {
+    task: taskById(ctx.db, marked.task_id).name,
+    for: personName(ctx.db, marked.user),
+    by: personName(ctx.db, by),
+    day: typeof b.day === 'string' ? b.day : todayKey(),
+    part: typeof b.part === 'string' ? b.part : 'anytime',
+    via: koinVia(ctx),
+  });
+}
 function mark(ctx: Ctx, b: Record<string, unknown>, kind: 'mark' | 'step' | 'send_back') {
   if (kind === 'send_back')
     parent(ctx);
@@ -240,6 +253,8 @@ const routes: BurrowModule['routes'] = [
       const marked = ctx.db.transaction(() => { const result = mark(ctx, b, kind); audit(ctx.db, ctx.actor, `tasks.${kind}`, result.task_id, { for: result.user, day: b.day ?? todayKey(), part: b.part ?? 'anytime' }); return result; }).immediate();
       // A running Zone Mode hears every check: a finish, an un-finish, or the sweep.
       zoneAfterMark(ctx.db, ctx.actor);
+      // Committed: tell Home Assistant, for a phone alert (`server/house-events.ts`). Never awaited.
+      if (kind === 'mark') announceMark(ctx, marked, b);
       return marked;
     } })),
   // ── Zone Mode (Phase 48) ──
@@ -335,7 +350,22 @@ const routes: BurrowModule['routes'] = [
     } },
 ];
 // Each list carries her Burrow Koin for the home board (koin-wall.ts): her balance and her newest row only when it is an earn.
-function board(db: DB, at = Date.now()) { const day = dayOf(at); return { day, current_part: currentPart(at), lists: namePeople(db, family(db), null).filter(p => p.role === 'member').map(({ id, name, glyph }) => ({ id, name, glyph, items: listFor(db, id, day, at, true), koin: koinBoardOf(db, id) })) }; }
+/** `BURROW_WALL_ADULT_TASKS=on`: grown-ups with something on their list today join the wall's Tasks card. */
+export function wallAdultTasks(env: Record<string, string | undefined> = process.env): boolean {
+  return /^(on|1|true|yes)$/i.test((env.BURROW_WALL_ADULT_TASKS ?? '').trim());
+}
+/**
+ * The wall's Tasks card: every kid. With `BURROW_WALL_ADULT_TASKS=on`, then
+ * each grown-up who has something on their list today (the same rule the
+ * parents' family view uses), for a house where the adults share the chores.
+ */
+function board(db: DB, at = Date.now()) {
+  const day = dayOf(at);
+  const all = namePeople(db, family(db), null).map(({ id, name, glyph, role }) => ({ id, name, glyph, role, items: listFor(db, id, day, at, true) }));
+  const adults = wallAdultTasks();
+  const listed = [...all.filter(p => p.role === 'member'), ...all.filter(p => adults && p.role !== 'member' && p.items.length > 0)];
+  return { day, current_part: currentPart(at), lists: listed.map(({ id, name, glyph, items }) => ({ id, name, glyph, items, koin: koinBoardOf(db, id) })) };
+}
 async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
   if (ctx.method === 'GET' && ctx.subPath === '/today')
     return json(board(ctx.db));

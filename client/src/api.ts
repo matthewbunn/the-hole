@@ -1123,6 +1123,11 @@ export type CalendarEvent = {
    * on an event the wall did not add (run ISA wall-kit, ISC-62).
    */
   added_by?: { name: string } | null;
+  /**
+   * The source calendar inside a CalDAV feed (Nextcloud), with the colour the
+   * family chose for it there; absent or null on a Google event.
+   */
+  calendar?: { name: string; color: string | null } | null;
 };
 /** One countdown on the wall (run ISA wall-kit F4). */
 export type CalendarCountdown = {
@@ -3730,6 +3735,8 @@ export const api = {
       /** The house season; the wall follows a parent's switch on its next read. */
       season?: SeasonPayload;
       branding?: HouseBranding;
+      /** Names of the house's own servers that are not answering (BURROW_HEALTH_CHECKS); empty when all are up. */
+      down?: string[];
       blocks: {
         christmas?: ChristmasPanelBlock;
         scriptorium?: { people: PanelProgress[]; verse: { reference: string; text: string } | null };

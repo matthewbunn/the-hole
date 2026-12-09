@@ -411,6 +411,23 @@ export class HomeAssistantClient {
     }
   }
 
+  /**
+   * Fire one Burrow event on the house bus (`POST /api/events/burrow_<name>`),
+   * for Home Assistant automations to act on, such as a phone alert. Only
+   * `burrow_`-prefixed lowercase names, with a flat JSON object of plain
+   * values: nothing here can call a service or touch an entity.
+   */
+  async fireEvent(name: string, data: Record<string, string | number | boolean | null>): Promise<boolean> {
+    if (!/^burrow_[a-z][a-z0-9_]{0,40}$/.test(name)) return false;
+    const response = await this.request(`/api/events/${name}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(data),
+      signal: AbortSignal.timeout(8_000),
+    });
+    return response.ok;
+  }
+
   async callService(
     actor: string,
     entityId: string,

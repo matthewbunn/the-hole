@@ -77,6 +77,8 @@ function wallEvent(event: CalendarEvent): WallMonthEvent {
     end_label: event.end_label,
     // Who added it at the wall, only when the Today block carries it too (lane H, `wall-events.ts`).
     ...(event.added_by !== undefined ? { added_by: event.added_by } : {}),
+    // The Nextcloud calendar it came from, with its colour (CalDAV feeds only).
+    ...(event.calendar ? { calendar: event.calendar } : {}),
   };
 }
 

@@ -54,6 +54,8 @@ export function isCalendarDemo(db?: DB): boolean {
       'BURROW_CAL_FAMILY_CALENDAR_ID',
       'BURROW_CAL_WORK_REFRESH_TOKEN',
       'BURROW_CAL_WALL_REFRESH_TOKEN',
+      'BURROW_CAL_FAMILY_CALDAV_URL',
+      'BURROW_CAL_WORK_CALDAV_URL',
     )
   ) {
     return false;
