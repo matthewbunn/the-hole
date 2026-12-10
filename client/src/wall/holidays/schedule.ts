@@ -37,17 +37,19 @@ export type HolidayLook = {
   /** The hidden find, tucked at a card's edge once a day; tapping it sets off `found`. */
   find: Motif;
   found: Visitor;
+  /** Fireworks going off now and then in the background, behind the cards. */
+  skyFireworks?: number;
 };
 
 export const LOOKS: Partial<Record<SeasonName, HolidayLook>> = {
-  christmas: { pieces: ['snow'], drift: 'fall', count: 38, motif: 'holly', burst: 'snow', trim: 'snow', find: 'present', found: 'sleigh' },
+  christmas: { pieces: ['snow'], drift: 'fall', count: 56, motif: 'holly', burst: 'snow', trim: 'snow', find: 'present', found: 'sleigh' },
   halloween: { pieces: ['bat'], drift: 'cross', count: 16, motif: 'pumpkin', burst: 'bat', trim: 'corner', corner: 'web', find: 'cat', found: 'ghost' },
-  independence: { pieces: ['star'], drift: 'twinkle', count: 34, motif: 'flag', burst: 'star', trim: 'bunting', find: 'rocket', found: 'fireworks' },
+  independence: { pieces: ['star'], drift: 'twinkle', count: 34, motif: 'flag', burst: 'star', trim: 'bunting', find: 'rocket', found: 'fireworks', skyFireworks: 6 },
   valentine: { pieces: ['heart'], drift: 'rise', count: 22, motif: 'heart', burst: 'heart', trim: 'corner', corner: 'heart', find: 'letter', found: 'hearts' },
   stpatrick: { pieces: ['shamrock'], drift: 'fall', count: 22, motif: 'shamrock', burst: 'shamrock', trim: 'corner', corner: 'shamrock', find: 'clover', found: 'rainbow' },
   easter: { pieces: ['blossom'], drift: 'fall', count: 26, motif: 'egg', burst: 'blossom', trim: 'corner', corner: 'blossom', find: 'egg', found: 'bunny' },
   thanksgiving: { pieces: ['leaf', 'acorn'], drift: 'fall', count: 26, motif: 'leaf', burst: 'leaf', trim: 'corner', corner: 'leaf', find: 'acorn', found: 'turkey' },
-  newyear: { pieces: ['sparkle', 'confetti'], drift: 'twinkle', count: 34, motif: 'sparkle', burst: 'confetti', trim: 'streamers', find: 'popper', found: 'fireworks' },
+  newyear: { pieces: ['sparkle', 'confetti'], drift: 'twinkle', count: 34, motif: 'sparkle', burst: 'confetti', trim: 'streamers', find: 'popper', found: 'fireworks', skyFireworks: 7 },
 };
 
 export type HouseParts = { y: number; m: number; d: number; h: number; min: number };
@@ -84,12 +86,12 @@ export function pieceCount(season: SeasonName, p: HouseParts): number {
  *
  *   Christmas      the sleigh: 7:30 PM nightly; every 20 minutes from 6 PM on Christmas Eve; on the hour on Christmas Day
  *   Halloween      a ghost: at a quarter past each hour after 6 PM; every 10 minutes after dark on the 31st
- *   Fourth of July fireworks: every 10 minutes from 9 to 11 PM (every 5 on the 4th)
- *   New Year       fireworks and confetti each minute from midnight to 12:10 AM on Jan 1; confetti on the hour on New Year's Eve evening
+ *   Fourth of July fireworks: every 10 minutes from 9 to 11 PM (every 5 on the 4th); smaller ones behind the cards all day
+ *   New Year       (smaller fireworks behind the cards all day) fireworks and confetti each minute from midnight to 12:10 AM on Jan 1; confetti on the hour on New Year's Eve evening
  *   Valentine's    hearts on the hour
  *   St. Patrick's  a rainbow on the hour
  *   Easter         the bunny hops by on the hour
- *   Thanksgiving   the turkey struts by on the hour
+ *   Thanksgiving   the turkey runs across the top every 15 minutes
  */
 export function visitorDue(season: SeasonName, p: HouseParts): Visitor[] {
   const { m, d, h, min } = p;
@@ -99,8 +101,8 @@ export function visitorDue(season: SeasonName, p: HouseParts): Visitor[] {
       if (m === 12 && d === 25) return min === 0 ? ['sleigh'] : [];
       return h === 19 && min === 30 ? ['sleigh'] : [];
     case 'halloween':
-      if (d === 31 && (h >= 18 || h < 1)) return min % 10 === 0 ? ['ghost'] : [];
-      return h >= 18 && min === 15 ? ['ghost'] : [];
+      if (d === 31 && (h >= 18 || h < 1)) return min % 5 === 0 ? ['ghost'] : [];
+      return min % 10 === 5 ? ['ghost'] : [];
     case 'independence':
       if (h >= 21 && h < 23) return min % (d === 4 ? 5 : 10) === 0 ? ['fireworks'] : [];
       return [];
@@ -111,7 +113,7 @@ export function visitorDue(season: SeasonName, p: HouseParts): Visitor[] {
     case 'valentine': return min === 0 ? ['hearts'] : [];
     case 'stpatrick': return min === 0 ? ['rainbow'] : [];
     case 'easter': return min === 0 ? ['bunny'] : [];
-    case 'thanksgiving': return min === 0 ? ['turkey'] : [];
+    case 'thanksgiving': return min % 15 === 0 ? ['turkey'] : [];
     default: return [];
   }
 }

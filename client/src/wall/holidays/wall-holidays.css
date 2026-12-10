@@ -121,8 +121,8 @@
 @keyframes hol-bob { from { transform: translateY(-4px); } to { transform: translateY(4px); } }
 
 .hol-walker { top: 1038px; width: 64px; height: 40px; animation: hol-walk 12s linear forwards; }
-.hol-turkey { top: 1034px; width: 46px; height: 46px; animation-duration: 18s; }
-.hol-turkey .hol-svg { animation: hol-strut .5s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+.hol-turkey { top: 0; width: 50px; height: 50px; animation-duration: 9s; }
+.hol-turkey .hol-svg { animation: hol-strut .22s ease-in-out infinite alternate; transform-origin: 50% 100%; }
 .hol-bunny { top: 1036px; width: 44px; height: 44px; animation-duration: 14s; }
 .hol-bunny .hol-svg { animation: hol-hop .6s ease-out infinite; }
 @keyframes hol-walk { from { transform: translate3d(-90px, 0, 0); } to { transform: translate3d(1990px, 0, 0); } }
@@ -134,7 +134,7 @@
 @keyframes hol-leg { from { transform: skewX(14deg); } to { transform: skewX(-14deg); } }
 @keyframes hol-wag { from { transform: rotate(-14deg); } to { transform: rotate(10deg); } }
 
-.hol-ghost { width: 90px; height: 90px; animation: hol-ghost 11s ease-in-out forwards; }
+.hol-ghost { width: 90px; height: 90px; animation: hol-ghost 14s ease-in-out forwards; }
 .hol-ghost .hol-svg { animation: hol-bob 1.4s ease-in-out infinite alternate; }
 @keyframes hol-ghost {
   0% { transform: translate3d(-100px, 60px, 0); opacity: 0; } 12% { opacity: .85; }
@@ -158,6 +158,41 @@
   100% { transform: translateY(170px) scaleY(.6); opacity: 0; }
 }
 
+/* New Year: fireworks going off now and then behind the cards (a 12 s loop each, staggered). */
+.hol-fw-loop i::before { opacity: 0; animation: hol-ray-loop 7s ease-out infinite; animation-delay: inherit; }
+@keyframes hol-ray-loop {
+  0% { transform: translateY(0) scaleY(.2); opacity: .9; } 14% { opacity: .9; }
+  24%, 100% { transform: translateY(170px) scaleY(.6); opacity: 0; }
+}
+
+/* Christmas: snow landing on a held finger (SnowCatch). The box's origin is the fingertip. */
+.hol-catch { position: absolute; width: 0; height: 0; }
+.hol-catch-pile {
+  position: absolute; left: -46px; top: -64px; width: 92px; height: 38px; border-radius: 50% 50% 40% 40% / 70% 70% 30% 30%;
+  background: radial-gradient(ellipse at 50% 100%, var(--deco-1) 55%, transparent 72%);
+  filter: drop-shadow(0 0 1px var(--wall-shade-2)) drop-shadow(0 3px 3px var(--wall-shade-2));
+  transform-origin: 50% 100%; transform: scale(0); animation: hol-pile 5s cubic-bezier(.3, .7, .4, 1) .35s forwards;
+}
+@keyframes hol-pile { from { transform: scale(.05, 0); } 40% { transform: scale(.55, .45); } to { transform: scale(1, 1); } }
+.hol-catch[data-held="false"] .hol-catch-pile { animation: hol-pile-drop 1.2s ease-in forwards; transform: scale(var(--pile, 1)); }
+@keyframes hol-pile-drop { from { transform: scale(var(--pile, 1)); opacity: 1; } to { transform: translateY(120px) scale(1.1, .8); opacity: 0; } }
+.hol-catch-fall, .hol-catch-spill {
+  position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%;
+  background-color: var(--deco-1); opacity: 0; box-shadow: 0 0 0 1px var(--wall-shade-1), 0 1px 3px var(--wall-shade-2);
+}
+.hol-catch-fall { animation: hol-catch-fall 1.6s linear infinite; }
+@keyframes hol-catch-fall {
+  0% { transform: translate3d(calc(var(--cx) * 3), -420px, 0); opacity: 0; } 15% { opacity: .95; }
+  92% { opacity: .95; } 100% { transform: translate3d(var(--cx), -56px, 0); opacity: 0; }
+}
+.hol-catch-spill { width: 8px; height: 8px; animation: hol-spill 1.3s cubic-bezier(.4, 0, .9, .6) infinite; }
+@keyframes hol-spill {
+  0% { transform: translate3d(calc(var(--side) * 30px), -52px, 0); opacity: 0; } 10% { opacity: .95; }
+  35% { transform: translate3d(calc(var(--side) * 52px), -30px, 0); }
+  100% { transform: translate3d(calc(var(--side) * 72px), 140px, 0); opacity: 0; }
+}
+.hol-catch[data-held="false"] :is(.hol-catch-fall, .hol-catch-spill) { display: none; }
+
 .hol-shower-bit { position: absolute; top: -50px; width: 18px; height: 18px; animation: hol-drop 4s linear both; }
 .hol-shower[data-kind="hearts"] .hol-shower-bit { top: auto; bottom: -50px; width: 34px; height: 34px; animation-name: hol-up; }
 @keyframes hol-drop { from { transform: translate3d(0, 0, 0) rotate(0deg); } to { transform: translate3d(0, 1180px, 0) rotate(var(--spin)); } }
@@ -166,5 +201,5 @@
 @media (prefers-reduced-motion: reduce) {
   .hol-piece { animation: none; left: var(--x); top: var(--y); }
   .hol-piece .hol-svg, .hol-motif .hol-svg, .hol-find, .hol-bunting b, .hol-streamers b, .hol-ribbon { animation: none; }
-  .hol-visit, .hol-burst { display: none; }
+  .hol-visit, .hol-burst, .hol-fw-loop, .hol-catch { display: none; }
 }
