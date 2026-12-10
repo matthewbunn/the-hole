@@ -6,6 +6,8 @@ import type { WallPlaceId } from './places.ts';
 import { HeaderWeather } from '../weather/HeaderWeather.tsx';
 import { HeaderRoomGate, useHeaderRoom } from '../weather/HeaderRoom.tsx';
 import { TimerControl } from '../timer-start/TimerControl.tsx';
+import { useRef } from 'react';
+import { HolidayMotif, decorVisit } from '../holidays/HolidayDecor.tsx';
 
 export type WallHeaderProps = {
   now: Date;
@@ -59,10 +61,18 @@ function WallHeaderRow({ now, lost, weather, places = [], branding }: WallHeader
   const timers = room.timers;
   const weatherOn = places.includes('weather') && room.weather && !(lost && timers);
   const dateUnder = weatherOn && timers && !lost;
+  // A hidden one: tap the house name five times in quick succession for fireworks.
+  const taps = useRef<number[]>([]);
+  const tapName = () => {
+    const at = Date.now();
+    taps.current = [...taps.current.filter((t) => at - t < 3_000), at];
+    if (taps.current.length >= 5) { taps.current = []; decorVisit('fireworks'); }
+  };
   return (
     <header className="wall-header" data-wall-card="header">
-      <div className="wall-word">
+      <div className="wall-word" onClick={tapName}>
         {name}
+        <HolidayMotif />
         {lost
           ? <small className="wall-lost" role="alert"><span className="wall-lost-mark" aria-hidden="true">!</span>{lost}</small>
           : <small>{dateUnder ? clock.date : 'FAMILY PORTAL'}</small>}

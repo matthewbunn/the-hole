@@ -1,3 +1,4 @@
+import { HolidayOver, HolidaySeason, HolidaySky } from './holidays/HolidayDecor.tsx';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, call, type MapCommandResult, type MapDevice, type PensievePanelBlock, type PensieveSlide } from '../api.ts';
 import { pensieveSrc } from '../pensieve.ts';
@@ -329,6 +330,7 @@ function WallStage() {
   return (
       <WallHoldContext.Provider value={hold}>
       <WallFacesProvider people={panel?.blocks.pensieve?.people}>
+      <HolidaySeason.Provider value={season.name}>
       <div
         className="app panel wall"
         data-wall="stage"
@@ -339,6 +341,8 @@ function WallStage() {
         data-season={season.name}
         style={{ transform: `translate(-50%, -50%) scale(${scale})` }}
       >
+        {/* Holiday decorations (holidays/): pieces drifting behind the home board's cards. */}
+        {view === 'home' && !memories ? <HolidaySky season={season.name} now={now} /> : null}
         {view === 'home'
           ? (
             <HomeBoard
@@ -365,6 +369,8 @@ function WallStage() {
               houseAnswer={houseAnswer}
             />
           )}
+        {/* Holiday trim, the greeting, the day's hidden find and the visitors: over the cards, under the Daily Burrow. */}
+        {view === 'home' && !memories ? <HolidayOver season={season.name} now={now} /> : null}
         {/* The Daily Burrow (lane F): a layer over the home board, only on home with the viewer closed, under Pat and the timers. */}
         {FRONT_PAGE_READY && view === 'home' && !memories
           ? <FrontPage panel={panel} now={now} lost={lost} patActive={pat.active} openPhoto={openMemories} />
@@ -378,6 +384,7 @@ function WallStage() {
         <PatLayer />
         <TimersLayer home={view === 'home'} />
       </div>
+      </HolidaySeason.Provider>
       </WallFacesProvider>
       </WallHoldContext.Provider>
   );
