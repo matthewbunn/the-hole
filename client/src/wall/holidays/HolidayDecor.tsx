@@ -77,9 +77,21 @@ export function HolidaySky({ season, now }: { season: SeasonName; now: Date }) {
       };
     });
   }, [look, season, count]);
+  const fireworks = useMemo(() => {
+    const rnd = seeded(4242);
+    return Array.from({ length: look?.skyFireworks ?? 0 }, (_, b) => ({
+      left: 80 + Math.round(rnd() * 1760), top: b % 3 === 2 ? 860 + Math.round(rnd() * 160) : 20 + Math.round(rnd() * 110),
+      delay: `${(b * 1.1 + rnd() * 0.6).toFixed(1)}s`, tint: `var(--deco-${1 + (b % 4)})`, size: (0.6 + rnd() * 0.6).toFixed(2),
+    }));
+  }, [look]);
   if (!look) return null;
   return (
     <div className="hol-sky" data-drift={look.drift} aria-hidden="true">
+      {fireworks.map((f, b) => (
+        <div key={`fw${b}`} className="hol-fw hol-fw-loop" style={{ left: f.left, top: f.top, '--tint': f.tint, '--fw': f.size } as CSSProperties}>
+          {Array.from({ length: 16 }, (_, r) => <i key={r} style={{ transform: `rotate(${Math.round((r / 16) * 360)}deg) scale(var(--fw))`, animationDelay: f.delay }} />)}
+        </div>
+      ))}
       {pieces.map((p, i) => (
         <i key={i} className="hol-piece" data-tint={tint(p.motif)} style={p.style}>
           {p.motif === 'confetti' ? <b className="hol-bit" /> : <MotifSvg motif={p.motif} />}
@@ -107,7 +119,7 @@ export function HolidayMotif() {
 
 type Live = { id: number; ev: DecorEvent; until: number };
 const VISIT_MS: Record<Visitor, number> = {
-  sleigh: 15_000, ghost: 11_000, turkey: 18_000, bunny: 14_000, dog: 12_000,
+  sleigh: 15_000, ghost: 14_000, turkey: 9_000, bunny: 14_000, dog: 12_000,
   rainbow: 12_000, fireworks: 6_000, confetti: 6_500, hearts: 7_000,
 };
 
@@ -181,6 +193,7 @@ export function HolidayOver({ season, now }: { season: SeasonName; now: Date }) 
           <MotifSvg motif={look.find} />
         </button>
       ) : null}
+      {season === 'christmas' ? <SnowCatch /> : null}
       {live.map((l) => (l.ev.kind === 'burst'
         ? <Burst key={l.id} motif={l.ev.motif} x={l.ev.x} y={l.ev.y} seed={l.id} />
         : <VisitorView key={l.id} visitor={l.ev.visitor} seed={l.id} />))}
@@ -264,4 +277,80 @@ function VisitorView({ visitor, seed }: { visitor: Visitor; seed: number }) {
       );
     default: return null;
   }
+}
+
+/**
+ * Christmas: hold a finger on the wall and snow starts landing just above it,
+ * piles up, and spills off both sides; lift the finger and the pile drops.
+ * It only listens (never stops a tap), and shows nothing for a quick tap.
+ */
+type Catch = { id: number; x: number; y: number; held: boolean; since: number; pile?: number };
+
+function stageXY(clientX: number, clientY: number): { x: number; y: number } | null {
+  const stage = document.querySelector('.wall');
+  if (!stage) return null;
+  const s = stage.getBoundingClientRect();
+  const scale = s.width / 1920 || 1;
+  return { x: (clientX - s.left) / scale, y: (clientY - s.top) / scale };
+}
+
+function SnowCatch() {
+  const [hand, setHand] = useState<Catch | null>(null);
+  const ids = useRef(0);
+  const pointer = useRef<number | null>(null);
+  useEffect(() => {
+    let frame = 0;
+    let drop = 0;
+    const down = (e: PointerEvent) => {
+      if (pointer.current !== null) return;
+      const at = stageXY(e.clientX, e.clientY);
+      if (!at) return;
+      pointer.current = e.pointerId;
+      window.clearTimeout(drop);
+      setHand({ id: ++ids.current, ...at, held: true, since: Date.now() });
+    };
+    const move = (e: PointerEvent) => {
+      if (e.pointerId !== pointer.current) return;
+      const cx = e.clientX, cy = e.clientY;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const at = stageXY(cx, cy);
+        if (at) setHand((h) => (h && h.held ? { ...h, ...at } : h));
+      });
+    };
+    const up = (e: PointerEvent) => {
+      if (e.pointerId !== pointer.current) return;
+      pointer.current = null;
+      // A quick tap shows nothing; a hold drops the pile at the size it had grown to.
+      setHand((h) => {
+        if (!h) return h;
+        const grown = Math.min(1, Math.max(0, (Date.now() - h.since - 350) / 5_000));
+        return grown < 0.04 ? null : { ...h, held: false, pile: Math.sqrt(grown) };
+      });
+      drop = window.setTimeout(() => setHand((h) => (h && !h.held ? null : h)), 1_400);
+    };
+    window.addEventListener('pointerdown', down, true);
+    window.addEventListener('pointermove', move, true);
+    window.addEventListener('pointerup', up, true);
+    window.addEventListener('pointercancel', up, true);
+    return () => {
+      cancelAnimationFrame(frame); window.clearTimeout(drop);
+      window.removeEventListener('pointerdown', down, true);
+      window.removeEventListener('pointermove', move, true);
+      window.removeEventListener('pointerup', up, true);
+      window.removeEventListener('pointercancel', up, true);
+    };
+  }, []);
+  if (!hand) return null;
+  return (
+    <div key={hand.id} className="hol-catch" data-held={hand.held ? 'true' : 'false'} style={{ left: hand.x, top: hand.y, '--pile': hand.pile ?? 1 } as CSSProperties}>
+      {Array.from({ length: 10 }, (_, i) => (
+        <i key={`f${i}`} className="hol-catch-fall" style={{ '--cx': `${(i % 5) * 9 - 18}px`, animationDelay: `${(0.3 + i * 0.37).toFixed(2)}s` } as CSSProperties} />
+      ))}
+      <b className="hol-catch-pile" />
+      {Array.from({ length: 6 }, (_, i) => (
+        <i key={`s${i}`} className="hol-catch-spill" style={{ '--side': i % 2 ? 1 : -1, animationDelay: `${(4 + i * 0.45).toFixed(2)}s` } as CSSProperties} />
+      ))}
+    </div>
+  );
 }

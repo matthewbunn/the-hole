@@ -33,6 +33,11 @@ describe('holiday decorations', () => {
     expect(visitorDue('christmas', at(2026, 12, 24, 17, 20))).toEqual([]);
     expect(visitorDue('christmas', at(2026, 12, 9, 19, 30))).toEqual(['sleigh']);
     expect(visitorDue('thanksgiving', at(2026, 11, 26, 14, 0))).toEqual(['turkey']);
+    expect(visitorDue('thanksgiving', at(2026, 11, 24, 9, 45))).toEqual(['turkey']);
+    expect(visitorDue('halloween', at(2026, 10, 12, 10, 25))).toEqual(['ghost']);
+    expect(visitorDue('halloween', at(2026, 10, 31, 20, 40))).toEqual(['ghost']);
+    expect(LOOKS.newyear?.skyFireworks).toBeGreaterThan(0);
+    expect(LOOKS.independence?.skyFireworks).toBeGreaterThan(0);
     expect(visitorDue('independence', at(2026, 7, 4, 21, 5))).toEqual(['fireworks']);
     expect(visitorDue('independence', at(2026, 7, 3, 21, 5))).toEqual([]);
     expect(visitorDue('newyear', at(2027, 1, 1, 0, 0))).toEqual(['fireworks', 'confetti']);
