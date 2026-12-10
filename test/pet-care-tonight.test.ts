@@ -17,7 +17,7 @@ afterEach(() => {
   for (const k of ['BURROW_SONARR_URL', 'BURROW_SONARR_KEY', 'BURROW_RADARR_URL', 'BURROW_RADARR_KEY']) delete process.env[k];
 });
 
-const CASPER: PetConfig[] = parsePets({ pets: [{ name: 'Casper', icon: '🐶', care: [
+const BUDDY: PetConfig[] = parsePets({ pets: [{ name: 'Buddy', icon: '🐶', care: [
   { id: 'fed', label: 'Fed', every_hours: 12 },
   { id: 'walk', label: 'Walk', every_hours: 6 },
 ] }] });
@@ -33,10 +33,10 @@ const post = (a: ReturnType<typeof createApp>, path: string, body: unknown, ip =
 describe('pet care config', () => {
   test('parses pets and skips junk; defaults every_hours to 24', () => {
     const pets = parsePets({ pets: [
-      { name: 'Casper', care: [{ label: 'Fed' }, { label: 'Fed' }, { id: 'meds', label: 'Meds', every_hours: -1 }, 'x'] },
+      { name: 'Buddy', care: [{ label: 'Fed' }, { label: 'Fed' }, { id: 'meds', label: 'Meds', every_hours: -1 }, 'x'] },
       { name: '' }, { name: 'NoCare', care: [] }, null,
     ] });
-    expect(pets).toEqual([{ id: 'casper', name: 'Casper', icon: null, care: [
+    expect(pets).toEqual([{ id: 'buddy', name: 'Buddy', icon: null, care: [
       { id: 'fed', label: 'Fed', icon: null, every_hours: 24 },
       { id: 'meds', label: 'Meds', icon: null, every_hours: 24 },
     ] }]);
@@ -51,10 +51,10 @@ describe('pet care config', () => {
 
 describe('pet care at the wall', () => {
   test('a tap marks it done, the panel shows it, and it can be taken back', async () => {
-    setPetsForTest(CASPER);
+    setPetsForTest(BUDDY);
     const a = app();
     expect(panelCare(a.db)!.pets[0]!.items.map((i) => i.last_at)).toEqual([null, null]);
-    const res = await post(a, '/care', { pet: 'casper', item: 'fed' });
+    const res = await post(a, '/care', { pet: 'buddy', item: 'fed' });
     expect(res.status).toBe(200);
     const { id } = await res.json() as { id: string };
     const fed = panelCare(a.db)!.pets[0]!.items[0]!;
@@ -66,26 +66,26 @@ describe('pet care at the wall', () => {
   });
 
   test('unknown items are not found, and taps from off the wall network are refused', async () => {
-    setPetsForTest(CASPER);
+    setPetsForTest(BUDDY);
     const a = app();
-    expect((await post(a, '/care', { pet: 'casper', item: 'meds' })).status).toBe(404);
-    expect((await post(a, '/care', { pet: 'casper', item: 'fed' }, '10.9.9.9')).status).toBe(404);
+    expect((await post(a, '/care', { pet: 'buddy', item: 'meds' })).status).toBe(404);
+    expect((await post(a, '/care', { pet: 'buddy', item: 'fed' }, '10.9.9.9')).status).toBe(404);
     expect(a.db.query('SELECT COUNT(*) AS n FROM map_pet_care').get()).toEqual({ n: 0 });
   });
 
   test('an old tap cannot be undone', async () => {
-    setPetsForTest(CASPER);
+    setPetsForTest(BUDDY);
     const a = app();
     const old = new Date(Date.now() - UNDO_MS - 1000).toISOString();
-    a.db.query("INSERT INTO map_pet_care (id, pet, item, at, via, by_user) VALUES ('pc_old','casper','walk',?,'wall',NULL)").run(old);
+    a.db.query("INSERT INTO map_pet_care (id, pet, item, at, via, by_user) VALUES ('pc_old','buddy','walk',?,'wall',NULL)").run(old);
     expect(panelCare(a.db)!.pets[0]!.items[1]!.undo_id).toBeNull();
     expect((await post(a, '/care/undo', { id: 'pc_old' })).status).toBe(400);
   });
 
   test('export and restore round-trip the taps', async () => {
-    setPetsForTest(CASPER);
+    setPetsForTest(BUDDY);
     const a = app();
-    await post(a, '/care', { pet: 'casper', item: 'walk' });
+    await post(a, '/care', { pet: 'buddy', item: 'walk' });
     const file = exportCare(a.db);
     const b = app();
     restoreCare(b.db, [file]);

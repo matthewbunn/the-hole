@@ -234,7 +234,7 @@ function PetSection({ saved, care, save, edit }: SectionProps & { care?: PetCare
   const start: PetDraft = saved.pets?.[0]
     ?? (care?.pets[0]
       ? { name: care.pets[0].name, icon: care.pets[0].icon, care: care.pets[0].items.map(({ id, label, icon, every_hours }) => ({ id, label, icon, every_hours })) }
-      : { name: 'Casper', icon: '🐶', care: [{ label: 'Fed', icon: '🍖', every_hours: 12 }, { label: 'Walk', icon: '🦮', every_hours: 6 }] });
+      : { name: 'Buddy', icon: '🐶', care: [{ label: 'Fed', icon: '🍖', every_hours: 12 }, { label: 'Walk', icon: '🦮', every_hours: 6 }] });
   const [pet, setPet] = useState<PetDraft>(start);
   const setItem = (i: number, patch: Partial<PetDraft['care'][number]>) =>
     setPet({ ...pet, care: pet.care.map((c, j) => (j === i ? { ...c, ...patch } : c)) });
@@ -323,7 +323,7 @@ function CardsSection({ saved, save }: Omit<SectionProps, 'edit'>) {
   return (
     <section>
       <Head title="Wall cards" sub="What the home wall shows. Changes show on the next refresh, within a minute." />
-      <Toggle on={saved.wall_adult_tasks === true} label="Grown-ups on the Tasks card" sub="Matt and Lily show up when they have a task today."
+      <Toggle on={saved.wall_adult_tasks === true} label="Grown-ups on the Tasks card" sub="Grown-ups show up when they have a task today."
         flip={() => void save({ wall_adult_tasks: !(saved.wall_adult_tasks === true) })} />
       <Toggle on={saved.wall_verse === true} label="Verse card instead of pet care" sub="Hides the pet and New tonight card."
         flip={() => void save({ wall_verse: !(saved.wall_verse === true) })} />

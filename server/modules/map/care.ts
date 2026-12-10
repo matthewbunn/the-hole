@@ -1,11 +1,11 @@
 /**
- * Pet care on the wall: one tap says "Casper was fed" or "Casper was walked".
+ * Pet care on the wall: one tap says "Buddy was fed" or "Buddy was walked".
  *
  * The pets and what they need come from a small JSON file, so a new pet or a
  * new item (meds, say) is one line, no code:
  *
  *   data/pets.local.json  (or the path in BURROW_PETS_CONFIG)
- *   { "pets": [ { "name": "Casper", "icon": "🐶",
+ *   { "pets": [ { "name": "Buddy", "icon": "🐶",
  *       "care": [ { "id": "fed",  "label": "Fed",  "icon": "🍖", "every_hours": 12 },
  *                 { "id": "walk", "label": "Walk", "icon": "🦮", "every_hours": 6 } ] } ] }
  *

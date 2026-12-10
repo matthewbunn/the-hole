@@ -2,6 +2,10 @@
 
 **Hearth** is our fork of NetworkChuck's [The Burrow](https://github.com/theNetworkChuck/the-burrow) (MIT): a local-first, self-hosted kitchen wall dashboard (`/panel`, 1920×1080) and family portal (`/`), built with **Bun + TypeScript + React + SQLite**. It is set up for a two-adult house with a dog, running against our own self-hosted services instead of Google or Amazon.
 
+![Hearth wall dashboard, 1920x1080, in its Christmas colors](docs/screenshots/hearth-wall.png)
+
+*The wall in December: house name, dog care card, settings gear (bottom right), and the automatic holiday colors. Sample family data.*
+
 Everything from the upstream project still works (see [The Burrow (upstream)](#the-burrow-upstream) below). This section covers what this fork adds.
 
 ## What this fork adds
