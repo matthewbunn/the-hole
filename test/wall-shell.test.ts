@@ -20,6 +20,13 @@ const flush = async () => { for (let i = 0; i < 8; i += 1) await Promise.resolve
 
 const ROOT = join(import.meta.dir, '..');
 const source = (path: string) => readFileSync(join(ROOT, path), 'utf8');
+
+test('the pet card dimensions do not apply to the full House map', () => {
+  const css = source('client/src/wall/wall-house.css');
+  expect(css).not.toMatch(/(?:^|})\s*\.wall-house\s*\{/m);
+  expect(rule(css, '.wall-house-card')).toContain('width: 536px');
+});
+
 /** The declarations of the one rule whose whole selector is `selector`, comments dropped. */
 function rule(css: string, selector: string): string {
   const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');

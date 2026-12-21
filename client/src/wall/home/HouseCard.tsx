@@ -57,7 +57,7 @@ export function HouseCard({ care, tonight, now, reload }: {
     reload?.();
   };
   return (
-    <section className="wall-card wall-house" data-wall-card="verse" data-pet={pet ? 'true' : 'false'} aria-label={pet ? pet.name : 'New tonight'}>
+    <section className="wall-card wall-house-card" data-wall-card="verse" data-pet={pet ? 'true' : 'false'} aria-label={pet ? pet.name : 'New tonight'}>
       {pet ? (
         <>
           <h2 className="wall-label">{pet.name} <em>today</em></h2>
