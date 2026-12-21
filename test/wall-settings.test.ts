@@ -6,7 +6,11 @@ import { createApp } from '../server/app.ts';
 import { rid } from '../server/lib/ids.ts';
 import { ageSession, exportSettings, IDLE_MS, readSettings, resetSettingsLock, restoreSettings } from '../server/modules/map/settings.ts';
 import { panelCare, setPetsForTest } from '../server/modules/map/care.ts';
-import { everyWords, nextIcon, stepEvery } from '../client/src/wall/settings/WallSettings.tsx';
+import { everyWords, nextIcon, SettingsPinPad, stepEvery } from '../client/src/wall/settings/WallSettings.tsx';
+import { NumberPad } from '../client/src/wall/kit/NumberPad.tsx';
+import { element } from './fixtures/prayer-session-harness.ts';
+import { holidaySeason } from '../server/modules/map/holidays.ts';
+import { wallAdultTasks } from '../server/modules/tasks/index.ts';
 
 let tmp: string;
 beforeAll(() => { tmp = mkdtempSync(join(tmpdir(), 'settings-')); });
@@ -31,6 +35,38 @@ const unlocked = async (a: App) => {
 };
 
 describe('wall settings menu', () => {
+  test('the settings keypad waits for explicit submission for every supported PIN length', async () => {
+    const a = app();
+    let value = '';
+    const attempts: string[] = [];
+    const draw = (busy = false) => SettingsPinPad({
+      value, onChange: next => { value = next; }, unlock: () => attempts.push(value), busy, note: '',
+    });
+    const button = (busy = false) => element(draw(busy), el => el.props.children === 'Unlock')!.props;
+    for (const digit of '01234567') {
+      const pad = element(draw(), el => el.type === NumberPad)!.props;
+      expect(pad.onComplete).toBeUndefined();
+      expect(pad.length).toBe(8);
+      pad.onChange(value + digit);
+      expect(button().disabled).toBe(value.length < 4);
+      if (value.length >= 4) {
+        expect(button(true).disabled).toBe(true);
+        button().onClick();
+        process.env.BURROW_SETTINGS_PIN = value;
+        expect((await post(a, 'unlock', { pin: attempts.at(-1) })).body.ok).toBe(true);
+      }
+    }
+    expect(attempts).toEqual(['0123', '01234', '012345', '0123456', '01234567']);
+  });
+
+  test('overlong and non-ASCII input receive the same refusal as other wrong PINs', async () => {
+    const a = app();
+    process.env.BURROW_SETTINGS_PIN = '4821';
+    for (const pin of ['123456789', '１２３４']) {
+      expect((await post(a, 'unlock', { pin })).body).toEqual({ ok: false, reason: 'wrong' });
+    }
+  });
+
   test('with no PIN set, it says so and never opens', async () => {
     const a = app();
     expect((await post(a, 'unlock', { pin: '0000' })).body).toEqual({ ok: false, reason: 'no_pin' });
@@ -53,13 +89,42 @@ describe('wall settings menu', () => {
   test('saves the house name into the panel branding, and null puts it back', async () => {
     const a = app();
     const token = await unlocked(a);
-    expect((await post(a, 'save', { token, patch: { house_name: '  Hearth ' } })).body.settings).toEqual({ house_name: 'Hearth' });
+    expect((await post(a, 'save', { token, patch: { house_name: '  Hearth ' } })).body.settings.house_name).toBe('Hearth');
+    expect(readSettings(a.db)).toEqual({ house_name: 'Hearth' });
     const panel = await (await a.fetch(new Request('http://burrow.local/api/panel', { headers: { host: 'burrow.local' } }), '127.0.0.1')).json() as any;
     expect(panel.branding.houseName).toBe('Hearth');
     expect(panel.settings).toEqual({ pin: true });
     await post(a, 'save', { token, patch: { house_name: null } });
     expect(readSettings(a.db)).toEqual({});
     expect(a.db.query("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'map.panel.settings.save'").get()).toEqual({ n: 2 });
+  });
+
+  test('card switches reflect environment defaults, saved overrides and resets on the wall', async () => {
+    const a = app();
+    const token = await unlocked(a);
+    const before = [process.env.BURROW_WALL_ADULT_TASKS, process.env.BURROW_HOLIDAY_LOOKS];
+    const season = () => holidaySeason({ db: a.db, userId: null, family: true, today: new Date('2026-12-12T12:00:00Z') });
+    try {
+      process.env.BURROW_WALL_ADULT_TASKS = 'on';
+      process.env.BURROW_HOLIDAY_LOOKS = 'off';
+      const defaults = { wall_adult_tasks: true, holiday_looks: false };
+      expect((await post(a, 'read', { token })).body.settings).toMatchObject(defaults);
+      expect(readSettings(a.db)).toEqual({});
+      expect(season()).toBeNull();
+      const patch = { wall_adult_tasks: false, holiday_looks: true };
+      expect((await post(a, 'save', { token, patch })).body.settings).toMatchObject(patch);
+      expect(wallAdultTasks(process.env, a.db)).toBe(false);
+      expect(season()).toEqual({ name: 'christmas' });
+      const reset = { wall_adult_tasks: null, holiday_looks: null };
+      expect((await post(a, 'save', { token, patch: reset })).body.settings).toMatchObject(defaults);
+      expect(wallAdultTasks(process.env, a.db)).toBe(true);
+      expect(season()).toBeNull();
+    } finally {
+      if (before[0] === undefined) delete process.env.BURROW_WALL_ADULT_TASKS;
+      else process.env.BURROW_WALL_ADULT_TASKS = before[0];
+      if (before[1] === undefined) delete process.env.BURROW_HOLIDAY_LOOKS;
+      else process.env.BURROW_HOLIDAY_LOOKS = before[1];
+    }
   });
 
   test('saved pets win over the pets file', async () => {

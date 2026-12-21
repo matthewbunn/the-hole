@@ -31,7 +31,8 @@ import { inNets, wallNets } from '../../lib/nets.ts';
 import { exactKeys, fileText, jsonArray, validIso } from '../../lib/restore.ts';
 import type { ExportFile, PanelApiCtx } from '../../module.ts';
 import { parseHealthChecks, type HealthCheck } from '../../health.ts';
-import { parsePets, type PetConfig } from './care.ts';
+import { parsePets, readPets, type PetConfig } from './care.ts';
+import { wallCardDefaults } from '../../lib/wall-options.ts';
 
 /** The lane switch (server/lib/lane-seams.ts). */
 export const READY: boolean = true;
@@ -49,7 +50,7 @@ export type HouseSettings = {
   radarr_url?: string;
   wall_adult_tasks?: boolean;
   wall_verse?: boolean;
-  /** false turns the holiday looks off (map/holidays.ts); unset or true leaves them on. */
+  /** Unset follows BURROW_HOLIDAY_LOOKS. */
   holiday_looks?: boolean;
 };
 export const SETTING_KEYS = ['house_name', 'pets', 'health_checks', 'sonarr_url', 'radarr_url', 'wall_adult_tasks', 'wall_verse', 'holiday_looks'] as const;
@@ -80,7 +81,9 @@ export function checkSetting(key: Key, value: unknown): HouseSettings[Key] | nul
     }
     case 'pets': {
       const pets = parsePets({ pets: value });
-      return Array.isArray(value) && pets.length === value.length ? pets : undefined;
+      // File parsing skips broken or duplicate buttons. A settings save must keep every button or fail.
+      if (!Array.isArray(value) || pets.length !== value.length) return undefined;
+      return pets.every((pet, i) => pet.care.length === value[i].care.length) ? pets : undefined;
     }
     case 'health_checks': {
       if (!Array.isArray(value) || value.length > 8) return undefined;
@@ -150,6 +153,8 @@ export function settingsPin(env: Record<string, string | undefined> = process.en
 }
 
 function samePin(a: string, b: string): boolean {
+  // Only ASCII digits have the fixed byte width required by timingSafeEqual.
+  if (!/^\d{4,8}$/.test(a)) return false;
   const x = Buffer.from(a.padEnd(8, '\0')), y = Buffer.from(b.padEnd(8, '\0'));
   return timingSafeEqual(x, y) && a.length === b.length;
 }
@@ -185,6 +190,12 @@ async function objectBody(ctx: PanelApiCtx): Promise<Record<string, unknown>> {
   return value as Record<string, unknown>;
 }
 
+/** Reflect the wall's current switches and pets without writing defaults to SQLite. */
+function menuSettings(db: DB): HouseSettings {
+  const saved = readSettings(db);
+  return { ...wallCardDefaults(), ...saved, pets: saved.pets ?? readPets() };
+}
+
 /** POST /settings/{unlock,read,save,ping,lock}, from the kitchen wall only. */
 export async function settingsApi(ctx: PanelApiCtx): Promise<Response | null> {
   if (ctx.method !== 'POST' || !ctx.subPath.startsWith('/settings/')) return null;
@@ -215,13 +226,13 @@ export async function settingsApi(ctx: PanelApiCtx): Promise<Response | null> {
 
   touch(body.token);
   if (verb === 'ping') return json({ ok: true });
-  if (verb === 'read') return json({ ok: true, settings: readSettings(ctx.db), secrets: secretsSet() });
+  if (verb === 'read') return json({ ok: true, settings: menuSettings(ctx.db), secrets: secretsSet() });
   if (verb === 'save') {
     const patch = body.patch;
     if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw badRequest('patch is required');
     const changed = saveSettings(ctx.db, patch as Record<string, unknown>);
     audit(ctx.db, PANEL_ACTOR, 'map.panel.settings.save', null, { changed });
-    return json({ ok: true, settings: readSettings(ctx.db) });
+    return json({ ok: true, settings: menuSettings(ctx.db) });
   }
   throw notFound();
 }

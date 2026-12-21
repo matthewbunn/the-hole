@@ -26,8 +26,8 @@ const TIMEOUT_MS = 5_000;
 /** Misses in a row before a server is called down. */
 const MISSES_TO_DOWN = 2;
 
-const misses = new Map<string, number>();
-let checks: HealthCheck[] = [];
+type ActiveCheck = HealthCheck & { misses: number };
+let checks: ActiveCheck[] = [];
 let timer: ReturnType<typeof setInterval> | null = null;
 let fetcher: Fetch = (url, init) => fetch(url, init);
 
@@ -64,51 +64,53 @@ async function answers(check: HealthCheck): Promise<boolean> {
   }
 }
 
+/** A late reply only updates the check that launched it, even after an address change. */
+async function probe(check: ActiveCheck): Promise<void> {
+  const ok = await answers(check);
+  check.misses = ok ? 0 : check.misses + 1;
+}
+
 /** Run every check once and record the misses. */
 export async function runHealthChecks(): Promise<void> {
-  await Promise.all(
-    checks.map(async (check) => {
-      const ok = await answers(check);
-      misses.set(check.name, ok ? 0 : (misses.get(check.name) ?? 0) + 1);
-    }),
-  );
+  await Promise.all(checks.map(probe));
 }
 
 /** The names of the servers that are down right now, in the order they were configured. */
 export function downServers(): string[] {
-  return checks.filter((c) => (misses.get(c.name) ?? 0) >= MISSES_TO_DOWN).map((c) => c.name);
+  return checks.filter((c) => c.misses >= MISSES_TO_DOWN).map((c) => c.name);
 }
 
 /** Start the minute loop (server/index.ts only; tests drive `runHealthChecks` directly). */
 export function startHealthChecks(raw = process.env.BURROW_HEALTH_CHECKS): void {
-  configureHealthChecks(raw);
-  if (!checks.length || timer) return;
-  startLoop();
+  useHealthChecks(undefined, raw);
 }
 
 /** Point the checks somewhere new (the wall's settings menu) and keep the loop running while any remain. */
 export function useHealthChecks(list: readonly HealthCheck[] | undefined, fallback = process.env.BURROW_HEALTH_CHECKS): void {
   const raw = list ? list.map((c) => `${c.name}=${c.url}`).join(',') : fallback;
-  configureHealthChecks(raw);
+  // Every settings save comes through here. Keep unchanged probes and their miss counts.
+  const previous = new Map(checks.map((c) => [c.name, c]));
+  checks = parseHealthChecks(raw).map((check) => {
+    const old = previous.get(check.name);
+    return old?.url === check.url ? old : { ...check, misses: 0 };
+  });
   if (!checks.length) {
     if (timer) clearInterval(timer);
     timer = null;
     return;
   }
-  if (!timer) startLoop();
-  else void runHealthChecks();
-}
-
-function startLoop(): void {
-  void runHealthChecks();
-  timer = setInterval(() => void runHealthChecks(), INTERVAL_MS);
-  timer.unref?.();
+  for (const check of checks) {
+    if (previous.get(check.name) !== check) void probe(check);
+  }
+  if (!timer) {
+    timer = setInterval(() => void runHealthChecks(), INTERVAL_MS);
+    timer.unref?.();
+  }
 }
 
 /** Set the checks without starting a loop, clearing any earlier misses. */
 export function configureHealthChecks(raw: string | undefined, fetchImpl?: Fetch): void {
-  checks = parseHealthChecks(raw);
-  misses.clear();
+  checks = parseHealthChecks(raw).map((check) => ({ ...check, misses: 0 }));
   if (fetchImpl) fetcher = fetchImpl;
 }
 
@@ -117,6 +119,5 @@ export function resetHealthChecks(): void {
   if (timer) clearInterval(timer);
   timer = null;
   checks = [];
-  misses.clear();
   fetcher = (url, init) => fetch(url, init);
 }

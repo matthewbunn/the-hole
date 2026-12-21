@@ -15,6 +15,7 @@
 import type { DB } from '../../db.ts';
 import {
   anyConfigured,
+  clearFeedMirror,
   feedConfig,
   feedRow,
   liveFeeds,
@@ -185,25 +186,8 @@ export function replaceWindow(
       .get(feed);
     if (current?.state === 'paused') return false;
     // The wall's own events follow the reconcile rule (`write/keep.ts`), read before the delete.
-    if (keep) {
-      rows = keepWindow(db, rows, keep);
-    } else if (feed === 'family') {
-      const localRows = db
-        .query<EventRow, []>(
-          `SELECT e.* FROM calendar_events e
-             JOIN calendar_wall_events w ON e.id = 'family:' || w.google_id
-            WHERE e.feed_id = 'family'
-              AND e.updated_at LIKE '%+00:00'
-              AND w.state IN ('saved', 'pending')`,
-        )
-        .all();
-      if (localRows.length > 0) {
-        const seen = new Set(rows.map((r) => r.id));
-        rows = [...rows, ...localRows.filter((r) => !seen.has(r.id))];
-      }
-    }
-
-    db.query('DELETE FROM calendar_events WHERE feed_id = ?').run(feed);
+    if (keep) rows = keepWindow(db, rows, keep);
+    clearFeedMirror(db, feed);
     // OR REPLACE because Google can send the same instance twice: `events.list`
     // pages are each their own snapshot, so an event edited between page 1 and
     // page 2 arrives on both. A plain INSERT made that a primary-key violation

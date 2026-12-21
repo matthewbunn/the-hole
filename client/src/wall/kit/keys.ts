@@ -131,7 +131,7 @@ export const padComplete = (value: string, rule: PadRule): boolean => rule.kind 
 /** The refusal said in words, so a tap that did nothing never looks like a broken key. */
 export function padRefusalWords(refused: PadRefusal, rule: PadRule): string | null {
   if (refused === 'over') return `The most is ${rule.max}.`;
-  if (refused === 'full') return rule.kind === 'pin' ? `A PIN is ${rule.length} digits.` : `${rule.length} digits is the most.`;
+  if (refused === 'full') return rule.kind === 'pin' && rule.length === PIN_LENGTH ? `A PIN is ${rule.length} digits.` : `${rule.length} digits is the most.`;
   return null;
 }
 

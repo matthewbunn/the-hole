@@ -9,7 +9,7 @@ import { rid, sha256 } from '../server/lib/ids.ts';
 import { peopleInDb } from '../server/lib/restore.ts';
 import { TextNormalization } from '../server/lib/text.ts';
 import { calendar } from '../server/modules/calendar/index.ts';
-import { replaceWindow, syncWindow, type EventRow } from '../server/modules/calendar/sync.ts';
+import { replaceWindow, startCalendar, syncWindow, type EventRow } from '../server/modules/calendar/sync.ts';
 import { allMigrations } from '../server/modules/index.ts';
 import { seed, seedUsers, userId } from '../server/seed.ts';
 
@@ -20,6 +20,8 @@ const ENV_VARS = [
   'BURROW_CAL_CLIENT_SECRET',
   'BURROW_CAL_FAMILY_REFRESH_TOKEN',
   'BURROW_CAL_FAMILY_CALENDAR_ID',
+  'BURROW_CAL_FAMILY_CALDAV_URL',
+  'BURROW_CAL_WORK_CALDAV_URL',
   'BURROW_CAL_WORK_REFRESH_TOKEN',
   'BURROW_CAL_WALL_REFRESH_TOKEN',
 ] as const;
@@ -183,6 +185,12 @@ describe('Standalone Calendar Durability, Wall Add Button & Local Edit/Delete (I
       .all();
     expect(restoredWallRows).toHaveLength(2);
     expect(restoredWallRows.every((r) => r.name === 'Nora' && r.state === 'saved')).toBe(true);
+
+    // The server starts the calendar even without a provider. A restored event
+    // must still be visible and exportable after that first startup.
+    startCalendar(targetDb);
+    expect(targetDb.query('SELECT * FROM calendar_events ORDER BY id').all()).toEqual(srcEvents);
+    expect(collectExport(targetDb).filter((f) => f.path.startsWith('calendar/'))).toEqual(calFiles);
   });
 
   test('running replaceWindow with an empty Google list and missing lookup preserves the standalone event in calendar_events', async () => {

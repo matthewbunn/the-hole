@@ -28,6 +28,15 @@ describe('holiday decorations', () => {
     expect(pieceCount('base', at(2026, 12, 25))).toBe(0);
   });
 
+  test('a preview does not borrow the real holiday’s greeting or extra pieces', () => {
+    const christmas = at(2026, 12, 25);
+    expect(greetingFor('halloween', christmas)).toBeNull();
+    expect(pieceCount('halloween', christmas)).toBe(LOOKS.halloween!.count);
+    expect(greetingFor('christmas', at(2027, 3, 28))).toBeNull();
+    expect(greetingFor('easter', at(2027, 3, 28))).toBe('Happy Easter');
+    expect(greetingFor('newyear', at(2026, 12, 31))).toBe("Happy New Year's Eve");
+  });
+
   test('visitors come on schedule', () => {
     expect(visitorDue('christmas', at(2026, 12, 24, 18, 20))).toEqual(['sleigh']);
     expect(visitorDue('christmas', at(2026, 12, 24, 17, 20))).toEqual([]);

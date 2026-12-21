@@ -136,6 +136,11 @@ async function send(config: CalDavConfig, url: string, kind: 'discover' | 'repor
   if (status !== 207 && status !== 200) {
     throw new CalDavError('other', `the CalDAV server answered ${status}`, status);
   }
+  // A proxy login page can be HTTP 200. Only a complete multistatus
+  // envelope, including a self-closing one, can mean an empty calendar.
+  if (!/^\s*(?:<\?xml\b[^>]*>\s*)?<((?:[\w-]+:)?multistatus)(?=[\s/>])[^>]*(?:\/>|>[\s\S]*<\/\1\s*>)\s*$/i.test(text)) {
+    throw new CalDavError('retry', 'the CalDAV server did not return a complete multistatus response', status);
+  }
   return { status, text };
 }
 

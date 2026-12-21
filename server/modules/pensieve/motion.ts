@@ -157,6 +157,9 @@ export function ffmpegArgs(bin: string, input: string, output: string): string[]
     '-t', String(INPUT_SECONDS), '-i', input,
     '-map', '0:v:0', '-an', '-sn', '-dn', '-map_metadata', '-1', '-t', '15',
     '-vf', `fps=30,${SCALE},split[forward][back];[back]trim=start_frame=1,setpts=PTS-STARTPTS,reverse,trim=start_frame=1,setpts=PTS-STARTPTS[backward];[forward][backward]concat=n=2:v=1:a=0`,
+    // concat can drop the frame duration. Give MP4 the same rate as the input
+    // filter so the final reversed frame has a full tick before the loop wraps.
+    '-r', '30',
     '-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-preset', 'veryfast', '-crf', '20', '-threads', '2',
     '-movflags', '+faststart', '-f', 'mp4', output,
   ];

@@ -24,7 +24,7 @@ import { audit } from '../../../audit.ts';
 import type { DB } from '../../../db.ts';
 import type { GoogleEvent } from '../google.ts';
 import type { EventRow, SyncWindow } from '../sync.ts';
-import { newestWrite, setWallState, wallRow } from './store.ts';
+import { isStandaloneEvent, newestWrite, setWallState, wallRow } from './store.ts';
 
 /** What one get with the family key said about an id the list left out. */
 export type Fetched = { kind: 'live'; row: EventRow } | { kind: 'gone' } | { kind: 'missing' } | { kind: 'failed' };
@@ -74,9 +74,9 @@ export function missingTracked(db: DB, listed: readonly GoogleEvent[], window: S
     .all()
     .filter(({ google_id, state }) => {
       if (seen.has(google_id)) return false;
-      if (state === 'pending') return true;
       const row = db.query<EventRow, [string]>('SELECT * FROM calendar_events WHERE id = ?').get(`family:${google_id}`);
-      return !!row && inWindow(row, window);
+      if (isStandaloneEvent(row)) return false;
+      return state === 'pending' || (!!row && inWindow(row, window));
     })
     .map(({ google_id }) => google_id)
     .slice(0, KEEP_GETS);
@@ -123,11 +123,7 @@ function decide(db: DB, id: string, current: EventRow | null, listed: { event: G
   }
   if (got?.kind === 'live') return inWindow(got.row, input.window) ? got.row : null;
   const state = wallRow(db, id)?.state;
-  if (got?.kind === 'missing') {
-    return current?.updated_at?.endsWith('+00:00') && (state === 'saved' || state === 'pending') && inWindow(current, input.window)
-      ? current
-      : null;
-  }
+  if (got?.kind === 'missing') return null;
   return (state === 'saved' || state === 'pending') && current && inWindow(current, input.window) ? current : null;
 }
 
@@ -145,6 +141,8 @@ export function keepWindow(db: DB, rows: readonly EventRow[], input: KeepInput):
   const out = rows.filter((row) => !ids.has(rawOf(row.id) ?? ''));
   for (const id of ids) {
     const current = db.query<EventRow, [string]>('SELECT * FROM calendar_events WHERE id = ?').get(`family:${id}`) ?? null;
+    // clearFeedMirror leaves standalone events in place, even outside the sync window.
+    if (isStandaloneEvent(current)) continue;
     const row = decide(db, id, current, newest.get(id), input);
     if (row) out.push(row);
   }

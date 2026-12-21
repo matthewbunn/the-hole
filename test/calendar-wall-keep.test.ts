@@ -6,6 +6,7 @@
  */
 
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
+import { feedRow, seedFeeds } from '../server/modules/calendar/feeds.ts';
 import type { GoogleEvent } from '../server/modules/calendar/google.ts';
 import { replaceWindow, syncWindow, tick, toRow, type EventRow } from '../server/modules/calendar/sync.ts';
 import { wallIdFor } from '../server/modules/calendar/write/ids.ts';
@@ -148,6 +149,53 @@ describe('otherwise Google decides', () => {
 });
 
 describe('through a real sync and the wall\'s own add', () => {
+  test('a standalone event survives sync, pause, resume and removal of a later Google feed', async () => {
+    const h = wallHouse({ connected: false, allow: true });
+    const previousDemo = process.env.BURROW_DEMO_MODE;
+    process.env.BURROW_DEMO_MODE = 'off';
+    try {
+      const added = await h.add(picnic(), { session: h.pin('Nora'), ip: '127.0.0.1' });
+      expect(await added.json()).toMatchObject({ state: 'saved', id: `family:${ID}` });
+    } finally {
+      if (previousDemo === undefined) delete process.env.BURROW_DEMO_MODE;
+      else process.env.BURROW_DEMO_MODE = previousDemo;
+    }
+
+    configureWall();
+    h.google.events.set('remote', { id: 'remote', summary: 'Library day', start: { date: picnic().day } });
+    const now = Date.now();
+    await tick(h.app.db, now);
+    expect(titles(h)).toEqual(['Library day', 'Pancake picnic']);
+    expect(h.google.calls.some((call) => call.url.endsWith(`/events/${ID}`))).toBe(false);
+
+    const cookie = h.cookie('Alex');
+    const action = (name: string) => h.app.fetch(new Request(`http://burrow.local/api/m/calendar/feeds/family/${name}`, {
+      method: 'POST', headers: { cookie, origin: 'http://burrow.local', host: 'burrow.local' },
+    }));
+    expect((await action('pause')).status).toBe(200);
+    expect(feedRow(h.app.db, 'family')!.state).toBe('paused');
+    expect(titles(h)).toEqual(['Pancake picnic']);
+    expect((await action('resume')).status).toBe(200);
+    expect(titles(h)).toEqual(['Library day', 'Pancake picnic']);
+
+    const edited = await h.wall('PATCH', `/wall/events/family:${ID}`, {
+      session: h.pin('Nora'),
+      body: { title: 'Pancake brunch', day: picnic().day, all_day: true },
+    });
+    expect(await edited.json()).toMatchObject({ state: 'changed' });
+    expect(h.google.calls.some((call) => call.url.endsWith(`/events/${ID}`))).toBe(false);
+
+    // The mirror window moves past the local event. It remains the only
+    // durable copy, so neither a later sync nor removing the feed may drop it.
+    await tick(h.app.db, now + 90 * 86_400_000);
+    expect(titles(h)).toEqual(['Library day', 'Pancake brunch']);
+    delete process.env.BURROW_CAL_FAMILY_REFRESH_TOKEN;
+    seedFeeds(h.app.db, now);
+    expect(titles(h)).toEqual(['Pancake brunch']);
+    expect(stateOf(h)).toBe('saved');
+    h.app.db.close();
+  });
+
   test('an add racing a sync stays on the wall, whichever finishes first', async () => {
     const h = wallHouse({ allow: true });
     configureWall();

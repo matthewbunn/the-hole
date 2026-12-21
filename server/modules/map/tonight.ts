@@ -30,19 +30,21 @@ export type TonightBlock = { items: TonightItem[] };
 
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 type Arr = { url: string; key: string };
+const PROVIDERS = ['SONARR', 'RADARR'] as const;
+type Provider = (typeof PROVIDERS)[number];
+type CachedCalendar = { url: string; at: number; items: TonightItem[]; inflight: Promise<void> | null };
 
 const REFRESH_MS = 10 * 60_000;
 const TIMEOUT_MS = 8_000;
 const MAX_ITEMS = 5;
 
 let fetcher: Fetch = (url, init) => fetch(url, init);
-let cache: { at: number; block: TonightBlock } | null = null;
-let inflight: Promise<void> | null = null;
+const cache = new Map<Provider, CachedCalendar>();
 
 /** Addresses saved from the wall's settings menu win over .env (the keys always come from .env). */
 let urlOverride: { sonarr_url?: string; radarr_url?: string } = {};
 
-function arr(prefix: 'SONARR' | 'RADARR'): Arr | null {
+function arr(prefix: Provider): Arr | null {
   const saved = prefix === 'SONARR' ? urlOverride.sonarr_url : urlOverride.radarr_url;
   const url = (saved ?? process.env[`BURROW_${prefix}_URL`])?.trim().replace(/\/+$/, '');
   const key = process.env[`BURROW_${prefix}_KEY`]?.trim();
@@ -63,7 +65,8 @@ async function calendar(a: Arr, start: Date, end: Date, series: boolean): Promis
   });
   if (!res.ok) throw new Error(`calendar answered ${res.status}`);
   const body: unknown = await res.json();
-  return Array.isArray(body) ? body : [];
+  if (!Array.isArray(body)) throw new Error('calendar did not return a list');
+  return body;
 }
 
 const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
@@ -79,11 +82,12 @@ export function episodes(rows: unknown[]): TonightItem[] {
     const title = str(series.title) ?? str(row.title);
     if (!title) continue;
     const s = num(row.seasonNumber), e = num(row.episodeNumber);
+    const at = str(row.airDateUtc);
     out.push({
       kind: 'episode',
       title,
       sub: s !== null && e !== null ? `S${s} E${e}` : null,
-      at: str(row.airDateUtc),
+      at: at && Number.isFinite(Date.parse(at)) ? at : null,
       ready: row.hasFile === true,
     });
   }
@@ -110,40 +114,46 @@ export function order(items: TonightItem[]): TonightItem[] {
     .slice(0, MAX_ITEMS);
 }
 
-/** Ask both, now; keep the last good answer for whichever fails. */
-export async function refreshTonight(today: Date = new Date()): Promise<void> {
-  const sonarr = arr('SONARR'), radarr = arr('RADARR');
-  if (!sonarr && !radarr) { cache = null; return; }
-  const start = new Date(today.getTime() - 20 * 3_600_000);
+/** Each address owns its pending request, so a late reply can only update its old entry. */
+function readCalendar(provider: Provider, today: Date, force = false): CachedCalendar | undefined {
+  const source = arr(provider);
+  if (!source) {
+    cache.delete(provider);
+    return undefined;
+  }
+  const previous = cache.get(provider);
+  const entry: CachedCalendar = previous?.url === source.url
+    ? previous
+    : { url: source.url, at: 0, items: [], inflight: null };
+  cache.set(provider, entry);
+  if (entry.inflight || (!force && Date.now() - entry.at <= REFRESH_MS)) return entry;
+
+  const series = provider === 'SONARR';
+  const start = new Date(today.getTime() - (series ? 20 : 72) * 3_600_000);
   const end = new Date(today.getTime() + 12 * 3_600_000);
-  const items: TonightItem[] = [];
-  let anyOk = false;
-  if (sonarr) {
-    try { items.push(...episodes(await calendar(sonarr, start, end, true))); anyOk = true; } catch { /* keep last */ }
-  }
-  if (radarr) {
-    try { items.push(...movies(await calendar(radarr, new Date(today.getTime() - 72 * 3_600_000), end, false))); anyOk = true; } catch { /* keep last */ }
-  }
-  if (anyOk || !cache) cache = { at: Date.now(), block: { items: order(items) } };
+  entry.inflight = calendar(source, start, end, series)
+    .then((rows) => { entry.items = order(series ? episodes(rows) : movies(rows)); })
+    .catch(() => { /* Keep this provider's last good list. */ })
+    .finally(() => { entry.at = Date.now(); entry.inflight = null; });
+  return entry;
+}
+
+/** Ask both now, joining any reads already in flight. */
+export async function refreshTonight(today: Date = new Date()): Promise<void> {
+  await Promise.all(PROVIDERS.map((provider) => readCalendar(provider, today, true)?.inflight));
 }
 
 /** The block the wall draws; starts a refresh in the background when the list is stale. */
 export function panelTonight(today: Date = new Date(), saved: { sonarr_url?: string; radarr_url?: string } = {}): TonightBlock | undefined {
-  if (saved.sonarr_url !== urlOverride.sonarr_url || saved.radarr_url !== urlOverride.radarr_url) {
-    urlOverride = { sonarr_url: saved.sonarr_url, radarr_url: saved.radarr_url };
-    cache = null;
-  }
-  if (!tonightConfigured()) return undefined;
-  if ((!cache || Date.now() - cache.at > REFRESH_MS) && !inflight) {
-    inflight = refreshTonight(today).finally(() => { inflight = null; });
-  }
-  return cache?.block ?? { items: [] };
+  urlOverride = { sonarr_url: saved.sonarr_url, radarr_url: saved.radarr_url };
+  const lists = PROVIDERS.map((provider) => readCalendar(provider, today));
+  if (!lists.some(Boolean)) return undefined;
+  return { items: order(lists.flatMap((entry) => entry?.items ?? [])) };
 }
 
 /** Tests. */
 export function setTonightFetch(f: Fetch | null): void {
   fetcher = f ?? ((url, init) => fetch(url, init));
-  cache = null;
-  inflight = null;
+  cache.clear();
   urlOverride = {};
 }

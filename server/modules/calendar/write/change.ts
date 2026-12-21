@@ -23,7 +23,7 @@ import type { WallMonthEvent } from '../types.ts';
 import { askedRow, eventTimes, isStandaloneCalendar, sameAsAsked, wallEventOf, whyNot, type EventFields } from './add.ts';
 import { rawWallId } from './ids.ts';
 import { ownedRow, releaseEdit, trackEdit } from './settle.ts';
-import { deleteMirrorRow, setWallState, wallRow, writeMirrorRow } from './store.ts';
+import { deleteMirrorRow, isStandaloneEvent, setWallState, wallRow, writeMirrorRow } from './store.ts';
 import {
   LostAnswer, WallRefusal, dropToken, getWallEvent, ownedByWall, patchWallEvent, wallToken, writerStatus, type Reply,
 } from './writer.ts';
@@ -95,8 +95,10 @@ export async function openEdit(db: DB, payloadId: string, editor: Editor, op: 'c
     db.transaction(() => refusedAudit(db, editor, action, id, why.outcome)).immediate();
     return answerEdit(409, op === 'change' ? 'not_changed' : 'not_removed', id, why.words);
   }
-  if (isStandaloneCalendar(db)) {
-    const local = db.query<EventRow, [string]>('SELECT * FROM calendar_events WHERE id = ?').get(`family:${id}`);
+  // An event created before connecting Google has no remote copy. Asking
+  // Google for its id would turn the expected 404 into a local deletion.
+  const local = db.query<{ updated_at: string }, [string]>('SELECT updated_at FROM calendar_events WHERE id = ?').get(`family:${id}`);
+  if (isStandaloneCalendar(db) || isStandaloneEvent(local)) {
     if (!local) {
       markGone(db, id, editor, action);
       return op === 'remove'

@@ -17,6 +17,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { petCareId } from '../../../shared/pet-care.ts';
 import { audit } from '../../audit.ts';
 import type { Actor } from '../../auth.ts';
 import type { DB } from '../../db.ts';
@@ -48,7 +49,6 @@ export type PetCareBlock = { pets: { id: string; name: string; icon: string | nu
 
 const PANEL_ACTOR = { kind: 'agent', id: 'panel', name: 'Kitchen panel', scopes: [] } as const satisfies Actor;
 
-const slug = (value: string) => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
 const text = (value: unknown, max: number): string | null =>
   typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : null;
 
@@ -62,20 +62,21 @@ export function parsePets(raw: unknown): PetConfig[] {
     if (!entry || typeof entry !== 'object') continue;
     const e = entry as Record<string, unknown>;
     const name = text(e.name, 30);
-    if (!name || !slug(name) || pets.some((p) => p.id === slug(name))) continue;
+    const petId = petCareId(text(e.id, 40) ?? name ?? '');
+    if (!name || !petId || pets.some((p) => p.id === petId)) continue;
     const care: CareItemConfig[] = [];
     for (const item of Array.isArray(e.care) ? e.care.slice(0, 4) : []) {
       if (!item || typeof item !== 'object') continue;
       const i = item as Record<string, unknown>;
       const label = text(i.label, 16);
-      const id = slug(text(i.id, 40) ?? label ?? '');
+      const id = petCareId(text(i.id, 40) ?? label ?? '');
       if (!label || !id || care.some((c) => c.id === id)) continue;
       const every = typeof i.every_hours === 'number' && i.every_hours > 0 && i.every_hours <= 24 * 31
         ? i.every_hours
         : DEFAULT_EVERY_HOURS;
       care.push({ id, label, icon: text(i.icon, 8), every_hours: every });
     }
-    if (care.length) pets.push({ id: slug(name), name, icon: text(e.icon, 8), care });
+    if (care.length) pets.push({ id: petId, name, icon: text(e.icon, 8), care });
   }
   return pets;
 }

@@ -8,6 +8,7 @@
 .wall-settings-layer { position: absolute; inset: 0; z-index: 115; }
 .wall-settings-scrim { position: absolute; inset: 0; background: var(--backdrop); }
 .wall-settings-pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.wall-settings-pin > .wall-settings-btn { display: block; margin: 20px auto 0; min-width: 240px; }
 .wall-settings-nopin {
   width: 760px; padding: 40px 48px; background: var(--surface); color: var(--ink);
   border: 3px solid var(--line); border-radius: 18px; display: flex; flex-direction: column; gap: 18px; align-items: flex-start;
@@ -41,6 +42,8 @@
 .wall-settings-colhead { padding-bottom: 8px; border-bottom: 2px solid var(--line-soft); font-size: 20px; letter-spacing: .2em; text-transform: uppercase; color: var(--ink-2); }
 .wall-settings-colhead.is-servers, .wall-settings-row.is-server { grid-template-columns: 300px 1fr 128px; }
 .wall-settings-row { min-height: 92px; border-bottom: 1.5px solid var(--surface-3); font-size: 26px; }
+/* Eight server rows must clear the fixed Save and Use .env buttons. */
+.wall-settings-row.is-server { min-height: 80px; }
 .wall-settings-row.is-pet { grid-template-columns: 88px 1fr; border-bottom: 0; margin-bottom: 12px; }
 .wall-settings-row.is-arr { grid-template-columns: 140px 1fr 300px; }
 .wall-settings-icon {

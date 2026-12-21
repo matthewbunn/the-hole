@@ -456,6 +456,21 @@ export function anyStale(feeds: CalendarFeed[]): boolean {
 }
 
 /**
+ * Clear only the provider's mirror. Standalone wall events share the table
+ * but have no remote copy. Their +00:00 stamp is also how exportWallEvents
+ * identifies them. Provider stamps are normalized to Z by toRow.
+ */
+export function clearFeedMirror(db: DB, feed: CalendarFeedId): void {
+  db.query(
+    `DELETE FROM calendar_events
+      WHERE feed_id = ? AND NOT (
+        feed_id = 'family' AND updated_at LIKE '%+00:00'
+        AND id IN (SELECT 'family:' || google_id FROM calendar_wall_events WHERE state IN ('saved', 'pending'))
+      )`,
+  ).run(feed);
+}
+
+/**
  * Bring both rows in line with the environment.
  *
  * Called by the worker at start, and again by any route that needs the rows to
@@ -530,7 +545,7 @@ export function seedFeeds(db: DB, at: number): void {
 
       // Credentials pulled = the mirror is no longer ours to show.
       if (!config.configured) {
-        db.query('DELETE FROM calendar_events WHERE feed_id = ?').run(config.id);
+        clearFeedMirror(db, config.id);
         db.query(
           `UPDATE calendar_feeds
               SET account_email = NULL, last_synced_at = NULL, paused_at = NULL,

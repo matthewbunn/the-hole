@@ -27,10 +27,11 @@
   position: absolute; left: var(--x); top: 0; width: var(--s); height: var(--s); opacity: var(--o);
   will-change: transform; animation: hol-fall var(--dur) linear var(--delay) infinite;
 }
-.hol-sky[data-drift="rise"] .hol-piece { animation-name: hol-rise; }
-.hol-sky[data-drift="cross"] .hol-piece { left: 0; top: var(--y); width: calc(var(--s) * 2); animation-name: hol-cross; }
-.hol-sky[data-drift="cross"] .hol-piece .hol-svg { animation: hol-flap .32s ease-in-out infinite alternate; }
-.hol-sky[data-drift="twinkle"] .hol-piece { top: var(--y); animation-name: hol-twinkle; animation-timing-function: ease-in-out; }
+/* Keep the drift rules at the same specificity as the reduced-motion rules below. */
+:where(.hol-sky[data-drift="rise"]) .hol-piece { animation-name: hol-rise; }
+:where(.hol-sky[data-drift="cross"]) .hol-piece { left: 0; top: var(--y); width: calc(var(--s) * 2); animation-name: hol-cross; }
+:where(.hol-sky[data-drift="cross"]) .hol-piece .hol-svg { animation: hol-flap .32s ease-in-out infinite alternate; }
+:where(.hol-sky[data-drift="twinkle"]) .hol-piece { top: var(--y); animation-name: hol-twinkle; animation-timing-function: ease-in-out; }
 
 @keyframes hol-fall { from { transform: translate3d(0, -60px, 0) rotate(0deg); } to { transform: translate3d(var(--sway), 1120px, 0) rotate(var(--spin)); } }
 @keyframes hol-rise { from { transform: translate3d(0, 1120px, 0) rotate(-8deg); } to { transform: translate3d(var(--sway), -60px, 0) rotate(8deg); } }
@@ -87,7 +88,7 @@
   font: 600 20px/27px var(--wall-serif); letter-spacing: .3em; text-transform: uppercase; white-space: nowrap;
   color: var(--on-accent); background-color: var(--bg); border: 1.5px solid var(--line); border-radius: 15px;
 }
-.hol-ribbon[data-cheer] { animation: hol-cheer .5s cubic-bezier(.2, 1.6, .4, 1) both; }
+.hol-ribbon:where([data-cheer]) { animation: hol-cheer .5s cubic-bezier(.2, 1.6, .4, 1) both; }
 @keyframes hol-cheer { from { transform: translateX(-50%) scale(.5); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
 
 .hol-find {

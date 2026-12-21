@@ -416,6 +416,7 @@ describe('ISC-50: nothing served can make sound', () => {
       '-t', '4', '-i', 'IN',
       '-map', '0:v:0', '-an', '-sn', '-dn', '-map_metadata', '-1', '-t', '15',
       '-vf', "fps=30,scale='trunc(min(1920,min(iw,1440*iw/ih))/2)*2':-2,split[forward][back];[back]trim=start_frame=1,setpts=PTS-STARTPTS,reverse,trim=start_frame=1,setpts=PTS-STARTPTS[backward];[forward][backward]concat=n=2:v=1:a=0",
+      '-r', '30',
       '-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-preset', 'veryfast', '-crf', '20', '-threads', '2',
       '-movflags', '+faststart', '-f', 'mp4', 'OUT',
     ]);

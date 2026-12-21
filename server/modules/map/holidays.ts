@@ -13,13 +13,13 @@
  *   Thanksgiving    the Monday to the Sunday around the 4th Thursday of November
  *   Christmas       Dec 1 to Dec 26
  *
- * The settings menu's "Holiday looks" switch turns them all off, and so does
- * BURROW_HOLIDAY_LOOKS=off in .env.
+ * BURROW_HOLIDAY_LOOKS sets the default until the wall's switch is saved.
  */
 import type { DB } from '../../db.ts';
 import type { SeasonAnswer, SeasonCtx } from '../../module.ts';
 import { houseTimeZone } from '../calendar/time.ts';
 import { readSettings } from './settings.ts';
+import { wallCardDefaults } from '../../lib/wall-options.ts';
 import { easter, thanksgivingDay } from '../../../shared/holiday-days.ts';
 
 export { easter };
@@ -57,8 +57,7 @@ export function holidayOn(y: number, m: number, d: number): Holiday | null {
 
 /** The season hook (server/module.ts): today's holiday, unless the settings menu turned them off. */
 export function holidaySeason(ctx: SeasonCtx & { db: DB }): SeasonAnswer | null {
-  if (/^(off|0|false|no)$/i.test((process.env.BURROW_HOLIDAY_LOOKS ?? '').trim())) return null;
-  if (readSettings(ctx.db).holiday_looks === false) return null;
+  if (!(readSettings(ctx.db).holiday_looks ?? wallCardDefaults().holiday_looks)) return null;
   // BURROW_HOLIDAY_PREVIEW=halloween (any holiday's name) shows that holiday's look today, to try one out.
   const preview = (process.env.BURROW_HOLIDAY_PREVIEW ?? '').trim().toLowerCase();
   if ((HOLIDAYS as readonly string[]).includes(preview)) return { name: preview as Holiday };

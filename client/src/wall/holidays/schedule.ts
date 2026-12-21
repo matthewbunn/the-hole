@@ -69,7 +69,7 @@ export function houseParts(now: Date, zone: string): HouseParts {
 /** The greeting ribbon's words today, or null (only on the holiday's own day, and only in its season). */
 export function greetingFor(season: SeasonName, p: HouseParts): string | null {
   if (!LOOKS[season]) return null;
-  return holidayGreeting(p.y, p.m, p.d);
+  return holidayGreeting(p.y, p.m, p.d, season);
 }
 
 /** More pieces on the big day itself (Christmas morning snow, Fourth of July stars). */

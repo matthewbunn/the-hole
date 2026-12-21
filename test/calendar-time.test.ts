@@ -4,6 +4,7 @@ import {
   clockLabel,
   dayOf,
   daysFromTo,
+  instantOf,
   shiftDay,
   startOfDay,
   timedDays,
@@ -52,6 +53,15 @@ function allDayRow(id: string, startDate: string, endDate: string) {
 }
 
 describe('the family clock survives both DST boundaries', () => {
+  test('a skipped wall time moves forward by the gap and a repeated one uses the first occurrence', () => {
+    expect(instantOf(SPRING_FORWARD, '02:30:00', 'America/Chicago')).toBe(iso('2026-03-08T08:30:00Z'));
+    expect(instantOf(SPRING_FORWARD, '03:30:00', 'America/Chicago')).toBe(iso('2026-03-08T08:30:00Z'));
+    expect(instantOf(FALL_BACK, '01:30:00', 'America/Chicago')).toBe(iso('2026-11-01T06:30:00Z'));
+    expect(instantOf('2026-10-25', '02:30:00', 'Europe/Berlin')).toBe(iso('2026-10-25T00:30:00Z'));
+    // The spring gap on Lord Howe Island lasts only half an hour.
+    expect(instantOf('2026-10-04', '02:15:00', 'Australia/Lord_Howe')).toBe(iso('2026-10-03T15:45:00Z'));
+  });
+
   test('the zone is the house zone, and its default is not a coincidence', () => {
     expect(tz()).toBe('America/Chicago');
   });
