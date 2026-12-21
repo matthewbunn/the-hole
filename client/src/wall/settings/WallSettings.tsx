@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, type PetCareBlock, type WallSettings, type WallSettingsAnswer } from '../../api.ts';
+import { petCareId } from '../../../../shared/pet-care.ts';
 import { useWallHold } from '../hold.ts';
 import { Keyboard } from '../kit/Keyboard.tsx';
 import { NumberPad } from '../kit/NumberPad.tsx';
@@ -75,9 +76,24 @@ export function GearMark() {
   );
 }
 
+/** The settings PIN has a variable length. Only an explicit tap submits an attempt. */
+export function SettingsPinPad({ value, onChange, unlock, busy, note }: {
+  value: string; onChange: (value: string) => void; unlock: () => void; busy: boolean; note: string;
+}) {
+  return (
+    <>
+      <NumberPad value={value} length={8} onChange={onChange} disabled={busy}
+        heading="Settings PIN" note={note || 'Enter 4 to 8 digits, then tap Unlock.'} />
+      <button type="button" className="wall-settings-btn is-go" disabled={busy || value.length < 4}
+        onClick={unlock}>Unlock</button>
+    </>
+  );
+}
+
 function SettingsLayer({ pin, house, care, onClose }: { pin: boolean | undefined; house?: string; care?: PetCareBlock; onClose: () => void }) {
   const [token, setToken] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
+  const [unlocking, setUnlocking] = useState(false);
   const [note, setNote] = useState('');
   const [saved, setSaved] = useState<WallSettings>({});
   const [secrets, setSecrets] = useState<WallSettingsAnswer['secrets']>();
@@ -108,6 +124,7 @@ function SettingsLayer({ pin, house, care, onClose }: { pin: boolean | undefined
   };
 
   const unlock = async (value: string) => {
+    setUnlocking(true);
     try {
       const answer = await api.panelSettings('unlock', { pin: value });
       if (answer.ok && answer.token) {
@@ -123,6 +140,8 @@ function SettingsLayer({ pin, house, care, onClose }: { pin: boolean | undefined
     } catch {
       setTyped('');
       setNote('The house did not answer. Try again.');
+    } finally {
+      setUnlocking(false);
     }
   };
 
@@ -149,8 +168,8 @@ function SettingsLayer({ pin, house, care, onClose }: { pin: boolean | undefined
               <button type="button" className="wall-settings-btn" onClick={close}>Close</button>
             </div>
           ) : (
-            <NumberPad value={typed} onChange={(v) => { setTyped(v); setNote(''); }} onComplete={(v) => void unlock(v)}
-              heading="Settings PIN" note={note || 'Locks again after 2 minutes with no taps.'} />
+            <SettingsPinPad value={typed} onChange={(v) => { setTyped(v); setNote(''); }}
+              unlock={() => void unlock(typed)} busy={unlocking} note={note} />
           )}
         </div>
       ) : (
@@ -230,17 +249,23 @@ function NameSection({ saved, house, save, edit }: SectionProps & { house?: stri
 
 type PetDraft = NonNullable<WallSettings['pets']>[number];
 
-function PetSection({ saved, care, save, edit }: SectionProps & { care?: PetCareBlock }) {
-  const start: PetDraft = saved.pets?.[0]
-    ?? (care?.pets[0]
-      ? { name: care.pets[0].name, icon: care.pets[0].icon, care: care.pets[0].items.map(({ id, label, icon, every_hours }) => ({ id, label, icon, every_hours })) }
-      : { name: 'Buddy', icon: '🐶', care: [{ label: 'Fed', icon: '🍖', every_hours: 12 }, { label: 'Walk', icon: '🦮', every_hours: 6 }] });
-  const [pet, setPet] = useState<PetDraft>(start);
+export function PetSection({ saved, care, save, edit }: SectionProps & { care?: PetCareBlock }) {
+  // The card edits the first pet. Keep the other pets intact when replacing the setting.
+  const pets = saved.pets ?? care?.pets.map((p) => ({
+    id: p.id, name: p.name, icon: p.icon, care: p.items.map(({ id, label, icon, every_hours }) => ({ id, label, icon, every_hours })),
+  })) ?? [];
+  const [pet, setPet] = useState<PetDraft>(pets[0] ??
+    { name: 'Buddy', icon: '🐶', care: [{ label: 'Fed', icon: '🍖', every_hours: 12 }, { label: 'Walk', icon: '🦮', every_hours: 6 }] });
+  // Use the server-assigned IDs on subsequent edits in the same open menu.
+  useEffect(() => { if (saved.pets?.[0]) setPet(saved.pets[0]); }, [saved.pets]);
+  const ids = pet.care.map((item) => petCareId(item.id ?? item.label));
+  const problem = !petCareId(pet.id ?? pet.name) || ids.includes('') ? 'Use a letter or number in each new name.'
+    : new Set(ids).size !== ids.length ? 'Give each new button a different name.' : null;
   const setItem = (i: number, patch: Partial<PetDraft['care'][number]>) =>
     setPet({ ...pet, care: pet.care.map((c, j) => (j === i ? { ...c, ...patch } : c)) });
   return (
     <section>
-      <Head title="Pet care" sub="The buttons on the pet card. Each one turns red when it is due again." />
+      <Head title="Pet care" sub={problem ?? 'The buttons on the pet card. Each one turns red when it is due again.'} />
       <div className="wall-settings-row is-pet">
         <button type="button" className="wall-settings-icon" aria-label="Change the pet's icon" onClick={() => setPet({ ...pet, icon: nextIcon(PET_ICONS, pet.icon) })}>{pet.icon ?? '🐾'}</button>
         <Field label="Pet's name" value={pet.name} max={30} edit={edit} onDone={(name) => setPet({ ...pet, name })} />
@@ -262,8 +287,8 @@ function PetSection({ saved, care, save, edit }: SectionProps & { care?: PetCare
         <button type="button" className="wall-settings-add" onClick={() => setPet({ ...pet, care: [...pet.care, { label: 'Meds', icon: '💊', every_hours: 24 }] })}>+ Add a button</button>
       ) : null}
       <Actions>
-        <button type="button" className="wall-settings-btn is-go" disabled={!pet.name.trim() || pet.care.length === 0 || pet.care.some((c) => !c.label.trim())}
-          onClick={() => void save({ pets: [pet] })}>Save</button>
+        <button type="button" className="wall-settings-btn is-go" disabled={!!problem || !pet.name.trim() || pet.care.length === 0 || pet.care.some((c) => !c.label.trim())}
+          onClick={() => void save({ pets: [pet, ...pets.slice(1)] })}>Save</button>
       </Actions>
     </section>
   );
@@ -286,7 +311,7 @@ function ServerSection({ saved, save, edit }: SectionProps) {
       {list.length < 8 ? <button type="button" className="wall-settings-add" onClick={() => setList([...list, { name: '', url: '' }])}>+ Add a server</button> : null}
       <Actions>
         {saved.health_checks ? <button type="button" className="wall-settings-btn" onClick={() => void save({ health_checks: null })}>Use .env</button> : null}
-        <button type="button" className="wall-settings-btn is-go" disabled={list.some((c) => !c.name.trim() || !/^https?:\/\/.+/.test(c.url))}
+        <button type="button" className="wall-settings-btn is-go" disabled={list.some((c) => !c.name.trim() || !/^https?:\/\/.+/i.test(c.url))}
           onClick={() => void save({ health_checks: list })}>Save</button>
       </Actions>
     </section>

@@ -22,6 +22,7 @@ import { koinBoardOf, koinStory } from './koin-wall.ts';
 import { askForItem, parentAsks, wallShop } from './koin-shop.ts';
 import { earnsKoin } from './koin-pay.ts';
 import { inNets } from '../../lib/nets.ts';
+import { wallCardDefaults } from '../../lib/wall-options.ts';
 import { announce, personName } from '../../house-events.ts';
 import { saveZoneSettings, startZoneClock, zoneAfterMark, zoneBriefly, zoneCaller, zoneControl, zoneGirlOpen, zoneNow, zoneSettings, zoneUnlock, zoneView, type ZoneAction, type ZoneCaller, type ZoneControlResponse, type ZoneGirlOpen } from './zone.ts';
 const ZONE_ACTIONS: readonly ZoneAction[] = ['start', 'stop', 'restart', 'extend'];
@@ -358,7 +359,7 @@ export function wallAdultTasks(env: Record<string, string | undefined> = process
       if (row) return JSON.parse(row.value) === true;
     } catch { /* no settings table: .env decides */ }
   }
-  return /^(on|1|true|yes)$/i.test((env.BURROW_WALL_ADULT_TASKS ?? '').trim());
+  return wallCardDefaults(env).wall_adult_tasks;
 }
 /**
  * The wall's Tasks card: every kid. With `BURROW_WALL_ADULT_TASKS=on`, then
