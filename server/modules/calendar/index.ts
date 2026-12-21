@@ -42,7 +42,7 @@ import type { BurrowModule, Ctx, ExportFile, RestorePeople, ViewCtx } from '../.
 import * as countdowns from './countdowns.ts';
 import * as wallEvents from './wall-events.ts';
 import * as wallWrite from './write/index.ts';
-import { ensureFeeds, feedRow, viewFeed } from './feeds.ts';
+import { clearFeedMirror, ensureFeeds, feedRow, viewFeed } from './feeds.ts';
 import { startCalendar, syncFeed } from './sync.ts';
 import { dayOf, daySpan, tz } from './time.ts';
 import { FEED_IDS, type CalendarFeed, type CalendarFeedId } from './types.ts';
@@ -122,7 +122,7 @@ function pauseFeed(ctx: Ctx) {
   ensureFeeds(ctx.db, at);
   const stamp = new Date(at).toISOString();
   ctx.db.transaction(() => {
-    ctx.db.query('DELETE FROM calendar_events WHERE feed_id = ?').run(id);
+    clearFeedMirror(ctx.db, id);
     ctx.db.query(
       `UPDATE calendar_feeds
           SET state = 'paused', paused_at = ?, last_synced_at = NULL,

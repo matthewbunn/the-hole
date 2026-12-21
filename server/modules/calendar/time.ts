@@ -148,11 +148,10 @@ export function offsetAt(ms: number, zone = tz()): number {
 /**
  * The instant at which a local wall-clock time occurs.
  *
- * Guess by treating the wall clock as UTC, correct by the offset there, then
- * correct once more — one iteration is enough for every real zone, and the
- * second read is what makes a DST boundary land on the right side. A wall time
- * that does not exist (2:30 AM on a spring-forward day) resolves forward, which
- * is what every calendar UI does.
+ * Try the offset from before a possible transition first. This selects the
+ * first occurrence when the clocks go back. If neither offset reproduces the
+ * requested time, the clocks skipped it. Using the earlier offset then moves
+ * it forward by the size of the gap (RFC 5545 section 3.3.5).
  */
 export function instantOf(
   dayKey: string,
@@ -161,9 +160,12 @@ export function instantOf(
 ): number {
   const guess = Date.parse(`${dayKey}T${hhmmss}Z`);
   if (Number.isNaN(guess)) throw new Error(`not a calendar day: ${dayKey}`);
-  const first = guess - offsetAt(guess, zone);
-  const second = guess - offsetAt(first, zone);
-  return second;
+  const before = offsetAt(guess - DAY_MS, zone);
+  const first = guess - before;
+  const current = offsetAt(first, zone);
+  if (current === before) return first;
+  const second = guess - current;
+  return offsetAt(second, zone) === current ? second : first;
 }
 
 /** Midnight that starts a local day, as an instant. */

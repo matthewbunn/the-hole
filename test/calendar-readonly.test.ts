@@ -411,7 +411,7 @@ describe('two talkers: google.ts reads, write/writer.ts writes, and nothing else
   test('only google.ts and write/writer.ts touch a transport, and only write/* imports the writer', () => {
     const files = code();
     expect(files.map(({ path }) => path)).toContain('write/writer.ts');
-    // caldav.ts reads a CalDAV server (Nextcloud), never Google; its one verb is pinned below.
+    // caldav.ts reads a CalDAV server (Nextcloud). Its two verbs are pinned below.
     expect(talkersIn(files).sort()).toEqual(['caldav.ts', 'google.ts', 'write/writer.ts']);
     const importers = importersOfWriter(files);
     expect(importers.length).toBeGreaterThan(0);
@@ -438,9 +438,9 @@ describe('two talkers: google.ts reads, write/writer.ts writes, and nothing else
     return found;
   };
 
-  test('every method in the module is a literal; outside the writer the only non-GET is the token POST', () => {
+  test('outside the writer, only the token POST and two CalDAV reads may use non-GET methods', () => {
     // PROPFIND (list calendars) and REPORT (calendar-query) are CalDAV reads: the only verbs caldav.ts holds.
-    expect(methodsOutsideWriter(code())).toEqual(['caldav.ts: PROPFIND', 'caldav.ts: REPORT', 'google.ts: POST']);
+    expect(methodsOutsideWriter(code()).sort()).toEqual(['caldav.ts: PROPFIND', 'caldav.ts: REPORT', 'google.ts: POST']);
     expect(methodsOutsideWriter([{ path: 'sync.ts', body: 'request(u, { method: verb })' }])).toEqual(['sync.ts: non-literal verb']);
     expect(methodsOutsideWriter([{ path: 'sync.ts', body: "request(u, { method: 'PATCH' })" }])).toEqual(['sync.ts: PATCH']);
     // Review finding 9: the `{ method }` shorthand carries a verb from elsewhere and is no literal.

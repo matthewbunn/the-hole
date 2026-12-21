@@ -18,6 +18,7 @@ import {
 import { feedConfig, feedRow, liveFeeds, seedFeeds } from '../server/modules/calendar/feeds.ts';
 import { tick } from '../server/modules/calendar/sync.ts';
 import { eventsBetween } from '../server/modules/calendar/view.ts';
+import { isStandaloneCalendar } from '../server/modules/calendar/write/add.ts';
 import { seedUsers } from '../server/seed.ts';
 
 const NOW = Date.parse('2026-08-29T19:00:00Z'); // Saturday, 2:00 PM CDT
@@ -284,6 +285,25 @@ describe('iCalendar parsing', () => {
 });
 
 describe('a feed backed by CalDAV', () => {
+  test('a configured CalDAV feed stays read-only even before its first successful sync', async () => {
+    const originalMode = process.env.BURROW_DEMO_MODE;
+    const db = freshDb('caldav-boot');
+    try {
+      process.env.BURROW_DEMO_MODE = 'off';
+      expect(isStandaloneCalendar(db)).toBe(true);
+      configureCalDav();
+      seedFeeds(db, NOW);
+      expect(isStandaloneCalendar(db)).toBe(false);
+      fakeNextcloud([]);
+      expect((await tick(db, NOW))[0]?.result).toBe('synced');
+      expect(isStandaloneCalendar(db)).toBe(false);
+    } finally {
+      db.close();
+      if (originalMode === undefined) delete process.env.BURROW_DEMO_MODE;
+      else process.env.BURROW_DEMO_MODE = originalMode;
+    }
+  });
+
   test('the CALDAV_URL switches the feed; all three settings make it live', () => {
     process.env.BURROW_CAL_FAMILY_CALDAV_URL = URL_;
     expect(feedConfig('family').source).toBe('caldav');
@@ -362,6 +382,35 @@ describe('a feed backed by CalDAV', () => {
     calls.length = 0;
     await tick(db, NOW + 10 * 60 * 1000);
     expect(calls.map((c) => c.url)).toEqual([HOME, `${HOME}work/`]);
+    db.close();
+  });
+
+  test('an invalid REPORT preserves the mirror until a valid empty multistatus arrives', async () => {
+    configureCalDav();
+    const db = freshDb('caldav-invalid-report');
+    seedFeeds(db, NOW);
+    fakeNextcloud([]);
+    expect((await tick(db, NOW))[0]!.events).toBe(4);
+    const syncedAt = feedRow(db, 'family')!.last_synced_at;
+
+    let report = '<html>Please sign in</html>';
+    setCalDavFetch(async (_, init) => init?.method === 'PROPFIND'
+      ? new Response(HOME_PROPFIND, { status: 207 })
+      : new Response(report, { status: 200 }));
+    let at = NOW;
+    for (const invalid of [report, multistatus(ICS_CAMP).split('</d:multistatus>')[0]!]) {
+      report = invalid;
+      at += 60 * 60 * 1000;
+      expect((await tick(db, at))[0]!.result).toBe('retrying');
+      expect(feedRow(db, 'family')!.last_synced_at).toBe(syncedAt);
+      expect(eventsBetween(db, '2026-08-29', '2026-09-30')).toHaveLength(4);
+    }
+    for (const empty of [multistatus(), '<multistatus xmlns="DAV:"/>']) {
+      report = empty;
+      at += 60 * 60 * 1000;
+      expect((await tick(db, at))[0]).toEqual({ feed: 'family', result: 'synced', events: 0 });
+      expect(eventsBetween(db, '2026-08-29', '2026-09-30')).toHaveLength(0);
+    }
     db.close();
   });
 

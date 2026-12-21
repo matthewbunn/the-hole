@@ -56,6 +56,11 @@ export function familyState(db: DB): CalendarFeedState | null {
   return db.query<{ state: CalendarFeedState }, []>("SELECT state FROM calendar_feeds WHERE id = 'family'").get()?.state ?? null;
 }
 
+/** Local wall events keep their +00:00 stamp even when the household connects a provider later. */
+export function isStandaloneEvent(row: Pick<EventRow, 'updated_at'> | null): boolean {
+  return row?.updated_at.endsWith('+00:00') ?? false;
+}
+
 /**
  * The hour's adds: every add still not sure for its first hour, and every add
  * confirmed in the last hour (the lead's call on review finding 3: an unsure add

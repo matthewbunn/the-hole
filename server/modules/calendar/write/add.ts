@@ -16,6 +16,7 @@ import type { Actor } from '../../../auth.ts';
 import { audit } from '../../../audit.ts';
 import type { DB } from '../../../db.ts';
 import { badRequest } from '../../../lib/http.ts';
+import { anyConfigured } from '../feeds.ts';
 import type { EventRow } from '../sync.ts';
 import { clockLabel, dayOf, instantOf, shiftDay, tz } from '../time.ts';
 import type { WallMonthEvent } from '../types.ts';
@@ -56,9 +57,9 @@ export function hasGoogleCalendarCredentials(db?: DB): boolean {
   return false;
 }
 
-/** True when no Google Calendar credentials or connected feeds exist (works in both demo-on and demo-off standalone mode). */
+/** A configured feed, including CalDAV, leaves standalone mode before its first sync. */
 export function isStandaloneCalendar(db?: DB): boolean {
-  if (hasGoogleCalendarCredentials(db)) return false;
+  if (anyConfigured() || hasGoogleCalendarCredentials(db)) return false;
   if (process.env.NODE_ENV === 'test' && process.env.BURROW_DEMO_MODE === undefined) return false;
   return true;
 }
