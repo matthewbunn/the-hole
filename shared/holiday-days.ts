@@ -3,6 +3,7 @@
  * (server/modules/map/holidays.ts) and the wall's decorations
  * (client/src/wall/holidays/).
  */
+import type { SeasonName } from './christmas.ts';
 
 /** Easter Sunday (Gregorian), as [month, day]. */
 export function easter(y: number): [number, number] {
@@ -19,18 +20,19 @@ export function thanksgivingDay(y: number): number {
   return 1 + ((4 - firstDow + 7) % 7) + 21;
 }
 
-/** The greeting for the holiday's own day (not the days around it), or null. */
-export function holidayGreeting(y: number, m: number, d: number): string | null {
-  if (m === 1 && d === 1) return 'Happy New Year';
-  if (m === 2 && d === 14) return "Happy Valentine's Day";
-  if (m === 3 && d === 17) return "Happy St. Patrick's Day";
+/** Restrict the greeting to the displayed season when previewing another holiday. */
+export function holidayGreeting(y: number, m: number, d: number, season?: SeasonName): string | null {
+  const greet = (holiday: SeasonName, text: string) => season === undefined || season === holiday ? text : null;
+  if (m === 1 && d === 1) return greet('newyear', 'Happy New Year');
+  if (m === 2 && d === 14) return greet('valentine', "Happy Valentine's Day");
+  if (m === 3 && d === 17) return greet('stpatrick', "Happy St. Patrick's Day");
   const [em, ed] = easter(y);
-  if (m === em && d === ed) return 'Happy Easter';
-  if (m === 7 && d === 4) return 'Happy Fourth of July';
-  if (m === 10 && d === 31) return 'Happy Halloween';
-  if (m === 11 && d === thanksgivingDay(y)) return 'Happy Thanksgiving';
-  if (m === 12 && d === 24) return 'Merry Christmas Eve';
-  if (m === 12 && d === 25) return 'Merry Christmas';
-  if (m === 12 && d === 31) return "Happy New Year's Eve";
+  if (m === em && d === ed) return greet('easter', 'Happy Easter');
+  if (m === 7 && d === 4) return greet('independence', 'Happy Fourth of July');
+  if (m === 10 && d === 31) return greet('halloween', 'Happy Halloween');
+  if (m === 11 && d === thanksgivingDay(y)) return greet('thanksgiving', 'Happy Thanksgiving');
+  if (m === 12 && d === 24) return greet('christmas', 'Merry Christmas Eve');
+  if (m === 12 && d === 25) return greet('christmas', 'Merry Christmas');
+  if (m === 12 && d === 31) return greet('newyear', "Happy New Year's Eve");
   return null;
 }
