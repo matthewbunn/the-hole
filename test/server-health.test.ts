@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { configureHealthChecks, downServers, parseHealthChecks, resetHealthChecks, runHealthChecks } from '../server/health.ts';
+import { configureHealthChecks, downServers, parseHealthChecks, resetHealthChecks, runHealthChecks, useHealthChecks } from '../server/health.ts';
 import { healthLine } from '../client/src/wall/health/HealthPill.tsx';
 
 afterEach(() => resetHealthChecks());
@@ -39,6 +39,35 @@ describe('server health pill', () => {
     alive = true;
     await runHealthChecks();
     expect(downServers()).toEqual([]);
+  });
+
+  test('unrelated saves and edits to other servers keep the outage and do not repeat probes', async () => {
+    const nas = { name: 'NAS', url: 'Https://nas.lan' };
+    const asked: string[] = [];
+    configureHealthChecks('', async (url) => { asked.push(url); return gone(); });
+    useHealthChecks(undefined, 'NAS=Https://nas.lan');
+    await runHealthChecks();
+    expect(downServers()).toEqual(['NAS']);
+    useHealthChecks([nas]);
+    expect(downServers()).toEqual(['NAS']);
+    useHealthChecks([nas, { name: 'TV', url: 'http://tv.lan' }]);
+    expect(downServers()).toEqual(['NAS']);
+    expect(asked).toEqual([nas.url, nas.url, 'http://tv.lan']);
+    useHealthChecks([]);
+    expect(downServers()).toEqual([]);
+  });
+
+  test('an old address answering late cannot clear an outage at the new address', async () => {
+    let finish!: (answer: Response) => void;
+    const pending = new Promise<Response>((resolve) => { finish = resolve; });
+    configureHealthChecks('NAS=https://old.lan', (url) => url === 'https://old.lan' ? pending : gone());
+    const old = runHealthChecks();
+    useHealthChecks([{ name: 'NAS', url: 'https://new.lan' }]);
+    await runHealthChecks();
+    expect(downServers()).toEqual(['NAS']);
+    finish(new Response(null));
+    await old;
+    expect(downServers()).toEqual(['NAS']);
   });
 
   test('probes send no credentials and accept self-signed certificates', async () => {
