@@ -1,0 +1,14 @@
+{
+  "domain": "hearth",
+  "name": "Hearth",
+  "after_dependencies": ["mobile_app"],
+  "codeowners": ["@matthewbunn"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http", "panel_custom"],
+  "documentation": "https://github.com/matthewbunn/the-hole/blob/main/docs/HOME-ASSISTANT.md",
+  "integration_type": "service",
+  "iot_class": "local_polling",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "1.0.0"
+}

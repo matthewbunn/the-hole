@@ -110,6 +110,9 @@ Read these carefully before writing a single line of CSS or React in `client/src
 6. **Use `overflow-x: clip` (Not `hidden`) and `100dvh` (Not `100%`)**:
    - `overflow-x: hidden` turns an ancestor into a scroll container and silently breaks `position: sticky` headers. Use `overflow-x: clip`.
    - `min-height: 100%` cannot resolve against a `min-height` parent; use `100dvh`.
+7. **Every Address Goes Through `placed()`**:
+   - Hearth's screens are also shown inside Home Assistant, below a path of its own (`docs/HOME-ASSISTANT.md`), where an address that starts with `/` leads to Home Assistant instead of Hearth.
+   - `href` and `src` in JSX and the calls in `client/src/api.ts` are taken care of. Anything else you hand to the browser (`fetch`, `new Image()`, `history`, `location`) goes through `placed()` from `client/src/base.ts`, and `pathNow()` reads the current path back.
 
 ---
 
@@ -132,4 +135,7 @@ bun test
 
 # 5. Verify durable export and restore-drill parity across all SQLite tables:
 bun run seed && bun run export && bun run restore-drill && bun run roundtrip
+
+# 6. After a change in custom_components/hearth, or to a route it uses: its own tests, in a real Home Assistant against a real Hearth:
+uv run --no-project --python 3.14 --with-requirements test/home-assistant/requirements.txt pytest test/home-assistant
 ```

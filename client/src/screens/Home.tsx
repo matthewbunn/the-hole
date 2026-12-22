@@ -28,12 +28,12 @@ import { PensieveHomeRow } from './PensieveHome.tsx';
 import { ZoneHome } from './ZoneMode.tsx';
 import { footprint, kept, keptPage, recordFootprint } from '../kept.ts';
 
-type Props = { me: Person; go: (href: string) => void };
+type Props = { me: Person; houseName: string; go: (href: string) => void };
 
 const NONE: ReadonlySet<string> = new Set();
 const NOT_SURE = 'Not sure right now';
 
-export function Home({ me, go }: Props) {
+export function Home({ me, houseName, go }: Props) {
   const [widgets, setWidgets] = useState<HomeWidgets | null>(() => keptPage(() => api.home())?.value.widgets ?? null);
   const [people, setPeople] = useState<FamilyPerson[]>(() => kept(() => api.people()) ?? []);
   const [zoneCountdown, setZoneCountdown] = useState<'morning' | 'evening' | 'anytime' | null>(null);
@@ -68,7 +68,7 @@ export function Home({ me, go }: Props) {
   return (
     <div className={`home${young ? ' home-young' : ''}`} data-home-young={young ? 'true' : 'false'}>
       <div className="home-top touch-only">
-        <p className="home-wordmark">The <b>Burrow</b></p>
+        <p className="home-wordmark">{houseName === 'The Burrow' ? <>The <b>Burrow</b></> : houseName}</p>
       </div>
 
       <header className="home-greet">

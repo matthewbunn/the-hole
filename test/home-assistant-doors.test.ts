@@ -1,11 +1,14 @@
 // The routes Home Assistant needs beside the ones Hearth's own screens use (docs/HOME-ASSISTANT.md):
 // a to-do list that can be put right, pet care from a phone, "has anything changed", and a token handed back.
 import { afterEach, describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createApp } from '../server/app.ts';
 import { COOKIE, mintToken } from '../server/auth.ts';
 import { rid, sha256 } from '../server/lib/ids.ts';
 import { setPetsForTest, UNDO_MS } from '../server/modules/map/care.ts';
 import { seedUsers, userId } from '../server/seed.ts';
+import { shownUnder } from '../shared/shown-under.ts';
 
 type Answer = { status: number; body: any };
 
@@ -200,5 +203,31 @@ describe('a token hands itself back', () => {
     expect((await call('DELETE', '/api/token', undefined, {})).status).toBe(401);
     expect(audits('token.%')).toEqual([]);
     expect((await call('GET', '/api/pulse')).status).toBe(200);
+  });
+});
+
+// The integration has its own tests, which need Python and Home Assistant (test/home-assistant/). These two are for
+// a change on Hearth's side that would break it.
+describe('the integration', () => {
+  const part = (file: string) => readFileSync(join(import.meta.dir, '../custom_components/hearth', file), 'utf8');
+
+  test('may read all it shows with the scopes it asks for', async () => {
+    const { app, call } = house();
+    const [, list] = part('config_flow.py').match(/^SCOPES = \[(.*?)\]/ms)!;
+    const { token } = mintToken(app.db, 'Home Assistant', list!.match(/\w+:\w+/g)!, userId('Alex'));
+    const reads = [...part('coordinator.py').matchAll(/"GET", f?"([^"]+)"/g)]
+      .map(([, path]) => path!.replace('{id_}', userId('Maya')).replace('{first}', '2026-12-01').replace('{last}', '2026-12-31'));
+    expect(reads).toContain('/api/pulse');
+    for (const path of reads) {
+      const { status } = await call('GET', path, undefined, { authorization: `Bearer ${token}` });
+      expect({ path, status }).toEqual({ path, status: 200 });
+    }
+  });
+
+  test('shows Hearth under a path Hearth takes, and its page in the menu asks at the same addresses', () => {
+    const [ui, key] = ['UI_PATH', 'KEY_PATH'].map((name) => part('const.py').match(new RegExp(`^${name}: Final = "(.+)"$`, 'm'))![1]!);
+    expect(shownUnder(ui)).toBe(ui!);
+    const page = part('panel/hearth-panel.js');
+    expect(page.match(/'\/api\/[^']+'/g)).toEqual([`'${ui}'`, `'${key}'`]);
   });
 });

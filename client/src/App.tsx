@@ -458,13 +458,13 @@ export function App() {
       <Admin remembrall={me.remembrall} />
     ) : null);
 
+  const houseName = branding?.houseName ?? 'The Burrow';
   const screen = routed ?? (
     <HomeDoor path={path} land={() => { window.history.replaceState({}, '', placed('/')); setPath('/'); }}>
-      <Home key={`${me.id}:${me.anki ?? 'off'}`} me={me} go={go} />
+      <Home key={`${me.id}:${me.anki ?? 'off'}`} me={me} houseName={houseName} go={go} />
     </HomeDoor>
   );
   const screenKey = `${me.id}|${impersonating?.real.id ?? '-'}|${impersonating?.as.id ?? '-'}|${me.role}|${screenGen}`;
-  const houseName = branding?.houseName ?? 'The Burrow';
 
   return (
     <div className="app">
