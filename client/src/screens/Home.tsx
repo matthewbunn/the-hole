@@ -25,6 +25,7 @@ import '../home.css';
 import { MusicHomeCard } from './Music.tsx';
 import { TasksTodayCard } from './Tasks.tsx';
 import { PensieveHomeRow } from './PensieveHome.tsx';
+import { TogetherDoor } from './together/Door.tsx';
 import { ZoneHome } from './ZoneMode.tsx';
 import { footprint, kept, keptPage, recordFootprint } from '../kept.ts';
 
@@ -89,6 +90,7 @@ export function Home({ me, go }: Props) {
             <HomeKeepers items={plan.keepers} go={go} />
           </div>
           <div className="home-right">
+            {widgets.map?.together ? <TogetherDoor go={go} /> : null}
             {widgets.tasks ? <TasksTodayCard key={me.id} initial={widgets.tasks} phoneTitle="Tasks" hideZones={zoneCountdown} /> : null}
             {widgets.music ? (
               <MusicHomeCard initial={widgets.music} go={go} measure={(el) => recordFootprint('today.music', el)} />

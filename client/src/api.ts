@@ -41,6 +41,16 @@ import type { CardNode } from '../../server/modules/scriptorium/study/sanitize.t
 import type { GuidedView } from '../../server/modules/scriptorium/guided/store.ts';
 import type { Answer as GuidedAnswer } from '../../server/modules/scriptorium/guided/rules.ts';
 import type { DinnerResult } from '../../server/modules/map/dinner.ts';
+import type { overview as togetherOverview } from '../../server/modules/map/together/index.ts';
+import type * as togetherHome from '../../server/modules/map/together/home.ts';
+import type * as togetherNotes from '../../server/modules/map/together/notes.ts';
+import type * as togetherDates from '../../server/modules/map/together/dates.ts';
+import type * as togetherCare from '../../server/modules/map/together/care.ts';
+import type * as togetherTonight from '../../server/modules/map/together/tonight.ts';
+import type * as togetherMeals from '../../server/modules/map/together/meals.ts';
+import type * as togetherMemories from '../../server/modules/map/together/memories.ts';
+import type * as togetherGoodnight from '../../server/modules/map/together/goodnight.ts';
+import type * as togetherUtility from '../../server/modules/map/together/utility.ts';
 export type { GuidedView, TaskView as GuidedTask } from '../../server/modules/scriptorium/guided/store.ts';
 export type { Answer as GuidedAnswer } from '../../server/modules/scriptorium/guided/rules.ts';
 export type Person = {
@@ -606,7 +616,7 @@ export type CopyworkWidget = {
     'id' | 'reference' | 'text' | 'reps_done' | 'reps_assigned'
   >[];
 };
-export type MapWidget = { candles: number; quiet: boolean };
+export type MapWidget = { candles: number; quiet: boolean; /** This account is one of the two Together is set up for. */ together?: true };
 export type MapRoom = {
   id: string;
   label: string;
@@ -815,7 +825,27 @@ export type WallSettingsAnswer = {
   settings?: WallSettings;
   secrets?: { sonarr_key: boolean; radarr_key: boolean; home_assistant: boolean };
 };
-export type MapPanelBlock = MapLiveState & { weather?: MapWeather; care?: PetCareBlock; tonight?: TonightBlock };
+export type MapPanelBlock = MapLiveState & { weather?: MapWeather; care?: PetCareBlock; tonight?: TonightBlock; /** The two adults let the wall read Together. */ together?: true };
+
+/**
+ * Together (server/modules/map/together): the two adults' own pages inside the Map module. Every shape here is what the
+ * server's own reader returns, so a field renamed there fails this build.
+ */
+export type TogetherOverview = ReturnType<typeof togetherOverview>;
+export type TogetherViews = {
+  home: ReturnType<typeof togetherHome.read>;
+  notes: ReturnType<typeof togetherNotes.read>;
+  dates: ReturnType<typeof togetherDates.read>;
+  care: ReturnType<typeof togetherCare.read>;
+  tonight: ReturnType<typeof togetherTonight.read>;
+  meals: ReturnType<typeof togetherMeals.read>;
+  memories: ReturnType<typeof togetherMemories.read>;
+  goodnight: ReturnType<typeof togetherGoodnight.read>;
+  utility: ReturnType<typeof togetherUtility.read>;
+};
+export type TogetherSection = keyof TogetherViews;
+/** What one opened love note holds. */
+export type TogetherLetter = ReturnType<typeof togetherNotes.detail>;
 export type TrainingMeal = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 export type TrainingTrackerSet = {
   id: string;
@@ -2878,6 +2908,8 @@ export type StudyVerseOrder = { deck: StudyDeckRef; verses: StudyVerseOrderRow[]
 export type StudyVerseMoved = { deck: StudyDeckRef; moved: boolean; from: number; to: number; verses: StudyVerseOrderRow[] };
 
 const STUDY = '/api/m/scriptorium/study';
+const TOGETHER = '/api/m/map/together';
+const TOGETHER_WALL = '/api/panel/m/map/together';
 const enc = encodeURIComponent;
 /** Whose cards: a parent (or a Keeper's agent) may name someone; everyone else studies her own. */
 function studyFor(path: string, user?: string | null): string {
@@ -2973,6 +3005,15 @@ export const api = {
   gcSync: () => gcCall<GCSyncResponse>('/sync', { method: 'POST' }),
   ankiPublication: () => call<{ pending: boolean; error: string | null }>('/api/m/scriptorium/anki/publication'),
   retryAnkiPublication: () => call<{ pending: boolean; error: string | null }>('/api/m/scriptorium/anki/publication/retry', { method: 'POST', body: '{}' }),
+  together: (signal?: AbortSignal) => call<TogetherOverview>(TOGETHER, { signal }),
+  togetherSection: <N extends TogetherSection>(name: N, signal?: AbortSignal) => call<TogetherViews[N]>(`${TOGETHER}/${name}`, { signal }),
+  /** One change to a section. The answer is the section as the house now holds it. */
+  togetherAct: <N extends TogetherSection>(name: N, action: string, fields: Record<string, unknown> = {}) =>
+    call<TogetherViews[N]>(`${TOGETHER}/${name}`, { method: 'POST', body: JSON.stringify({ ...fields, action }) }),
+  togetherLetter: (id: string) => call<TogetherLetter>(`${TOGETHER}/notes/${enc(id)}`),
+  /** The wall's own reads of Together: no sign-in, read only, and only where the two adults turned the wall on. */
+  panelTogether: (signal?: AbortSignal) => call<TogetherOverview>(TOGETHER_WALL, { signal }),
+  panelTogetherSection: <N extends TogetherSection>(name: N, signal?: AbortSignal) => call<TogetherViews[N]>(`${TOGETHER_WALL}/${name}`, { signal }),
   session: () => call<SessionPayload>('/api/session'),
   signIn: (username: string, secret: string) =>
     call<Person>('/api/session', { method: 'POST', body: JSON.stringify({ username, secret }) }),

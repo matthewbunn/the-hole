@@ -23,6 +23,8 @@
     { "path": "/api/m/map/state", "why": "the Map's live devices" },
     { "path": "/api/m/map/controls", "why": "the Map's live devices" },
     { "prefix": "/api/m/map/music/", "why": "the Map's music catalogue" },
+    { "path": "/api/m/map/together", "why": "the two adults' overview: whereabouts, unread letters" },
+    { "prefix": "/api/m/map/together/", "why": "the two adults' pages and letters" },
     { "prefix": "/api/m/map/snapshot/", "why": "camera frames" },
     { "prefix": "/api/m/map/stream/", "why": "camera frames" },
     { "path": "/api/m/music/rooms", "why": "the speakers' play state" },
