@@ -1,7 +1,8 @@
 /**
  * Cielo Weather Card v0.3.2 (a409979), src/50-shader.js. MIT, see ./LICENSE and
  * ./NOTICE.md. The single-pass WebGL 1 sky only: the branches for upstream's
- * cinema (CLOUD_TEX) and epic (EPIC) tiers are left out, the rest is verbatim.
+ * cinema (CLOUD_TEX) and epic (EPIC) tiers are left out. Lines that differ from
+ * upstream say "Hearth"; the rest is verbatim.
  *
  * One fragment shader draws the air, the sun, moon and stars, the raymarched
  * clouds, lightning, the ridges, fog and what falls. STEPS and LSTEPS (the cloud
@@ -356,8 +357,10 @@ void main() {
   float hh = mix(uHMin, uHMax, uv.y) + uPar.y * 0.012;
   vec3 rd = normalize(vec3(sin(az), hh, cos(az)));
   float pxh = (uHMax - uHMin) / uRes.y;
-  // Interleaved gradient noise (Jimenez 2014) offsets the initial raymarch step per pixel.
-  float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  // Hearth: one of nine starts for the march, a different one for each of any nine neighbours (SKY_SMOOTH takes
+  // their mean). Upstream's noise is only nearly that even, which left stripes in thin cloud.
+  vec2 nine = mod(floor(gl_FragCoord.xy), 3.0);
+  float jit = (mod((nine.x + 3.0 * nine.y) * 4.0, 9.0) + 0.5) / 9.0;
 
   vec3 col = skyColor(rd, 1.0);
   vec3 hz = skyColor(normalize(vec3(rd.x, 0.03, rd.z)), 0.0);
@@ -417,9 +420,10 @@ void main() {
   vec3 fogc = mix(hz, vec3(dot(hz, vec3(0.3, 0.55, 0.15))), 0.4) * 1.08 + uAmbTop * 0.1;
   if (uFog > 0.001) {
     float fn = noise3(vec3(azB * 2.5 + uTime * 0.015, hh * 9.0, uTime * 0.01));
-    float fb = uFog * exp(-max(hh + 0.02, 0.0) * 6.0) * (0.65 + 0.35 * fn);
+    // Hearth: thinner with height only slowly, so the sky over a house in fog is fog too and not dark cloud.
+    float fb = uFog * exp(-max(hh + 0.02, 0.0) * 2.6) * (0.78 + 0.22 * fn);
     OVER(fogc, clamp(fb, 0.0, 0.95));
-    OVER(fogc, uFog * 0.25);
+    OVER(fogc, uFog * 0.4);
   }
   OVER(hz * 0.9, uRain * 0.25 * exp(-max(hh, 0.0) * 5.0));
   if (uHaze > 0.001) OVER(uHorizon * 1.05, uHaze * 0.3);
@@ -453,5 +457,30 @@ void main() {
   col = pow(col, vec3(1.0 / 2.2));
   col += (hash12(gl_FragCoord.xy + fract(uTime) * 17.0) - 0.5) / 255.0;
   gl_FragColor = vec4(col, 1.0);
+}
+`;
+
+/**
+ * The second pass, Hearth's own. Any nine neighbours start their march at nine different places, so
+ * their mean is a cloud drawn with nine times the steps. A star stands far out from its neighbours
+ * and is kept as it is.
+ */
+export const SKY_SMOOTH = `${SKY_PRECISION}
+uniform sampler2D uFrame;
+uniform vec2 uDot;
+uniform float uStars;
+void main() {
+  vec2 at = gl_FragCoord.xy * uDot;
+  vec3 here = texture2D(uFrame, at).rgb;
+  vec3 mean = here;
+  for (int i = 0; i < 9; i++) {
+    if (i == 4) continue;
+    vec2 to = vec2(mod(float(i), 3.0) - 1.0, floor(float(i) / 3.0) - 1.0);
+    mean += texture2D(uFrame, at + to * uDot).rgb;
+  }
+  mean /= 9.0;
+  float star = uStars * smoothstep(0.07, 0.18, dot(here - mean, vec3(0.3, 0.6, 0.1)));
+  float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+  gl_FragColor = vec4(mix(mean, here, star) + grain / 255.0, 1.0);
 }
 `;

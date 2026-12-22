@@ -25,7 +25,14 @@ export type HouseBox = readonly [number, number, number, number];
 /** One light's glow: the picture of it alone, and where that crop sits in the whole. */
 export type HouseGlow = { src: string; box: HouseBox };
 export type HousePictures = { looks: Partial<Record<HouseLook, string>>; glows: Readonly<Record<string, HouseGlow>> };
-export type HouseArt = { width: number; height: number; bare: HousePictures; snow?: HousePictures };
+export type HouseArt = {
+  width: number;
+  height: number;
+  bare: HousePictures;
+  snow?: HousePictures;
+  /** One picture whose alpha says how far off each part is, so that fog can lie by distance; without it fog thins from top to foot. */
+  far?: string;
+};
 
 export type HouseAsk = {
   /** The sun over the horizon, in degrees. */
@@ -75,6 +82,7 @@ export class HouseScene {
   private readonly onReady?: () => void;
   private readonly pictures = new Map<string, Loaded>();
   private readonly level = new Map<string, number>();
+  private mist: { color: string; canvas: HTMLCanvasElement } | null = null;
   private framing: HouseFraming | null = null;
   private ask: HouseAsk | null = null;
   private shown: { elevation: number; cloud: number; snow: number; fog: number } | null = null;
@@ -139,6 +147,7 @@ export class HouseScene {
     const mix = houseMix(ask.elevation, ask.cloud);
     for (const look of HOUSE_LOOKS) if (mix[look] > 0.01) this.load(set.looks[look]);
     for (const id of ask.lit) this.load(set.glows[id]?.src);
+    if (ask.fog) this.load(this.art.far);
   }
 
   private load(src: string | undefined): void {
@@ -249,16 +258,20 @@ export class HouseScene {
       }
     }
     if (shown.fog > 0.004 && ask.fog) {
-      // Thickest at the far trees, thinnest at the grass in front.
-      const veil = pen.createLinearGradient(0, this.art.height * 0.2, 0, this.art.height);
-      const at = (amount: number) => `color-mix(in srgb, ${ask.fog!.color} ${Math.round(amount * 100)}%, transparent)`;
-      veil.addColorStop(0, at(0.86));
-      veil.addColorStop(0.45, at(0.62));
-      veil.addColorStop(1, at(0.3));
       pen.globalCompositeOperation = 'source-atop';
       pen.globalAlpha = shown.fog;
-      pen.fillStyle = veil;
-      pen.fillRect(0, 0, this.art.width, this.art.height);
+      const mist = this.fogged(ask.fog.color);
+      if (mist) pen.drawImage(mist, 0, 0, this.art.width, this.art.height);
+      else {
+        // Thickest at the far trees, thinnest at the grass in front.
+        const veil = pen.createLinearGradient(0, this.art.height * 0.2, 0, this.art.height);
+        const at = (amount: number) => `color-mix(in srgb, ${ask.fog!.color} ${Math.round(amount * 100)}%, transparent)`;
+        veil.addColorStop(0, at(0.86));
+        veil.addColorStop(0.45, at(0.62));
+        veil.addColorStop(1, at(0.3));
+        pen.fillStyle = veil;
+        pen.fillRect(0, 0, this.art.width, this.art.height);
+      }
     }
     if (glowing) {
       pen.globalCompositeOperation = 'destination-in';
@@ -266,5 +279,24 @@ export class HouseScene {
       pen.drawImage(mask, 0, 0, this.art.width, this.art.height);
     }
     if (!this.ready) { this.ready = true; this.onReady?.(); }
+  }
+  /** The fog in its own colour, laid out as the picture of distances says; null until that picture is here. */
+  private fogged(color: string): HTMLCanvasElement | null {
+    const far = this.picture(this.art.far);
+    if (!far) return null;
+    if (this.mist?.color === color) return this.mist.canvas;
+    const canvas = this.mist?.canvas ?? document.createElement('canvas');
+    // Setting its size also wipes it.
+    canvas.width = far.naturalWidth;
+    canvas.height = far.naturalHeight;
+    const pen = canvas.getContext('2d');
+    if (!pen) return null;
+    pen.globalCompositeOperation = 'source-over';
+    pen.drawImage(far, 0, 0);
+    pen.globalCompositeOperation = 'source-in';
+    pen.fillStyle = color;
+    pen.fillRect(0, 0, canvas.width, canvas.height);
+    this.mist = { color, canvas };
+    return canvas;
   }
 }

@@ -787,6 +787,40 @@ export type MapWeather = {
   /** When the house gave the forecast, or null with none; the wall withholds a forecast held over two hours (ISC-32). */
   forecast_at: string | null;
 };
+/** One hour ahead, for the Outside page's curve; an unknown sky is ''. */
+export type MapOutsideHour = { at: string; condition: string; temperature: number; chance: number | null; wind: number | null; bearing: number | null; humidity: number | null };
+/** One label beside the house: a lamp's says On or Off from `lights`, anything else says what the server read. */
+export type MapOutsideLabel =
+  | { place: string; name: string | null; light: string }
+  | { place: string; name: string; value: string; unit: string | null; tone: 'on' | 'off' | 'plain' | 'flow' | 'look' | 'unknown' };
+/** What the living picture of the house needs beside the weather (server/modules/map/outside.ts); no key while it is off everywhere. */
+export type MapOutside = {
+  page: boolean;
+  board: boolean;
+  rest: boolean;
+  motion: boolean;
+  quality: 'auto' | 'low' | 'medium';
+  /** Made up (demo mode); every screen that shows it says so. */
+  sample: boolean;
+  /** The house answers now; while it does not, no light and no label is known. */
+  connected: boolean;
+  /** Whole degrees, for the sun and the moon; null when the house has not said. */
+  place: { lat: number; lon: number } | null;
+  sun: { up: boolean; rising: string | null; setting: string | null } | null;
+  hours: MapOutsideHour[];
+  hours_at: string | null;
+  /** The chance of rain or snow by day, for the days of `weather.forecast` that have one. */
+  chances: Record<string, number>;
+  air: {
+    feels: number | null; humidity: number | null; wind: number | null; wind_unit: string | null; bearing: number | null;
+    pressure: number | null; pressure_unit: string | null; uv: number | null; cloud: number | null;
+  } | null;
+  snow: boolean;
+  /** The household's own pictures, by version; null shows the made-up house. */
+  house: string | null;
+  lights: Record<string, { entity: string; on: boolean | null }>;
+  labels: MapOutsideLabel[];
+};
 /** One pet care item on the wall (server/modules/map/care.ts). */
 export type PetCareItem = {
   id: string; label: string; icon: string | null; every_hours: number;
@@ -806,6 +840,11 @@ export type WallSettings = {
   wall_adult_tasks?: boolean;
   wall_verse?: boolean;
   holiday_looks?: boolean;
+  outside_page?: boolean;
+  outside_board?: boolean;
+  outside_rest?: boolean;
+  outside_motion?: boolean;
+  outside_quality?: 'auto' | 'low' | 'medium';
 };
 export type WallSettingsAnswer = {
   ok: boolean;
@@ -815,7 +854,7 @@ export type WallSettingsAnswer = {
   settings?: WallSettings;
   secrets?: { sonarr_key: boolean; radarr_key: boolean; home_assistant: boolean };
 };
-export type MapPanelBlock = MapLiveState & { weather?: MapWeather; care?: PetCareBlock; tonight?: TonightBlock };
+export type MapPanelBlock = MapLiveState & { weather?: MapWeather; outside?: MapOutside; care?: PetCareBlock; tonight?: TonightBlock };
 export type TrainingMeal = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 export type TrainingTrackerSet = {
   id: string;

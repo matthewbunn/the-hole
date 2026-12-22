@@ -7,7 +7,7 @@
  * Draws one full-screen triangle at a fraction of the page's size and lets the
  * compositor scale it up, which keeps the fill cost low.
  */
-import { SKY_FRAG, SKY_VERT } from './shader.ts';
+import { SKY_FRAG, SKY_SMOOTH, SKY_VERT } from './shader.ts';
 import { SKY_FLOAT, SKY_VEC3, type SkyTarget } from './sky-model.ts';
 import { mulberry32, type Vec2, type Vec3 } from './util.ts';
 
@@ -38,6 +38,8 @@ export type SkyFrame = {
 };
 
 type Uniforms = Record<string, WebGLUniformLocation | null>;
+/** Where the sky is drawn before its clouds are smoothed: a picture the size of the canvas. */
+type Frame = { texture: WebGLTexture; buffer: WebGLFramebuffer; width: number; height: number };
 
 export class SkyRenderer {
   readonly canvas: HTMLCanvasElement;
@@ -52,6 +54,8 @@ export class SkyRenderer {
   private u: Uniforms = {};
   private buffer: WebGLBuffer | null = null;
   private texture: WebGLTexture | null = null;
+  private smooth: { program: WebGLProgram; u: Uniforms } | null = null;
+  private frame: Frame | null = null;
   private readonly onLost: (event: Event) => void;
   private readonly onRestored: () => void;
 
@@ -99,6 +103,32 @@ export class SkyRenderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     this.texture = this.noiseTexture(gl);
+    this.smooth = this.link(gl, SKY_VERT, SKY_SMOOTH);
+    this.frame = null;
+  }
+
+  /** The picture the first pass draws in, made again when the canvas changes size; null where there can be none, and the sky goes straight to the canvas. */
+  private frameOf(gl: WebGLRenderingContext, width: number, height: number): Frame | null {
+    if (this.frame?.width === width && this.frame.height === height) return this.frame;
+    this.dropFrame(gl);
+    const texture = gl.createTexture();
+    const buffer = gl.createFramebuffer();
+    if (!texture || !buffer) return null;
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
+    for (const filter of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, filter, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    this.frame = { texture, buffer, width, height };
+    return this.frame;
+  }
+
+  private dropFrame(gl: WebGLRenderingContext): void {
+    if (!this.frame) return;
+    gl.deleteFramebuffer(this.frame.buffer);
+    gl.deleteTexture(this.frame.texture);
+    this.frame = null;
   }
 
   /** Two shifted copies of one 256 by 256 noise in R and G, so 3D value noise is a single lookup. */
@@ -230,7 +260,8 @@ export class SkyRenderer {
     const w = this.canvas.width;
     const h = this.canvas.height;
     if (w <= 0 || h <= 0) return false;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const frame = this.smooth && this.frameOf(gl, w, h);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame?.buffer ?? null);
     gl.viewport(0, 0, w, h);
     gl.useProgram(this.program);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
@@ -243,6 +274,16 @@ export class SkyRenderer {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (this.smooth && frame) {
+      const { program, u } = this.smooth;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.useProgram(program);
+      gl.bindTexture(gl.TEXTURE_2D, frame.texture);
+      if (u.uFrame) gl.uniform1i(u.uFrame, 0);
+      if (u.uDot) gl.uniform2f(u.uDot, 1 / w, 1 / h);
+      if (u.uStars) gl.uniform1f(u.uStars, s.night);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
     return true;
   }
 
@@ -252,12 +293,15 @@ export class SkyRenderer {
     const gl = this.gl;
     if (gl && !gl.isContextLost()) {
       if (this.program) gl.deleteProgram(this.program);
+      if (this.smooth) gl.deleteProgram(this.smooth.program);
+      this.dropFrame(gl);
       if (this.texture) gl.deleteTexture(this.texture);
       if (this.buffer) gl.deleteBuffer(this.buffer);
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     }
     this.gl = null;
     this.program = null;
+    this.smooth = null;
     this.failed = true;
   }
 }

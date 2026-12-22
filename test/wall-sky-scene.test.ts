@@ -7,12 +7,12 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { SKY } from '../client/src/wall/weather/sky.ts';
-import { SkyScene, clockPlace, type SkyAsk, type SkySceneOptions, type SkyState } from '../client/src/wall/weather/sky-scene.ts';
-import { HOUSE_LOOKS, HouseScene, glowStrength, houseMix, type HouseArt, type HouseAsk, type HousePictures } from '../client/src/wall/weather/house-scene.ts';
-import { Falling, type FallingAsk } from '../client/src/wall/weather/falling.ts';
-import { RAD, sunEvents, sunPosition } from '../client/src/wall/weather/cielo/astro.ts';
-import { QUALITY } from '../client/src/wall/weather/cielo/renderer.ts';
-import { buildSkyTarget } from '../client/src/wall/weather/cielo/sky-model.ts';
+import { SkyScene, clockPlace, type SkyAsk, type SkySceneOptions, type SkyState } from '../client/src/wall/outside/sky-scene.ts';
+import { HOUSE_LOOKS, HouseScene, glowStrength, houseMix, type HouseArt, type HouseAsk, type HousePictures } from '../client/src/wall/outside/house-scene.ts';
+import { Falling, type FallingAsk } from '../client/src/wall/outside/falling.ts';
+import { RAD, sunEvents, sunPosition } from '../client/src/wall/outside/cielo/astro.ts';
+import { QUALITY } from '../client/src/wall/outside/cielo/renderer.ts';
+import { buildSkyTarget } from '../client/src/wall/outside/cielo/sky-model.ts';
 
 const HOUR = 3_600_000;
 const NOON = Date.parse('2026-12-22T17:00:00Z');
@@ -31,7 +31,9 @@ class Hears {
 
 class Page extends Hears {
   hidden = false;
-  createElement(): StandCanvas { return new StandCanvas(null); }
+  /** How many canvases were made off the page. */
+  made = 0;
+  createElement(): StandCanvas { this.made++; return new StandCanvas(null); }
 }
 
 class Picture {
@@ -50,7 +52,7 @@ type Log = string[];
 
 function penContext(log: Log): unknown {
   const own: Record<string, unknown> = {
-    drawImage: (image: Picture | StandCanvas) => { log.push(`draw:${image instanceof Picture ? image.src : 'flake'}:${own.globalCompositeOperation}`); },
+    drawImage: (image: Picture | StandCanvas) => { log.push(`draw:${image instanceof Picture ? image.src : 'canvas'}:${own.globalCompositeOperation}`); },
     createLinearGradient: () => ({ addColorStop: () => {} }),
     createRadialGradient: () => ({ addColorStop: () => {} }),
   };
@@ -132,7 +134,8 @@ function sky(options: SkySceneOptions = {}, chip: string | null = 'V3D 7.1') {
   const scene = new SkyScene(host as unknown as HTMLElement, canvas as unknown as HTMLCanvasElement, { onState: (state) => said.push(state), onFrame: (dt) => steps.push(dt), ...options });
   scene.frame({ width: 1920, height: 1080 });
   scene.show(CLEAR);
-  return { scene, canvas, styles, said, steps, drawn: () => canvas.count('drawArrays') };
+  // Every frame is two passes: the sky, then its clouds smoothed.
+  return { scene, canvas, styles, said, steps, drawn: () => canvas.count('drawArrays') / 2 };
 }
 
 describe('the sky’s loop', () => {
@@ -144,6 +147,20 @@ describe('the sky’s loop', () => {
     expect(drawn() - before).toBeGreaterThan(30);
     expect(drawn() - before).toBeLessThanOrEqual(2 * QUALITY.low.fps + 1);
     expect(steps.length).toBe(drawn());
+  });
+
+  test('a strip of sky over a house is drawn as finely as a whole wall of it, with as many dots', () => {
+    const { scene, canvas } = sky({ quality: 'medium' });
+    const dots = () => canvas.width * canvas.height;
+    const wall = dots();
+    const { width } = canvas;
+    scene.frame({ width: 1920, height: 300, horizon: 34, reach: 0.56 });
+    expect(canvas.width).toBeGreaterThan(width * 1.5);
+    expect(dots() / wall).toBeGreaterThan(0.9);
+    expect(dots() / wall).toBeLessThan(1.1);
+    // A tall, narrow phone is not drawn any coarser than its size asks.
+    scene.frame({ width: 390, height: 844 });
+    expect(canvas.height / canvas.width).toBeCloseTo(844 / 390, 1);
   });
 
   test('it stops while the page is hidden and starts again when it is shown', () => {
@@ -239,6 +256,9 @@ describe('the sky’s loop', () => {
     expect(page.listeners).toBe(0);
     expect(canvas.listeners).toBe(0);
     expect(canvas.log).toContain('loseContext');
+    // What the first pass drew in was made for each size of the canvas, and the last one is let go of too.
+    expect(canvas.count('createFramebuffer')).toBeGreaterThan(0);
+    expect(canvas.count('deleteFramebuffer')).toBe(canvas.count('createFramebuffer'));
     expect(styles.backgroundImage).toBeUndefined();
   });
 });
@@ -373,6 +393,26 @@ describe('the house’s looks', () => {
     expect(still.arrive()).toContain('bare-porch:screen');
   });
 
+  test('fog lies by distance where the house has a picture of it, and thins from top to foot where it has none', () => {
+    const fog = { amount: 0.8, color: 'gray' };
+    const plain = house({ ...NIGHT, fog });
+    expect(plain.asked()).toEqual(['bare-night']);
+    expect(plain.arrive()).toEqual(['bare-night:source-over']);
+    expect(plain.canvas.count('fillRect')).toBe(1);
+
+    const deep = house({ ...NIGHT, fog }, { art: { ...ART, far: 'distance' } });
+    expect(deep.asked()).toEqual(['bare-night', 'distance']);
+    expect(deep.arrive()).toEqual(['bare-night:source-over', 'canvas:source-atop']);
+    // One tinted canvas is kept and used again; it is made anew only for another colour.
+    const made = page.made;
+    deep.scene.show({ ...NIGHT, fog: { ...fog, amount: 0.5 } }, true);
+    expect(deep.last()).toEqual(['bare-night:source-over', 'canvas:source-atop']);
+    deep.scene.show({ ...NIGHT, fog: { ...fog, color: 'white' } }, true);
+    expect(page.made).toBe(made);
+    // No fog, no picture of the distances.
+    expect(house(NIGHT, { art: { ...ART, far: 'distance' } }).asked()).toEqual(['bare-night']);
+  });
+
   test('put away, it draws nothing more, even when a picture arrives late', () => {
     const { scene, canvas } = house(NIGHT);
     const late = Picture.asked[0]!;
@@ -405,7 +445,7 @@ describe('what falls in front', () => {
 
   test('snow is flakes, rain is streaks, and the canvas is wiped once when it stops', () => {
     const snow = falling({ ...dry, snow: 0.6 });
-    expect(snow.canvas.count('draw:flake')).toBe(90);
+    expect(snow.canvas.count('draw:canvas')).toBe(90);
     expect(snow.canvas.count('stroke')).toBe(0);
     snow.layer.show(dry);
     snow.canvas.log.length = 0;
@@ -424,7 +464,7 @@ describe('what ships with it', () => {
   test('the sample house has every picture it lists, each a WebP, and no other file', () => {
     const folder = join(here, 'client/public/house/sample');
     const art = JSON.parse(readFileSync(join(folder, 'house.json'), 'utf8')) as Required<HouseArt>;
-    const listed = [art.bare, art.snow].flatMap((pictures) => [...HOUSE_LOOKS.map((look) => pictures.looks[look]!), ...Object.values(pictures.glows).map((glow) => glow.src)]);
+    const listed = [art.far, ...[art.bare, art.snow].flatMap((pictures) => [...HOUSE_LOOKS.map((look) => pictures.looks[look]!), ...Object.values(pictures.glows).map((glow) => glow.src)])];
     expect(readdirSync(folder).sort()).toEqual([...listed, 'house.json'].sort());
     expect(Object.keys(art.snow.glows).sort()).toEqual(Object.keys(art.bare.glows).sort());
     let bytes = 0;
@@ -441,7 +481,7 @@ describe('what ships with it', () => {
   });
 
   test('the borrowed sky keeps its licence and its source, and reaches for nothing on a network', () => {
-    const folder = join(here, 'client/src/wall/weather/cielo');
+    const folder = join(here, 'client/src/wall/outside/cielo');
     expect(readFileSync(join(folder, 'LICENSE'), 'utf8')).toContain('Copyright (c) 2026 Fabio Scarparo');
     expect(readFileSync(join(folder, 'NOTICE.md'), 'utf8')).toContain('a409979b90d82b6732579660c5cedca7bf634ca4');
     const code = readdirSync(folder).filter((file) => file.endsWith('.ts'));

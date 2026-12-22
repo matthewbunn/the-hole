@@ -109,7 +109,8 @@ export class Falling {
       const soft = pen.createRadialGradient(24, 24, 0, 24, 24, 24);
       soft.addColorStop(0, color);
       soft.addColorStop(0.35, `color-mix(in srgb, ${color} 78%, transparent)`);
-      soft.addColorStop(1, 'transparent');
+      // Its own colour to the rim: a canvas mixes towards plain `transparent` through grey, a ring in front of white.
+      soft.addColorStop(1, `color-mix(in srgb, ${color} 1%, transparent)`);
       pen.fillStyle = soft;
       pen.fillRect(0, 0, 48, 48);
     }

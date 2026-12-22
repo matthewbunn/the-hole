@@ -38,6 +38,8 @@ export type SkyFraming = {
   horizon?: number;
   /** Hills along the horizon, or an open sky with no land at all (behind the board). */
   land?: 'mountains' | 'hills' | 'none';
+  /** How much of the sky the box takes in from foot to top, in radians: more of it, like a wider lens, where a picture leaves only a strip of sky. */
+  reach?: number;
 };
 
 /** What stands in front of the sky takes its colours and its light from here. */
@@ -70,7 +72,6 @@ export type SkySceneOptions = {
 
 export class SkyScene {
   private readonly host: HTMLElement;
-  private readonly canvas: HTMLCanvasElement;
   private readonly options: SkySceneOptions;
   private renderer: SkyRenderer | null;
   private quality: SkyQuality;
@@ -92,7 +93,6 @@ export class SkyScene {
 
   constructor(host: HTMLElement, canvas: HTMLCanvasElement, options: SkySceneOptions = {}) {
     this.host = host;
-    this.canvas = canvas;
     this.options = options;
     this.motion = options.motion ?? true;
     this.quality = options.quality === 'medium' ? 'medium' : 'low';
@@ -166,7 +166,7 @@ export class SkyScene {
   private reframe(): void {
     const f = this.framing;
     if (!f || !this.renderer || f.width <= 0 || f.height <= 0) return;
-    const range = 1.1;
+    const range = f.reach ?? 1.1;
     const ground = clamp(f.ground ?? 0, 0, f.height * 0.8);
     const land = f.land ?? 'none';
     const foot = f.horizon !== undefined ? clamp(f.horizon / f.height, 0, 0.8)
@@ -176,7 +176,9 @@ export class SkyScene {
     const hfov = clamp(range * (f.width / f.height), 1.1, 2.9);
     const front = land === 'none' || f.horizon !== undefined ? hMin - 1 : hMin + (ground * 0.86 + 9) * (range / f.height);
     this.view = { hfov, hMin, hMax: hMin + range, front, scenery: land === 'mountains' ? 1 : land === 'hills' ? 2 : 0 };
-    this.renderer.resize(f.width, f.height, window.devicePixelRatio);
+    // A tier's fineness is meant for a whole wall. A strip of sky over a picture gets the same number of dots, so it is drawn finer.
+    const finer = Math.max(1, Math.sqrt((f.width / f.height) * (9 / 16)));
+    this.renderer.resize(f.width, f.height, (window.devicePixelRatio || 1) * finer);
     this.retarget();
   }
 
