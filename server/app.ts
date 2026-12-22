@@ -25,11 +25,12 @@ import {
   logout,
   requireScope,
   resolveActor,
+  revokeToken,
   sessionIdFor,
   prepareSessionRequest,
   type Actor,
 } from './auth.ts';
-import { badRequest, errorResponse, forbidden, json, matchPath, notFound } from './lib/http.ts';
+import { badRequest, errorResponse, forbidden, json, matchPath, notFound, unauthorized } from './lib/http.ts';
 import { now } from './lib/ids.ts';
 import { getMedia, storeMedia } from './media.ts';
 import { markSeen, perchFor } from './perch.ts';
@@ -526,6 +527,24 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
     const b = await body<{ channel?: unknown }>();
     markSeen(db, userId, typeof b?.channel === 'string' ? b.channel : '');
     audit(db, actor, 'perch.seen', userId, { channel: b.channel });
+    return json({ ok: true });
+  }
+
+  // Has anything changed? Every change leaves an audit row, so the newest row's number answers without a read of
+  // anything else, and says nothing of who or what. Home Assistant asks every few seconds (docs/HOME-ASSISTANT.md).
+  if (path === '/api/pulse' && req.method === 'GET') {
+    requireScope(actor, 'core:read');
+    return json({ last: db.query<{ last: number }, []>('SELECT COALESCE(MAX(id), 0) AS last FROM audit_log').get()!.last });
+  }
+
+  // An agent hands its own token back, as Home Assistant does when Hearth is taken out of it. It can only lose
+  // reach this way, so no scope is asked.
+  if (path === '/api/token' && req.method === 'DELETE') {
+    if (actor.kind !== 'agent') throw unauthorized('only a token can hand itself back');
+    db.transaction(() => {
+      revokeToken(db, actor.id);
+      audit(db, actor, 'token.return', actor.id, {});
+    }).immediate();
     return json({ ok: true });
   }
 

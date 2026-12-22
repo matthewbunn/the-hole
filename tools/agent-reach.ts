@@ -135,6 +135,7 @@ export const CORE_ROUTES: RouteProbe[] = [
   { group: 'core', method: 'GET', path: '/api/perch', admin: false, scope: 'core:read', klass: 'token' },
   { group: 'core', method: 'POST', path: '/api/perch/seen', admin: false, scope: 'core:write', klass: 'token' },
   { group: 'core', method: 'GET', path: '/api/people', admin: false, scope: 'core:read', klass: 'token' },
+  { group: 'core', method: 'GET', path: '/api/pulse', admin: false, scope: 'core:read', klass: 'token' },
   { group: 'core', method: 'POST', path: '/api/media', admin: false, scope: 'core:write', klass: 'token' },
   // The read side of the media door. Agents really do fetch bytes through it,
   // and it carries the strictest-verdict gate over every module's private
@@ -144,7 +145,7 @@ export const CORE_ROUTES: RouteProbe[] = [
   { group: 'core', method: 'GET', path: '/api/audit', admin: true, scope: 'core:read', klass: 'token' },
 ];
 
-/** Logging in and logging out. A cookie is a person's; an agent never has one. */
+/** Logging in and logging out. A cookie is a person's; an agent never has one, but it can hand its own token back. */
 export const LOGIN_ROUTES: RouteProbe[] = [
   {
     group: 'core',
@@ -163,6 +164,15 @@ export const LOGIN_ROUTES: RouteProbe[] = [
     scope: '—',
     klass: 'login',
     note: 'cookie only, not a token route — logging out ends a person’s session',
+  },
+  {
+    group: 'core',
+    method: 'DELETE',
+    path: '/api/token',
+    admin: false,
+    scope: '—',
+    klass: 'login',
+    note: 'a token’s own way out — probing it would end the token the sweep is made with',
   },
 ];
 

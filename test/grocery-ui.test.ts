@@ -50,6 +50,7 @@ const STATE: GroceryState = {
       created_at: '2026-08-23T13:00:00.000Z',
     },
   ],
+  checked: [],
   history_names: ['bananas', 'oat milk'],
 };
 

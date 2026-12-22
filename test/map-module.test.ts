@@ -283,6 +283,9 @@ describe("Marauder's Map registry contract", () => {
         scope: 'map:write',
         admin: true,
       },
+      { method: 'GET', path: '/care', scope: 'map:read', admin: undefined },
+      { method: 'POST', path: '/care', scope: 'map:write', admin: undefined },
+      { method: 'POST', path: '/care/undo', scope: 'map:write', admin: undefined },
     ]);
 
     const without = MODULES.filter((module) => module.id !== 'map');

@@ -1770,6 +1770,8 @@ export type GroceryItem = {
 export type GroceryState = {
   viewer: { user_id: string };
   items: GroceryItem[];
+  /** Checked off in the last day, newest first. */
+  checked: (GroceryPanelItem & { resolved_at: string })[];
   history_names: string[];
 };
 export type CopyworkPassage = { reference: string; text: string };

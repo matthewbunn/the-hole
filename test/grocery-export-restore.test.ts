@@ -17,7 +17,7 @@ import { seedUsers, userId } from '../server/seed.ts';
 
 const GROCERY_QUERIES = {
   grocery_items:
-    'SELECT id, name, norm_name, qty_note, state, added_by, created_at, resolved_at FROM grocery_items ORDER BY id',
+    'SELECT id, name, norm_name, qty_note, state, added_by, created_at, resolved_at, cleared_at FROM grocery_items ORDER BY id',
   grocery_item_requests:
     'SELECT item_id, user_id, created_at FROM grocery_item_requests ORDER BY item_id, user_id',
 } as const;
@@ -77,6 +77,7 @@ function populateGrocery(db: DB): void {
       '2026-08-22T16:00:00.000Z',
       '2026-08-23T15:00:00.000Z',
     );
+    db.query("UPDATE grocery_items SET cleared_at = '2026-08-23T18:00:00.000Z' WHERE id = 'item_done'").run();
     db.query(
       `INSERT INTO grocery_items
          (id, name, norm_name, qty_note, state, added_by, created_at, resolved_at)
@@ -128,6 +129,7 @@ describe('Grocery export and restore parity', () => {
     for (const row of markers) {
       expect(Object.keys(row).sort()).toEqual([
         'added_by',
+        'cleared_at',
         'created_at',
         'id',
         'name',
@@ -160,6 +162,7 @@ describe('Grocery export and restore parity', () => {
   test('restores legacy item markers while ignoring four dead companion files', () => {
     const live = freshDb('grocery-legacy-export');
     populateGrocery(live);
+    live.query('UPDATE grocery_items SET cleared_at = NULL').run();
     const exportDir = join(tmp, rid('grocery-legacy-dir'));
     const target = join(tmp, `${rid('grocery-legacy-restored')}.sqlite`);
     writeExport(live, exportDir);
@@ -172,6 +175,7 @@ describe('Grocery export and restore parity', () => {
         const row = JSON.parse(
           Buffer.from(encoded, 'base64url').toString('utf8'),
         ) as Record<string, unknown>;
+        delete row.cleared_at; // an older export knows nothing of clearing
         const legacy = {
           ...row,
           store_id: 'legacy_store_sprouts',
