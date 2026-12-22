@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DB } from '../../../db.ts';
+import { namePeople } from '../../../lib/guests.ts';
 import { badRequest, forbidden, HttpError, notFound } from '../../../lib/http.ts';
 import { assertWellFormedJson } from '../../../lib/text.ts';
 import type { Ctx } from '../../../module.ts';
@@ -34,10 +35,12 @@ export function pair(db: DB, wall = false): Pair | null {
   if (!object(config) || (wall && config.wall !== true)) return null;
   const names = config.people;
   if (!Array.isArray(names) || names.length !== 2 || names.some(n => typeof n !== 'string' || !n)) return null;
-  const people = db
+  // guests: filtered by helper: the two parents only, by SQL role; the wall and the pair read them through namePeople
+  const roster = db
     .query<Person, [string, string]>(`SELECT id, username, name, glyph, birthday FROM users
       WHERE role = 'admin' AND disabled_at IS NULL AND username IN (?, ?) ORDER BY username`)
     .all(names[0], names[1]);
+  const people = namePeople(db, roster, '');
   if (people.length !== 2) return null;
   return { db, people, me: null, wall, now: Date.now(), config };
 }

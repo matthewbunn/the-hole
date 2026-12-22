@@ -203,10 +203,11 @@ export async function media(ctx: TogetherContext, kind: string, rawId: string, r
   if (!selection?.clip) throw notFound();
   const range = req.headers.get('range');
   const validRange = range && /^bytes=(\d+-\d*|-\d+)$/.test(range) ? range : null;
-  const video = await videoPlayback(selection.cfg, selection.clip, validRange, req.signal).catch(() => null);
-  const type = video?.headers.get('content-type') ?? '';
-  if (!video || ![200, 206].includes(video.status) || !/^video\/[a-z0-9.+-]+$/i.test(type)) {
-    await video?.body?.cancel().catch(() => {});
+  let video: Response;
+  try { video = await videoPlayback(selection.cfg, selection.clip, validRange, req.signal); } catch { throw notFound(); }
+  const type = video.headers.get('content-type') ?? '';
+  if (![200, 206].includes(video.status) || !/^video\/[a-z0-9.+-]+$/i.test(type)) {
+    await video.body?.cancel().catch(() => {});
     throw notFound();
   }
   const headers = new Headers({ 'content-type': type, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' });

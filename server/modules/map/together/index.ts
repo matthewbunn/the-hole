@@ -124,6 +124,7 @@ export function start(db: DB) {
 export const EXPORT_PATH = 'map/together.json';
 type Row = { first: string; second: string; section: string; revision: number; value: string };
 export function exportContent(db: DB): ExportFile[] {
+  // guests: export/restore/migration: a row names its two people as the house knows them
   const rows = db.query<Row, []>(`SELECT a.name AS first, b.name AS second, t.section, t.revision, t.value
     FROM map_together t JOIN users a ON a.id=t.first_id JOIN users b ON b.id=t.second_id
     ORDER BY a.name, b.name, t.section`).all();
