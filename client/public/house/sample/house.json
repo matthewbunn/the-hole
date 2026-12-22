@@ -1,0 +1,168 @@
+{
+ "width": 1920,
+ "height": 1080,
+ "bare": {
+  "looks": {
+   "clear": "green-clear.webp",
+   "overcast": "green-overcast.webp",
+   "dusk": "green-dusk.webp",
+   "night": "green-night.webp"
+  },
+  "glows": {
+   "living": {
+    "src": "green-living-glow.webp",
+    "box": [
+     440,
+     559,
+     764,
+     273
+    ]
+   },
+   "bedroom": {
+    "src": "green-bedroom-glow.webp",
+    "box": [
+     685,
+     423,
+     89,
+     94
+    ]
+   },
+   "upstairs": {
+    "src": "green-upstairs-glow.webp",
+    "box": [
+     861,
+     445,
+     365,
+     301
+    ]
+   },
+   "kitchen": {
+    "src": "green-kitchen-glow.webp",
+    "box": [
+     958,
+     574,
+     284,
+     236
+    ]
+   },
+   "porch": {
+    "src": "green-porch-glow.webp",
+    "box": [
+     120,
+     436,
+     1408,
+     541
+    ]
+   },
+   "garage": {
+    "src": "green-garage-glow.webp",
+    "box": [
+     905,
+     428,
+     865,
+     367
+    ]
+   },
+   "path": {
+    "src": "green-path-glow.webp",
+    "box": [
+     592,
+     444,
+     933,
+     380
+    ]
+   },
+   "holiday": {
+    "src": "green-holiday-glow.webp",
+    "box": [
+     0,
+     249,
+     1920,
+     831
+    ]
+   }
+  }
+ },
+ "snow": {
+  "looks": {
+   "clear": "snow-clear.webp",
+   "overcast": "snow-overcast.webp",
+   "dusk": "snow-dusk.webp",
+   "night": "snow-night.webp"
+  },
+  "glows": {
+   "living": {
+    "src": "snow-living-glow.webp",
+    "box": [
+     72,
+     443,
+     971,
+     637
+    ]
+   },
+   "bedroom": {
+    "src": "snow-bedroom-glow.webp",
+    "box": [
+     562,
+     423,
+     325,
+     657
+    ]
+   },
+   "upstairs": {
+    "src": "snow-upstairs-glow.webp",
+    "box": [
+     828,
+     439,
+     410,
+     641
+    ]
+   },
+   "kitchen": {
+    "src": "snow-kitchen-glow.webp",
+    "box": [
+     916,
+     574,
+     379,
+     506
+    ]
+   },
+   "porch": {
+    "src": "snow-porch-glow.webp",
+    "box": [
+     507,
+     351,
+     1152,
+     729
+    ]
+   },
+   "garage": {
+    "src": "snow-garage-glow.webp",
+    "box": [
+     858,
+     428,
+     1062,
+     652
+    ]
+   },
+   "path": {
+    "src": "snow-path-glow.webp",
+    "box": [
+     543,
+     282,
+     984,
+     798
+    ]
+   },
+   "holiday": {
+    "src": "snow-holiday-glow.webp",
+    "box": [
+     0,
+     249,
+     1920,
+     831
+    ]
+   }
+  }
+ }
+}
