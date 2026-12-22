@@ -10,6 +10,7 @@ import {
   type Person,
   type SessionPayload,
 } from './api.ts';
+import { pathNow, placed } from './base.ts';
 import { Icon } from './icons.tsx';
 import { identify, currentVisit, onRefusedCopy } from './kept.ts';
 import { install, push, popped, ownReturn, back, restamp, showingAlready } from './navigation.ts';
@@ -204,9 +205,10 @@ export function remembrallRedirect(location: LegacyLocation): string | null {
 }
 
 function routedPath(): string {
-  const redirect = remembrallRedirect(window.location);
-  if (redirect) window.history.replaceState(window.history.state, '', redirect);
-  return window.location.pathname;
+  const { search, hash } = window.location;
+  const redirect = remembrallRedirect({ pathname: pathNow(), search, hash });
+  if (redirect) window.history.replaceState(window.history.state, '', placed(redirect));
+  return pathNow();
 }
 
 export function ImpersonationBanner({
@@ -270,10 +272,10 @@ export function App() {
   function go(next: string) {
     if (showingAlready(next)) return;
     if (doorwayNeedsHardNavigation(next)) {
-      window.location.assign(next);
+      window.location.assign(placed(next));
       return;
     }
-    push(next, () => { setPath(window.location.pathname); setScreenGen((n) => n + 1); });
+    push(next, () => { setPath(pathNow()); setScreenGen((n) => n + 1); });
   }
 
   function loadSession() {
@@ -313,14 +315,14 @@ export function App() {
 
   useEffect(() => {
     if (path !== '/admin' || !me || me.role === 'admin') return;
-    window.history.replaceState({}, '', '/');
+    window.history.replaceState({}, '', placed('/'));
     restamp();
     setPath('/');
   }, [me, path]);
 
   useEffect(() => {
     if (path !== '/illuminator' || !me || me.role === 'admin') return;
-    window.history.replaceState({}, '', '/');
+    window.history.replaceState({}, '', placed('/'));
     restamp();
     setPath('/');
   }, [me, path]);
@@ -328,14 +330,14 @@ export function App() {
   useEffect(() => {
     const to = me ? remembrallDoor(path, window.location.search, me)?.replace : null;
     if (!to) return;
-    window.history.replaceState({}, '', to);
+    window.history.replaceState({}, '', placed(to));
     restamp();
     setPath(to);
   }, [me, path]);
 
   useEffect(() => {
     if (path !== '/calendar/keeper' || !me || canOpenCalendarKeeper(me.role)) return;
-    window.history.replaceState({}, '', '/');
+    window.history.replaceState({}, '', placed('/'));
     restamp();
     setPath('/');
   }, [me, path]);
@@ -457,7 +459,7 @@ export function App() {
     ) : null);
 
   const screen = routed ?? (
-    <HomeDoor path={path} land={() => { window.history.replaceState({}, '', '/'); setPath('/'); }}>
+    <HomeDoor path={path} land={() => { window.history.replaceState({}, '', placed('/')); setPath('/'); }}>
       <Home key={`${me.id}:${me.anki ?? 'off'}`} me={me} go={go} />
     </HomeDoor>
   );

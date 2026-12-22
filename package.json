@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "description": "The Burrow — an open-source family portal and wall dashboard",
+  "imports": {
+    "#jsx/*": "./client/src/jsx/*.ts"
+  },
   "scripts": {
     "dev": "bun --hot server/index.ts",
     "start": "bun server/index.ts",

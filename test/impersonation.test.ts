@@ -858,7 +858,7 @@ describe('impersonation client', () => {
     const handler = sourceBetween(source, 'async function seeBurrowAs(person: AdminPerson)', 'async function changeGuestStanding', 'Admin impersonation handler');
     expect(handler).toContain('if (pendingRef.current) return;');
     expect(handler).toContain('await api.impersonate(person.id);');
-    expect(handler).toContain("window.location.assign('/');");
+    expect(handler).toContain("window.location.assign(placed('/'));");
     expect(handler).toContain('setNotice(message(error))');
 
     const enabledNonAdminButton = sourceBetween(

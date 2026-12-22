@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
+import { placed } from './base.ts';
 import { documentRetired, onRetired, takeDown, watchDocument } from './kept.ts';
 import { personActed } from './kept.ts';
 import './app.css';
@@ -27,7 +28,7 @@ onRetired((to) => {
     unmount: () => root.unmount(),
     neutral: (reload) => document.body.append(neutralScreen(reload)),
     replace: (to) => {
-      const target = new URL(to ?? window.location.href, window.location.href);
+      const target = new URL(to === null ? window.location.href : placed(to), window.location.href);
       // The same address (a hash alone is no reload) is reloaded; anywhere else is navigated to.
       if (target.pathname === window.location.pathname && target.search === window.location.search) window.location.reload();
       else window.location.assign(target.href);

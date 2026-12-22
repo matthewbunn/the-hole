@@ -11,6 +11,7 @@ import { allMigrations, MODULES, navigation } from './modules/index.ts';
 import { audit, recentAudit } from './audit.ts';
 import { activityForUser, handleAdmin } from './admin.ts';
 import { ANSWERED_AS_HEADER } from '../shared/answered-as.ts';
+import { SHOWN_UNDER_HEADER, shownUnder } from '../shared/shown-under.ts';
 import {
   actorPerson,
   agentPerson,
@@ -222,7 +223,9 @@ async function handle(
     // look, so someone who picked Evergreen never flashes Fireside first.
     // Text files on the allowlist go out compressed (smooth pass ISC-64);
     // the document, images, and the API above are untouched.
-    return encodeStatic(req, staticFile(path, CLIENT_DIST, () => houseSeason(db, documentViewer(db, req, path, new Date())).theme));
+    return encodeStatic(req, staticFile(
+      path, CLIENT_DIST, () => houseSeason(db, documentViewer(db, req, path, new Date())).theme, shownUnder(req.headers.get(SHOWN_UNDER_HEADER)),
+    ));
   } catch (err) {
     return errorResponse(err);
   }
@@ -665,7 +668,18 @@ export function stampTheme(html: string, theme: string): string {
   );
 }
 
-export function staticFile(path: string, clientRoot = CLIENT_DIST, theme: () => string = () => EVERYDAY.theme): Response {
+/**
+ * The document for a Hearth shown under `base` (shared/shown-under.ts): the files it names are found there, and
+ * `data-base` tells the client. At Hearth's own address `base` is '' and the document is as the build wrote it.
+ */
+export function placeDocument(html: string, base: string): string {
+  if (!base) return html;
+  return html
+    .replace(/\b(src|href)="(?=\/(?!\/))/g, `$1="${base}`)
+    .replace(/<html\b/i, `$& data-base="${base}"`);
+}
+
+export function staticFile(path: string, clientRoot = CLIENT_DIST, theme: () => string = () => EVERYDAY.theme, base = ''): Response {
   if (!existsSync(clientRoot)) {
     return new Response(
       'The Burrow client is not built yet.\n\n  cd ~/code/burrow && bun run build\n',
@@ -686,19 +700,20 @@ export function staticFile(path: string, clientRoot = CLIENT_DIST, theme: () => 
   const rawHtml = ext === '.html' ? stampTheme(readFileSync(target, 'utf8'), theme()) : null;
   const body =
     rawHtml !== null
-      ? rawHtml.replace(/<html\b[^>]*>/i, (tag) =>
+      ? placeDocument(rawHtml.replace(/<html\b[^>]*>/i, (tag) =>
           /\sdata-tz="[^"]*"/i.test(tag)
             ? tag.replace(/\sdata-tz="[^"]*"/i, ` data-tz="${houseTimeZone()}"`)
             : tag.replace(/>$/, ` data-tz="${houseTimeZone()}">`),
-        )
+        ), base)
       : readFileSync(target);
   return new Response(body, {
     headers: {
       'content-type': TYPES[ext] ?? 'application/octet-stream',
       'cache-control': isFile && path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
-      // The served document is stamped for the viewer her cookie names, so no
-      // cache may hand one person's first paint to another.
-      ...(ext === '.html' ? { vary: 'Cookie' } : {}),
+      // The served document is stamped for the viewer her cookie names and for
+      // the path it is shown under, so no cache may hand one person's first
+      // paint to another.
+      ...(ext === '.html' ? { vary: `Cookie, ${SHOWN_UNDER_HEADER}` } : {}),
     },
   });
 }

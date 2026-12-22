@@ -25,6 +25,7 @@ import {
   waitingLine,
 } from '../api.ts';
 import { afterSave, edited, editedField, readSince, saveLanded, shown, shownFields, type Edit, type FieldEdits } from '../draft.ts';
+import { placed } from '../base.ts';
 import { kept } from '../kept.ts';
 import { Masthead, plural } from '../ui.tsx';
 import { Icon } from '../icons.tsx';
@@ -767,7 +768,7 @@ function PeopleArea() {
     setNotice(null);
     try {
       await api.impersonate(person.id);
-      window.location.assign('/');
+      window.location.assign(placed('/'));
     } catch (error) {
       setNotice(message(error));
     } finally {

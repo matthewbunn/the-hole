@@ -24,6 +24,7 @@ import {
   type PositionedStamp,
   type PositionedText,
 } from '../api.ts';
+import { pathNow } from '../base.ts';
 import { kept } from '../kept.ts';
 import { forgetOpened, initialOpened, replaceAddress, useOpened } from '../navigation.ts';
 import { saysGone } from '../read-failure.ts';
@@ -2378,7 +2379,7 @@ export function Owlery({ me }: { me: Person }) {
     const url = new URL(window.location.href);
     if (!url.searchParams.has('to')) return;
     url.searchParams.delete('to');
-    replaceAddress(`${url.pathname}${url.search}${url.hash}`);
+    replaceAddress(`${pathNow()}${url.search}${url.hash}`);
   }, [view]);
   // Opened things (CONTRACT §8.1 O01 to O04), parent first: a reply is written above the letter it answers.
   // The letter's level is its id and the reply's is its recipient (fix7), never the letter or a draft: Forward or a

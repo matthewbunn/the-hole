@@ -5,6 +5,7 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
+    "jsxImportSource": "#jsx",
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,

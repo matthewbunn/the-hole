@@ -8,6 +8,7 @@
 
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { BASE, inApp, pathNow, placed } from './base.ts';
 import { beginVisit, identityEpoch, keptStats } from './kept.ts';
 import { MOBILE_PINNED_HREFS } from './nav.ts';
 import { afterCommit } from './page-region.tsx';
@@ -154,8 +155,9 @@ function mintToken(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** The address showing, as the app writes it. What the browser is given is `placed(…)` of it (base.ts). */
 function here(): string {
-  return `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  return `${pathNow()}${window.location.search}${window.location.hash}`;
 }
 
 function remember(token: string, entry: Remembered): void {
@@ -231,7 +233,7 @@ function forgotten(state: EntryState): boolean {
  *  the door instead of landing on another copy of the same list (ISC-96, ISC-47). */
 function walkToList(h: History, state: EntryState, steps: number): void {
   const depth = state.opened?.length ?? 0;
-  h.replaceState(stamp(state.entry, state.index), '', here());
+  h.replaceState(stamp(state.entry, state.index), '', placed(here()));
   place(state.entry, state.index, here());
   if (depth === 0 || steps >= WALK_LIMIT) return;
   walking = { steps: steps + 1 };
@@ -261,7 +263,7 @@ function pushDirection(from: string, to: string): Direction {
 }
 
 function startVisit(render: () => void, direction: Direction, scrollTo: number, motion: boolean): void {
-  const visit = beginVisit(window.location.pathname);
+  const visit = beginVisit(pathNow());
   flushSync(render);
   afterCommit({ visit, direction, scrollTo, motion });
 }
@@ -286,17 +288,17 @@ export function install(app: { readonly go: (href: string) => void }): () => voi
       walkToList(h, state, 0);                 // a reload: the door's list shows, and the browser moves onto its entry
     } else {
       if ((state.opened?.length ?? 0) > 0 && !sameKinds(live, state.opened ?? [])) {
-        h.replaceState(stamp(state.entry, state.index, live), '', here());
+        h.replaceState(stamp(state.entry, state.index, live), '', placed(here()));
       }
       place(state.entry, state.index, here());
     }
   } else {
     const token = current?.token ?? mintToken();
     const index = current?.index ?? 0;
-    h.replaceState(stamp(token, index), '', here());
+    h.replaceState(stamp(token, index), '', placed(here()));
     place(token, index, here());
   }
-  beginVisit(window.location.pathname);
+  beginVisit(pathNow());
 
   const onClick = (event: MouseEvent) => interceptClick(event);
   const onTouch = () => undefined;
@@ -341,7 +343,7 @@ function interceptClick(event: MouseEvent): void {
 export function interceptedHref(click: {
   readonly button: number; readonly defaultPrevented: boolean; readonly modified: boolean;   // modified: meta/ctrl/shift/alt
   readonly href: string; readonly target: string; readonly download: boolean;
-}, here: { readonly origin: string; readonly pathname: string; readonly search: string }): string | null {
+}, here: { readonly origin: string; readonly pathname: string; readonly search: string }, base: string = BASE): string | null {
   if (click.button !== 0 || click.defaultPrevented || click.modified || click.download) return null;
   if (click.target !== '' && click.target !== '_self') return null;
   let url: URL;
@@ -351,12 +353,13 @@ export function interceptedHref(click: {
     return null;
   }
   if (url.origin !== here.origin) return null;
-  const path = url.pathname;
+  const path = inApp(url.pathname, base);
+  if (path === null) return null;                             // a page of Home Assistant's, outside the app
   if (path.startsWith('/api/') || path.startsWith('/assets/') || path === '/arcade' || path.startsWith('/arcade/')) return null;
   // The wall's pages are their own document (kept.ts A3: a wall page never opens one): a full navigation, so "Open
   // board" loads the board at once instead of retiring an open document through the neutral screen first.
   if (path === '/panel' || path.startsWith('/panel/')) return null;
-  if (url.hash !== '' && path === here.pathname && url.search === here.search) return null;   // the browser scrolls
+  if (url.hash !== '' && url.pathname === here.pathname && url.search === here.search) return null;   // the browser scrolls
   return `${path}${url.search}${url.hash}`;
 }
 
@@ -391,7 +394,7 @@ export function restamp(): void {
   let kinds: OpenedKind[] = [];
   if (known && known.url !== url) openedAt.delete(token);
   else kinds = liveKinds(token);
-  h.replaceState(stamp(token, index, kinds), '', url);
+  h.replaceState(stamp(token, index, kinds), '', placed(url));
   place(token, index, url);
 }
 
@@ -421,15 +424,15 @@ export function push(next: string, render: () => void): void {
   }
   const from = currentEntry(h);
   recordOffset(from.token);
-  const fromPath = window.location.pathname;
+  const fromPath = pathNow();
   const token = mintToken();
   const index = from.index + 1;
-  h.pushState(stamp(token, index), '', next);
+  h.pushState(stamp(token, index), '', placed(next));
   truncateAbove(index);
   place(token, index, here());
   appStarted = false;
   expectedIndex = null;
-  startVisit(render, pushDirection(fromPath, window.location.pathname), 0, true);
+  startVisit(render, pushDirection(fromPath, pathNow()), 0, true);
 }
 
 /** App's popstate listener, after its upload hold. Records the leaving entry's offset, reads direction from index,
@@ -468,7 +471,7 @@ function playPop(h: History, render: () => void): void {
 
   // A walk from a forgotten opened entry reached the next entry back. Another forgotten copy of the same door: walk
   // on. The door's list entry: stop there, with no visit (its list is what is showing). Anywhere else: an ordinary pop.
-  if (walk && isStamp(state) && leavingUrl !== undefined && pathOfUrl(leavingUrl) === window.location.pathname) {
+  if (walk && isStamp(state) && leavingUrl !== undefined && pathOfUrl(leavingUrl) === pathNow()) {
     expectedIndex = null;
     if (forgotten(state)) {
       walkToList(h, state, walk.steps);
@@ -481,10 +484,10 @@ function playPop(h: History, render: () => void): void {
   // An entry the browser made for a same-page fragment (a #link the interceptor leaves to the browser) holds the
   // page that is showing: stamp it in place, no visit, no skip. The browser scrolls to the fragment itself.
   if (!isStamp(state) && leavingUrl !== undefined && leavingUrl !== here()
-    && leavingUrl.split('#')[0] === `${window.location.pathname}${window.location.search}`) {
+    && leavingUrl.split('#')[0] === `${pathNow()}${window.location.search}`) {
     const token = mintToken();
     const index = (leaving?.index ?? 0) + 1;
-    h.replaceState(stamp(token, index, leaving ? liveKinds(leaving.token) : []), '', here());
+    h.replaceState(stamp(token, index, leaving ? liveKinds(leaving.token) : []), '', placed(here()));
     place(token, index, here());
     if (leaving) openedAt.set(token, liveHeld(leaving.token).map((held) => ({ ...held })));
     fragments.add(token);
@@ -496,7 +499,7 @@ function playPop(h: History, render: () => void): void {
     return;
   }
   if (isStamp(state) && leaving && leavingUrl !== undefined && (fragments.has(state.entry) || fragments.has(leaving.token))
-    && leavingUrl.split('#')[0] === `${window.location.pathname}${window.location.search}`) {
+    && leavingUrl.split('#')[0] === `${pathNow()}${window.location.search}`) {
     place(state.entry, state.index, here());    // between a page and its own fragment: the same page, no visit
     endRun();
     return;
@@ -505,7 +508,7 @@ function playPop(h: History, render: () => void): void {
   if (!isStamp(state)) {
     const token = mintToken();
     const index = (leaving?.index ?? 0) - 1;
-    h.replaceState(stamp(token, index), '', here());
+    h.replaceState(stamp(token, index), '', placed(here()));
     place(token, index, here());
     expectedIndex = null;
     endRun();
@@ -607,7 +610,7 @@ function recoverBack(h: History, render: () => void): void {
   entries.delete(at.token);
   openedAt.delete(at.token);
   const token = mintToken();
-  h.replaceState(stamp(token, at.index), '', target);
+  h.replaceState(stamp(token, at.index), '', placed(target));
   place(token, at.index, here());
   expectedIndex = null;
   startVisit(render, 'back', 0, false);
@@ -658,7 +661,7 @@ function dropLevels(h: History, token: string, index: number, kinds: readonly Op
   const held = openedAt.get(token);
   if (!held) return;
   openedAt.set(token, held.filter((item) => !kinds.includes(item.kind)));
-  if (isStamp(h.state) && h.state.entry === token) h.replaceState(stamp(token, index, liveKinds(token)), '', here());
+  if (isStamp(h.state) && h.state.entry === token) h.replaceState(stamp(token, index, liveKinds(token)), '', placed(here()));
 }
 
 /** The upload hold took a pop: put the left entry back, by traversal only. No render, no visit, nothing written to
@@ -728,7 +731,7 @@ function returnLost(h: History, way: Return): void {
   const index = isStamp(state) ? state.index : way.index;
   const held = liveHeld(way.token);
   const token = mintToken();                   // the left entry still exists somewhere: never two entries, one token
-  h.replaceState(stamp(token, index, held.map((item) => item.kind)), '', way.url);
+  h.replaceState(stamp(token, index, held.map((item) => item.kind)), '', placed(way.url));
   if (held.length > 0) openedAt.set(token, held.map((item) => ({ ...item })));
   remember(token, { url: way.url, index, offset: entries.get(way.token)?.offset ?? 0 });
   place(token, index, here());
@@ -791,15 +794,15 @@ export function ownReturn(): boolean {
 export function replaceAddress(url: string): void {
   const h = usableHistory();
   if (!h) {
-    if (typeof window !== 'undefined' && typeof window.history?.replaceState === 'function') window.history.replaceState(null, '', url);
+    if (typeof window !== 'undefined' && typeof window.history?.replaceState === 'function') window.history.replaceState(null, '', placed(url));
     return;
   }
   if (!isStamp(h.state)) {
-    h.replaceState(h.state, '', url);
+    h.replaceState(h.state, '', placed(url));
     restamp();
     return;
   }
-  h.replaceState(h.state, '', url);
+  h.replaceState(h.state, '', placed(url));
   place(h.state.entry, h.state.index, here());
 }
 
@@ -841,7 +844,7 @@ export function pageOffset(): number {
 // ── opened things (§8) ───────────────────────────────────────────────────────────────────────────────────────────
 
 function onPanel(): boolean {
-  return typeof window !== 'undefined' && window.location.pathname.startsWith('/panel');
+  return typeof window !== 'undefined' && pathNow().startsWith('/panel');
 }
 
 /** `before`: the list's offset read while it still showed (useOpened's render), since this runs after the commit
@@ -861,7 +864,7 @@ function openLevel(kind: OpenedKind, value: OpenedIdentity, before: number | nul
   const token = mintToken();
   const index = from.index + 1;
   const url = here();
-  h.pushState(stamp(token, index, levels.map((held) => held.kind)), '', url);
+  h.pushState(stamp(token, index, levels.map((held) => held.kind)), '', placed(url));
   truncateAbove(index);
   openedAt.set(token, levels);
   remember(token, { url, index, offset: pageOffset() });
