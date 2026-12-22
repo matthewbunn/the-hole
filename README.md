@@ -19,6 +19,7 @@ Everything from the upstream project still works (see [The Burrow (upstream)](#t
 | **Server health pill** | A small red pill at the top of the wall while a home server stops answering | `BURROW_HEALTH_CHECKS=Name=URL,...` or the settings menu |
 | **Pet care card** | Fed / Walk buttons (add Meds or anything else later); green when done, red when due again; tap again within 10 min to undo | `data/pets.local.json` (copy `data/pets.example.json`) or the settings menu |
 | **New tonight** | Today's Sonarr episodes and newly downloaded Radarr movies, read-only | `BURROW_SONARR_URL/_KEY`, `BURROW_RADARR_URL/_KEY` |
+| **Together** | A private corner for the two adults, on their own phones: where everyone is, love notes, date night, dog care, a movie you both want, dinner ideas, memories, goodnight and the utility room. The wall can show it to look at, if you allow that ([guide with pictures](docs/together/README.md)) | `data/together.local.json` |
 | **Settings menu** | A faint gear in the wall's bottom-right corner opens a PIN-locked menu for all of the above; locks after 2 minutes with no taps | `BURROW_SETTINGS_PIN` (4 to 8 digits) |
 | **Holiday looks** | For New Year, Valentine's, St. Patrick's, Easter, Fourth of July, Halloween, Thanksgiving and Christmas: the season's colors, drifting pieces (snow, bats, stars, leaves...), card trim, a tappable motif by the house name, a greeting on the day, timed visitors (sleigh, ghost, turkey, fireworks...) and a hidden find each day. Tap the house name 5 times for fireworks; marking the dog's walk sends a dog across the wall. The layout never changes | On by default; off with `BURROW_HOLIDAY_LOOKS=off` or the settings menu; try one with `BURROW_HOLIDAY_PREVIEW=halloween` |
 
@@ -26,7 +27,7 @@ The pet care card and New tonight share the spot the verse card used to have. Th
 
 ### Secrets
 
-API keys, tokens and passwords live only in `.env`. The settings menu never stores or shows them; it only says whether each one is set. `data/family.local.json` and `data/pets.local.json` are gitignored, so real names never reach this public repo.
+API keys, tokens and passwords live only in `.env`. The settings menu never stores or shows them; it only says whether each one is set. `data/family.local.json`, `data/pets.local.json` and `data/together.local.json` are gitignored, so real names never reach this public repo.
 
 ## Our setup
 

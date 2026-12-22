@@ -1,68 +1,89 @@
-# Together · implementation handoff
+# Together
 
-**Draft checkpoint.** Together is a private space for two adults and their dog in an existing Hearth household. The repository can be public. Personal identities, photos, room mappings, dates, tokens and backups stay local. The server work and design studies are on this branch. The production React client still has no Together screen.
+A private corner of Hearth for the two adults of a house and their dog. Nine pages, on their own phones first. The kitchen wall may show the same pages to look at, if they turn that on.
 
-The household approved the overview’s layout, typography and contrast for all features. Start from [the approved HTML](../../design/together/overview.html). Open it with a local copy of the repository at 390×844, 1280×800 and 1920×1080. Append `?empty` for setup states. The preview uses fictional data. The nine tiles cover ten features because **Coming Home** shares **Where’s everyone?**.
+![Together on two phones and on the kitchen wall, with made-up people](screens.jpg)
 
-![Approved Together desktop overview with fictional examples](overview.png)
+| Page | Works right away | Gets better with | Guide |
+| --- | --- | --- | --- |
+| Where’s everyone? | Nothing, it needs Home Assistant | Room sensors, trackers, travel time | [home](home.md) |
+| Love notes | Words, drawings, voice, hearts, later or on arrival | Home Assistant for a phone alert or a printer | [notes](notes.md) |
+| Date night | Ideas inside your budget, saved for both, calendar file | Connected calendars, a weather entity | [dates](dates.md) |
+| Dog care | Feeding, walks and appointments for the pet in the wall settings, and who did it | A button at the back door | [care](care.md) |
+| Tonight together | Yes or no on each phone, a match is told to both | Jellyfin, Sonarr, Radarr | [tonight](tonight.md) |
+| What should we eat? | Meals you both like, pantry, dinner and shopping list | A phone that can scan barcodes | [meals](meals.md) |
+| Our memories | Day count, trips, packing lists, a birthday card | Immich photos | [memories](memories.md) |
+| Goodnight | Dog care and tomorrow’s calendar | Doors, windows, lights and one Home Assistant script | [goodnight](goodnight.md) |
+| Utility room | Nothing, it needs Home Assistant | Sensors for the servers and power | [utility](utility.md) |
 
-## Where to resume
+## Turn it on
 
-1. Continue on this PR's branch. Read [AGENTS.md](../../AGENTS.md) and [the server entry point](../../server/modules/map/together/index.ts). Keep Together under the existing Map module. The approved overview is the visual reference. [The detail studies](../../design/together/) contain standalone DOM renderers, partial CSS and fixtures, outside the production bundle. They do not form a running app. Use their interactions as references when building React components.
-2. Connect a signed-in portal entry from Home and an opt-in, read-only wall entry from Panel. Look for `widgets.map.together` and `blocks.map.together`. Keep the existing dashboard unchanged when absent. Use the existing session-aware client API, clear data on account changes and preserve drafts when refreshing. Give each detail a back control. Use accessible labels, visible keyboard focus, touch targets and non-gesture alternatives.
-3. Render the overview from the API, including a live greeting, date, relationship counter, arrival time, unread count, upcoming trip, dog alerts, dinner, matches and bedtime or utility warnings. Make unknown, disconnected, empty and stale states explicit. Poll only while visible. Do not discard in-progress drawings, recordings or forms during refresh. Resolve HTTP 409 by refreshing and letting the person review their change.
-4. Port the seven detail studies and build the missing Dog Care and Goodnight screens. The latter has a sample only. Wire the six personal touches below. Add setup instructions for local and container installs, then test two simultaneous sessions and the anonymous wall.
-5. Run the release checks below before marking this PR ready. The feature guides in this folder describe the intended user experience and configuration, including controls still to be built.
+Together is off until a private settings file names two people. Both need an admin account that is already in the house. Nothing is reset or seeded again.
 
-## Feature scope and acceptance criteria
+1. Copy this into a file named `together.local.json`, with your own two sign-in names.
 
-| Experience | Server work on this branch | What the finished experience should do |
-| --- | --- | --- |
-| 1. [Where’s everyone?](home.md) | `home` reads fresh Home Assistant trackers, ESP32/Bermuda area sensors, room aliases and a dog collar. Optional history stays in RAM for up to 24 hours. | Place distinct people and paw markers on the illustrated floors. Make the dog easy to find. Clear stale positions, keep the timeline off the wall and preserve the existing anonymous occupancy layer. |
-| 2. [Love notes](notes.md) | `notes` supports text, ink, voice, scheduled and arrival delivery, read state, hearts, notifications and a print event. | Compose by finger or microphone, choose now, a time or next arrival, and open or cancel an envelope. Release the microphone on exit. Only a combined unread count belongs on the wall. Test phone delivery and the optional printer bridge separately. |
-| 3. [Date night generator](dates.md) | `dates` considers household schedule conflicts, weather, time, budget and favorites. It rechecks availability when saving and exports calendar invitations. | Pick among restaurants, activities, home dates and movies. Show cost and free windows, save or cancel a plan and download an ICS file. Make clear that no restaurant booking or external calendar write occurs. |
-| 4. [Coming Home](home.md) | `home` combines a tracker, inbound direction and travel-time sensor. It detects fresh arrivals and optionally requests a welcome light. | Show who is returning and an ETA when available. Give each person their own lighting toggle. Test reconnects and restarts without false arrivals or duplicate actions. |
-| 5. [Dog care](care.md) | `care` shares Map care records, attributes recent taps, tracks appointments and reads an outside button. | Show last caregiver and due time for meals, walks, medication and grooming. Let either adult log a visit, take back their own recent tap and acknowledge an outside request. Verify duplicate-dose protection across two phones. |
-| 6. [Tonight Together](tonight.md) | `tonight` combines Jellyfin, Sonarr and Radarr with a local list, individual votes, matches, poster proxy, TV playback and optional HA cues. | Show new episodes and unfinished movies. Vote by swipe or button. Reveal mutual matches, support manual picks without a server, and only start playback or lighting when configured. |
-| 7. [What should we eat?](meals.md) | `meals` ranks favorites, remembers both likes, tracks pantry stock and barcodes, sets the existing dinner line and adds missing ingredients to Groceries. | Save recipes, choose a suggestion, check ingredients and update dinner and shopping together. Support manual barcode entry when camera scanning is unavailable. |
-| 8. [Our memories](memories.md) | `memories` stores milestones, trip dates, packing lists, birthday cards and Immich references. Photo and motion routes check that each asset is visible. | Browse a moving-photo scrapbook, celebrate anniversaries, show destination photos, and share packing progress. Keep birthday drafts private. Verify unavailable assets and reduced motion. |
-| 9. [Goodnight](goodnight.md) | `goodnight` checks doors, windows, lights, alarms, due care and tomorrow’s calendar. A configured HA script is optional and rate limited. | Open one checklist, distinguish unknowns from confirmed safe readings, show the next morning and let a signed-in adult run the selected routine. Check actual device state after a request. |
-| 10. [Home command center](utility.md) | `utility` reads named HA sensors for TrueNAS, storage, Docker, backups, connectivity, devices, room watts and projected daily cost. | Build the illustrated utility room and room-by-room energy view. Highlight missing readings, stale backups and excess standby draw. Keep NAS and Docker administration outside the browser. |
+   ```json
+   {
+     "people": ["alex", "sam"],
+     "wall": false
+   }
+   ```
 
-## Six personal touches
+2. Put the file where Hearth reads it.
 
-- **Relationship counter** uses house days, celebrates each hundred days and the anniversary, and handles an unset date.
-- **Birthday takeover** uses a personal message, selected photos and decorations on the day. Respect the wall photo setting and return to the ordinary layout afterward.
-- **Thinking of you** sends a private heart from the partner portrait. An optional Home Assistant event can notify their phone.
-- **Vacation countdown** uses the next trip, a destination photo and a checklist with the person who packed each item.
-- **Personal greeting** uses the signed-in person or one unambiguous nearby sensor. Use a neutral greeting when the wall cannot identify one person.
-- **Rainy-day atmosphere** uses fresh local weather. Add gentle rain, snow or storm details without flashing, preserve legibility, respect reduced motion and fall back to a static display offline.
+   | How Hearth runs | Where the file goes | What to set |
+   | --- | --- | --- |
+   | On the computer itself | `data/together.local.json` | Nothing |
+   | In a container | The folder mounted at `/app/var` | `BURROW_TOGETHER_CONFIG=/app/var/together.local.json` in `.env` |
 
-Earlier brainstorming also included trained drawing gestures for Map spells and a guided floor-plan import with room confirmation and device mapping. These remain separate, unimplemented ideas. The current household brief prioritizes the ten features and six touches above. Keep any future map input private. No public household dashboard, visitor accounts or public QR demo are part of this handoff.
+3. Restart Hearth. A **Together** card appears on Home for the two of you, and for nobody else.
 
-## Local setup and API
+Every page says what it still needs. Add the parts you want from the guides above to the same file, then restart. Git and the container image both leave this file out.
 
-Together defaults to off. With two existing enabled admin accounts, create a private `data/together.local.json` or set `BURROW_TOGETHER_CONFIG` to a private JSON file. Replace the example usernames with the existing local usernames, merge the desired sections from the guides and restart Hearth to start the ten-second delivery and arrival checks. For containers, mount private JSON files read-only at runtime. No reset or reseed of an existing household is needed.
+## On the kitchen wall
 
-```json
-{
-  "people": ["alex", "sam"],
-  "wall": false,
-  "home": { "history": false },
-  "dates": { "budget": 60 },
-  "memories": { "wallPhotos": false }
-}
-```
+Set `"wall": true` and restart. **FAMILY** gets a third page, **Together**. Anybody standing at the wall can read it, so agree on it first.
 
-- Portal base `/api/m/map/together`. Use GET on the base for the overview, GET on `/:section` for a detail and POST on `/:section` with a flat JSON object such as `{"action":"heart"}` for notes. A successful mutation returns the updated detail. See the matching `read`, `act` and test file for each section's payloads.
-- Portal-only GET endpoints include `/notes/:id` for private contents and `/tonight/poster/:id` for Jellyfin images. Memory media uses `/memories/:kind/:id` with `photo` or `motion`.
-- The read-only wall base is `/api/panel/m/map/together`. Require `wall: true`, a trusted network in `BURROW_WALL_NETS` and the existing proxy protections. Memory bytes additionally require `memories.wallPhotos`. Review what anyone on that network can see before enabling the wall. Keep the wall free of note bodies, individual votes, personal history and control actions.
-- The current portal policy requires one of the two configured adults in their own session. Bound tokens, impersonation and other accounts are refused. The audit records action names. Keep keys in server environment settings. Real device commands and notifications require local configuration and testing.
-- Migration `map/015_together.sql` adds `map_together` keyed by pair and section. Per-section revisions guard competing edits. The optional `map/together.json` export includes readable private notes, voice, drawings, votes and plans. Protect exports like the database. Keep usernames stable and never reuse them. Local config and provider credentials need their own secure backup.
+- The wall can look and turn pages. It has no forms, votes, buttons that change something, or links.
+- It counts letters and never opens them. Calendar titles, the last 24 hours, single votes, pantry codes and packing items stay on the phones.
+- Photos need their own yes: `"memories": { "wallPhotos": true }`.
+- It answers only addresses in `BURROW_WALL_NETS`, and never a request that came through a proxy, unless `BURROW_TRUST_PROXY` says so.
+- It greets a person by name only when one sensor says that one of them is standing there.
 
-## Verification before release
+## How it behaves
 
-- Run `bun run verify-custom`, `bunx tsc --noEmit`, `bun run build` and the complete `bun test` suite. The detail prototypes live outside the application tsconfig. Test every ported component inside the client build.
-- In a disposable database run seed, export, restore-drill and roundtrip. Repeat with populated Together data. Exercise older exports, invalid imports, concurrent edits, disabled accounts and fired notifications without exposing real messages.
-- Exercise both people in separate browser sessions and verify the wall from allowed and disallowed addresses. Check full and empty states at all approved sizes. At 1920×1080 the wall must have no scroll, at least 64×64 touch targets and 20px body text. Test keyboard and screen-reader labels, microphone cancellation, offline services, stale readings and reduced motion.
-- Use test services first. Confirm real HA entities, notifications, calendar feeds, Immich playback, Jellyfin TV control, release calendars and NAS metrics privately before relying on them.
+- Pages ask again every 15 to 60 seconds, only while somebody can see them. When the house stops answering, the page stays, says how old it is, and offers another try.
+- A sensor that stopped reading shows **No reading**. It is never counted as fine, closed or zero.
+- Two phones cannot overwrite each other. The second one is told that something changed and sees the latest.
+- A love note being written survives a refresh, a failed send and a walk to another page. It is gone when somebody else signs in.
+- The microphone is let go as soon as a recording ends, fails or is left.
+
+## For whoever works on it
+
+- Server: [`server/modules/map/together/`](../../server/modules/map/together/index.ts), one file per page with `read`, `act` and `validate`. Portal base `/api/m/map/together`: GET the overview or `/:section`, POST `/:section` with `{ "action": … }`, and the answer is the page as the house now holds it. Wall base `/api/panel/m/map/together`, GET only.
+- Client: [`client/src/screens/together/`](../../client/src/screens/together/Together.tsx), one `…Section.tsx` per page drawn from [`parts.tsx`](../../client/src/screens/together/parts.tsx), what it says in `words.ts`, how it stays fresh in `live.ts`. The wall’s page is [`WallTogether.tsx`](../../client/src/wall/views/WallTogether.tsx).
+- `widgets.map.together` and `blocks.map.together` say whether to show the way in. Without them, Home and the wall are unchanged.
+- Only the two people in their own session are served. Agent tokens, “view as” and every other account are refused. The audit log records the action and never the words.
+- `map/015_together.sql` adds one table, one row per pair and page. A revision guards each row; a stale write answers 409. `map/together.json` in the export holds letters, voice, drawings and votes in readable form, so keep exports as private as the database. Never give a sign-in name to another person.
+- On the wall every list has a fixed number of lines (`Paged`), so nothing scrolls at 1920×1080. Change a card’s contents, and check its count.
+- The approved look is [`design/together/overview.html`](../../design/together/overview.html) ([picture](overview.png)). The other files in that folder were studies for the nine pages. The app does not use them.
+
+## Release checks
+
+Checked with made-up people and a stand-in Home Assistant:
+
+- All ten screens at 390×844, 1280×800 and 1920×1080, with sample data and with nothing set up. The wall also overfull and with the house not answering.
+- Two people signed in on two phones at once, making each kind of change.
+- Keyboard, tap sizes and text sizes.
+- Who may read what, stale writes, export and restore, in `test/together*.test.ts`.
+
+These need the real house. Try each one privately before relying on it.
+
+- [ ] Room sensors, trackers and arrival times move the right person, and a restart sets off no false arrival
+- [ ] A phone alert for a love note
+- [ ] Recording a voice note on each phone (needs HTTPS)
+- [ ] Immich photos and moving photos
+- [ ] Jellyfin playback on the TV
+- [ ] The goodnight script, with its result checked on the devices
+- [ ] Server, backup and power readings
+- [ ] A screen reader on one phone

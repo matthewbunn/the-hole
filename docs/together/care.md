@@ -1,6 +1,6 @@
 # Dog care
 
-The intended Together screen shares the existing Map pet care log. Configure the pet in wall settings or in the ignored `data/pets.local.json` file. Saved settings take precedence. For example, a fictional routine in a test household could use the following file.
+Dog care shares the pet care log on the Map and the kitchen wall. Configure the pet in wall settings or in the ignored `data/pets.local.json` file. Saved settings take precedence. For example, a fictional routine in a test household could use the following file.
 
 ```json
 {

@@ -1,6 +1,6 @@
 # Tonight Together
 
-Sign in separately on your phones. Add a title to the suggestion pile or browse movies from your shared Jellyfin profile. Swipe right for **Yes**, left for **Pass**, or use the buttons. You can revisit either choice. When you both say yes the movie appears under **Our matches**.
+Sign in separately on your phones. Add a title to the suggestion pile or browse movies from your shared Jellyfin profile. Swipe right for yes, left for no, or use the two buttons. You can change either answer. When you both say yes, the movie appears under **You both said yes**.
 
 Suggestions are shared immediately. The other person sees your choice only when you match. Your private export contains suggestions and both sets of votes, so protect it like the database. If the Together wall is enabled, it shows matches, unfinished movies and recent releases. Voting and playback stay on the phones.
 
