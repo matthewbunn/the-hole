@@ -11,6 +11,7 @@ import { TextNormalization } from '../server/lib/text.ts';
 import { map } from '../server/modules/map/index.ts';
 import { pair, section } from '../server/modules/map/together/core.ts';
 import { setPetsForTest } from '../server/modules/map/care.ts';
+import { configureHomeAssistant, currentHomeAssistant, type HomeAssistantClient } from '../server/ha.ts';
 
 let app: ReturnType<typeof createApp>;
 let root: string;
@@ -74,6 +75,24 @@ test('both signed-in humans, no guests, agents, or accidental public or wall fal
   config(true);
   app.db.query("UPDATE users SET disabled_at = 'now' WHERE username = 'sam'").run();
   await call('Alex','',undefined,404);
+});
+
+test('the overview tells each phone about the other one coming home, the wall about either, and which day the date is', async () => {
+  const before = currentHomeAssistant();
+  const states: Record<string, string> = { 'person.alex': 'not_home', 'sensor.way': 'towards', 'sensor.time': '12' };
+  try {
+    expect((await call('Alex')).sensors).toEqual({ configured: false, connected: false });
+    writeFileSync(process.env.BURROW_TOGETHER_CONFIG!, JSON.stringify({ people: ['alex', 'sam'], wall: true,
+      home: { people: { alex: { tracker: 'person.alex', headingHome: 'sensor.way', eta: 'sensor.time' } } } }));
+    configureHomeAssistant({ getSync: () => ({ fresh: true }), getState: (id: string) => id in states
+      ? { entity_id: id, state: states[id], attributes: { unit_of_measurement: 'min' }, last_updated: new Date().toISOString() } : undefined,
+    } as unknown as HomeAssistantClient);
+    expect(await call('Alex')).toMatchObject({ inbound: null, sensors: { configured: true, connected: true } });
+    for (const who of ['Sam', 'panel']) expect((await call(who)).inbound).toEqual({ name: 'Alex', eta: 12 });
+  } finally { configureHomeAssistant(before ?? null); }
+  const idea = (await call('Sam', '/dates')).suggestions[0];
+  await call('Sam', '/dates', { action: 'plan', id: idea.id, start: idea.slots[0].start });
+  expect(await call('Alex')).toMatchObject({ nextDate: idea.title, nextDay: idea.slots[0].day });
 });
 
 test('private delivery never puts message contents on the wall or in the audit log', async () => {

@@ -39,7 +39,8 @@ export function overview(scope: Pair) {
   const plans = dates.read(section(scope, 'dates'));
   const dinner = meals.read(section(scope, 'meals'));
   const tasks = pets.pets.flatMap(p => p.items.filter(i => i.due).map(i => p.name + ' · ' + i.label));
-  const inbound = atHome.people.find(p => p.status === 'returning');
+  // Nobody needs their own phone to say that they are on the way home.
+  const inbound = atHome.people.find(p => p.status === 'returning' && p.username !== scope.me?.username);
   return {
     people: scope.people.map(({ name, username, glyph }) => ({ name, username, glyph })),
     me: scope.me?.username ?? null, now: scope.now, zone: tz(),
@@ -48,9 +49,10 @@ export function overview(scope: Pair) {
     unread: notes.read(section(scope, 'notes')).unread, request: pets.request,
     inbound: inbound ? { name: inbound.name, eta: inbound.etaMinutes } : null,
     locations: atHome.people.map(p => ({ name: p.name, room: p.room?.label, status: p.status })),
-    nextDate: plans.next?.title, suggestion: plans.suggestion?.title,
-    due: tasks[0], pet: pets.pets[0]?.name, matches: films.matches.length,
-    resume: films.resume[0]?.title, dinner: dinner.tonight, meal: dinner.suggestion,
+    sensors: { configured: atHome.configured, connected: atHome.connected },
+    nextDate: plans.next?.title, nextDay: plans.next?.day, suggestion: plans.suggestion?.title,
+    due: tasks.at(0), pet: pets.pets.at(0)?.name, matches: films.matches.length,
+    resume: films.resume.at(0)?.title, dinner: dinner.tonight, meal: dinner.suggestion,
     attention: night.attention, unknown: night.unknown, watts: house.watts,
     issues: house.attention, monitors: house.monitors.length, offline: house.unknown,
   };
