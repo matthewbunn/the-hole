@@ -1,0 +1,35 @@
+.tg-meals { align-items: start; overflow-wrap: anywhere; }
+.tg-meals summary {
+  padding: .75em 0;
+  cursor: pointer;
+  color: var(--accent-ink);
+  font-weight: bold;
+}
+.tg-meals details[open] summary { margin-bottom: .25em; }
+.tg-meal-field { display: grid; gap: .4em; }
+.tg-meal-select, .tg-meal-lines {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.8em;
+  padding: .5em;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--ink-2);
+  border-radius: var(--radius);
+}
+.tg-meal-lines { resize: vertical; }
+.tg-meal-check { display: flex; align-items: center; gap: .5em; }
+.tg-meals .tg-meal-check input[type=checkbox] { width: 1.5em; height: 1.5em; min-height: 0; }
+.tg-meal-items { margin: 0; padding: 0; list-style: none; }
+.tg-meal-items li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1em;
+  border-bottom: 1px solid var(--line-soft);
+  padding: .6em 0;
+}
+.tg-meal-items strong { color: var(--accent-ink); white-space: nowrap; }
+.tg-pantry-product, .tg-meal-wall { border-top: 1px solid var(--line-soft); }
+.tg-meal-wall { padding-top: .8em; }
+.tg-meal-wall h3 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: clip; }

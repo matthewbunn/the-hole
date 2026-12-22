@@ -175,7 +175,7 @@ export function panelDinner(ctx: ViewCtx): GroceryDinner[] | undefined {
  * Writes a day's line and, in the same transaction, `record`: the handler's own
  * audit call (the repo's audit sweep reads `audit(` in each mutating handler).
  */
-function writeDinner(db: DB, row: DinnerRow, record: () => void): void {
+export function writeDinner(db: DB, row: DinnerRow, record: () => void): void {
   db.transaction(() => {
     db.query(
       `INSERT INTO grocery_dinners (day, dish, via, set_by, set_at) VALUES (?, ?, ?, ?, ?)
