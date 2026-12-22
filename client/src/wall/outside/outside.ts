@@ -9,6 +9,8 @@
  *   not known is a plain one by the clock, and the screen says so in words.
  * - A moment picked on the curve, or a day, changes the sky and the numbers.
  *   The lamps and the labels are always the house as it is now.
+ * - A screen that has not heard from the server for a while no longer knows
+ *   how the house is, and says that too (`unheard`).
  */
 import type { MapOutside, MapWeather, MapWeatherDay } from '../../api.ts';
 import { houseDay, houseTimeZone } from '../home/header.ts';
@@ -16,9 +18,9 @@ import { houseMinutes } from '../views/week/week.ts';
 import { isSunUp, type SunEvent } from './cielo/astro.ts';
 import type { House, HousePlace } from './house.ts';
 import type { HouseBox } from './house-scene.ts';
-import { comingHours, hourAt, type CurveHour } from './hours-curve.ts';
+import { comingHours, hourAt, SAY_WET, type CurveHour } from './hours-curve.ts';
 import { clockPlace, type SkyAsk } from './sky-scene.ts';
-import { currentWeather, forecastHeld, SKY, WEATHER_MAX_AGE_MS } from '../weather/sky.ts';
+import { currentWeather, degrees, forecastHeld, SKY, WEATHER_MAX_AGE_MS } from '../weather/sky.ts';
 
 /** The moment someone picked: a place on the curve, or a whole day (YYYY-MM-DD). Null is now. */
 export type OutsidePick = { kind: 'hour'; at: number } | { kind: 'day'; day: string } | null;
@@ -69,12 +71,39 @@ const noonOf = (day: string): number => Date.parse(`${day}T12:00:00Z`) - houseOf
 /** "Wed", or "Wednesday". */
 export const dayWord = (day: string, length: 'short' | 'long' = 'short'): string => say(noonOf(day), { weekday: length });
 
+/** "Tuesday, December 22". */
+export const dateWords = (at: number): string => say(at, { weekday: 'long', month: 'long', day: 'numeric' });
+
 /** When a picked moment is: "9:30 PM", "Tomorrow, 3 AM", "Thursday". */
 export function whenWords({ kind, at }: OutsideShown, now: Date): string {
   if (kind === 'day') return say(at, { weekday: 'long' });
   if (kind !== 'hour') return 'Now';
   return houseDay(new Date(at)) === houseDay(now) ? timeWords(at) : `Tomorrow, ${timeWords(at)}`;
 }
+
+/** "↑ 33°  ↓ 17°  ·  Feels like 25°", or a picked day's low: as far as they are known. */
+export function spanWords(shown: OutsideShown): string {
+  if (shown.kind === 'old' || shown.kind === 'none') return '';
+  const { kind, day, feels } = shown;
+  const [high, low] = [degrees(day?.high ?? null), degrees(day?.low ?? null)];
+  if (kind === 'day') return low ? `Low ${low}` : '';
+  const range = [high && `↑ ${high}`, low && `↓ ${low}`].filter(Boolean).join('\u2002');
+  return [range, feels === null ? '' : `Feels like ${degrees(feels)}`].filter(Boolean).join('\u2002·\u2002');
+}
+
+/** Why there is no weather to show: the word in its place, and a line under it. */
+export const NO_NEWS = {
+  unset: { word: 'No weather yet', why: 'The sky follows the clock until a weather source is named.' },
+  offline: { word: 'The house is not answering', why: 'The sky follows the clock. Weather and lights come back on their own.' },
+  quiet: { word: 'No weather yet', why: 'The weather source has not said anything yet. The sky follows the clock.' },
+} as const;
+
+/** What a screen says when the source has no hours for the curve, and when it has no days either. */
+export const NO_HOURS = 'No hours to show from this weather source.';
+export const NO_FORECAST = 'No forecast from the last two hours. It is asked for again every few minutes.';
+
+/** What a screen says in place of the house when not one of its pictures would load. */
+export const NO_PICTURE = 'The picture of the house did not load. It is asked for again every minute.';
 
 /** How many minutes the house's clock is ahead of UTC at a moment. */
 export function houseOffset(at: number): number {
@@ -191,42 +220,90 @@ export function warmth(temp: number, unit: string | null): string {
   return `color-mix(in srgb, var(--wx-t-${low}) ${Math.round(((high - f) / (high - low)) * 100)}%, var(--wx-t-${high}))`;
 }
 
+/** The days to one scale, so a cold day hangs lower than a mild one, and which of them the screen is about. */
+export function weekOf({ days, shown }: Pick<OutsideNews, 'days' | 'shown'>, now: Date): { today: string; shown: string; down: (temp: number) => number } {
+  const top = Math.max(...days.flatMap(({ high }) => high ?? []));
+  const low = Math.min(...days.flatMap((day) => day.low ?? []));
+  const today = houseDay(now);
+  return {
+    today,
+    shown: shown.kind === 'old' || shown.kind === 'none' ? today : shown.day?.day ?? today,
+    /** How far from the week's warmest to its coldest, in percent. */
+    down: (temp) => Math.min(100, Math.max(0, ((top - temp) / Math.max(1, top - low)) * 100)),
+  };
+}
+
+/** The chance of rain worth saying beside a day, or null. */
+export const wetDay = ({ wet }: OutsideDay): number | null => (wet !== null && wet >= SAY_WET ? wet : null);
+
+/** One day in words: "Thursday, December 24, Snow, 80 percent, high 30, low 22". */
+export function daySaid(day: OutsideDay, today: string): string {
+  const wet = wetDay(day);
+  return [
+    day.day === today ? 'Today' : dateWords(noonOf(day.day)), condWord(day.condition), wet === null ? null : `${wet} percent`,
+    day.high === null ? null : `high ${Math.round(day.high)}`, day.low === null ? null : `low ${Math.round(day.low)}`,
+  ].filter(Boolean).join(', ');
+}
+
 /** The sky's word, or null for one the source does not name. */
 export const condWord = (cond: string): string | null => (Object.hasOwn(SKY, cond) ? SKY[cond]!.word : null);
 
 // ---------------------------------------------------------------- the lamps and the labels, as they are now
 
 export type LampState = 'on' | 'off' | 'unknown';
-export type OutsideLamp = { id: string; name: string; spot: HouseBox; entity: string; state: LampState };
-export type OutsidePin = HousePlace & {
+/** `spot` is null while the picture, and so the place of the lamp in it, is not known. */
+export type OutsideLamp = { id: string; name: string; spot: HouseBox | null; entity: string; state: LampState };
+/** What one label says. `place` is null for a label the picture has no place for. */
+export type OutsideLabel = {
   id: string;
   name: string;
   value: string;
   unit: string | null;
   tone: 'on' | 'off' | 'plain' | 'flow' | 'look' | 'unknown';
   /** The lamp a touch switches, for a light's label. */
-  lamp: string | null;
+  lamp: OutsideLamp | null;
+  place: HousePlace | null;
 };
+export type OutsidePin = OutsideLabel & { place: HousePlace };
 
 const LAMP_WORDS: Readonly<Record<LampState, string>> = { on: 'On', off: 'Off', unknown: 'Can’t tell' };
 export const lampWord = (state: LampState): string => LAMP_WORDS[state];
+/** "3 on", or that nobody can tell. */
+export const litWords = (lamps: readonly OutsideLamp[]): string => (
+  lamps.every(({ state }) => state === 'unknown') ? 'can’t tell' : `${lamps.filter(({ state }) => state === 'on').length} on`
+);
 
-/** The picture's lamps that are a real light of the house, in the picture's own order. */
-export function outsideLamps(outside: MapOutside, house: House): OutsideLamp[] {
-  return Object.entries(house.lights).flatMap(([id, { name, spot }]) => {
+/** The house as a screen that no longer hears from it knows it: what was forecast still stands, the lights and the labels do not. */
+export const unheard = (outside: MapOutside): MapOutside => ({
+  ...outside,
+  connected: false,
+  lights: Object.fromEntries(Object.entries(outside.lights).map(([id, light]) => [id, { ...light, on: null }])),
+  labels: outside.labels.map((label) => ('light' in label ? label : { ...label, value: LAMP_WORDS.unknown, unit: null, tone: 'unknown' })),
+});
+
+/**
+ * The picture's lamps that are a real light of the house, in the picture's own
+ * order. With no picture every light the house names is still listed, by the
+ * name it has there, so it can be switched.
+ */
+export function outsideLamps(outside: MapOutside, house: House | null): OutsideLamp[] {
+  const known = house?.lights ?? Object.fromEntries(Object.keys(outside.lights).map((id) => [id, { name: id[0]!.toUpperCase() + id.slice(1).replaceAll(/[-_]/g, ' '), spot: null }]));
+  return Object.entries(known).flatMap(([id, { name, spot }]) => {
     const light = Object.hasOwn(outside.lights, id) ? outside.lights[id]! : null;
     return light ? [{ id, name, spot, entity: light.entity, state: light.on === null ? 'unknown' : light.on ? 'on' : 'off' }] : [];
   });
 }
 
-/** The labels that have a place in the picture, each with its words. */
-export function outsidePins(outside: MapOutside, house: House): OutsidePin[] {
+/** Every label with its words, and its place where the picture has one. */
+export function outsideLabels(outside: MapOutside, house: House | null): OutsideLabel[] {
   const lamps = new Map(outsideLamps(outside, house).map((lamp) => [lamp.id, lamp]));
-  return outside.labels.flatMap((label): OutsidePin[] => {
-    const place = Object.hasOwn(house.places, label.place) ? house.places[label.place]! : null;
-    if (!place) return [];
-    if (!('light' in label)) return [{ ...place, id: label.place, name: label.name, value: label.value, unit: label.unit, tone: label.tone, lamp: null }];
+  return outside.labels.flatMap((label): OutsideLabel[] => {
+    const place = house && Object.hasOwn(house.places, label.place) ? house.places[label.place]! : null;
+    if (!('light' in label)) return [{ id: label.place, name: label.name, value: label.value, unit: label.unit, tone: label.tone, lamp: null, place }];
     const lamp = lamps.get(label.light);
-    return lamp ? [{ ...place, id: label.place, name: label.name ?? lamp.name, value: lampWord(lamp.state), unit: null, tone: lamp.state, lamp: lamp.id }] : [];
+    return lamp ? [{ id: label.place, name: label.name ?? lamp.name, value: lampWord(lamp.state), unit: null, tone: lamp.state, lamp, place }] : [];
   });
 }
+
+/** The labels that can stand beside the house. */
+export const placedLabels = (labels: readonly OutsideLabel[]): OutsidePin[] => labels.filter((label): label is OutsidePin => label.place !== null);

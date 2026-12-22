@@ -1,8 +1,8 @@
 /**
  * OUTSIDE, server side (docs/LIVE-HOUSE.md): what the living picture of the
  * house needs that the wall is not already told. It travels as `outside`, next
- * to `weather`, in the Map's wall block, and by its own route to a signed-in
- * phone or computer.
+ * to `weather`, in the Map's wall block, and by a route of its own to the page
+ * while it is open, on the wall and on a signed-in phone or computer.
  *
  * - Nothing is on until someone turns it on (`outside_page`, `outside_board`,
  *   `outside_rest` in the wall's settings, or BURROW_OUTSIDE). While all three

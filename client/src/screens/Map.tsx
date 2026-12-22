@@ -2149,7 +2149,8 @@ export function MapPresentation({
   );
 }
 
-export function Map() {
+/** `onOutside` is told, with every read of the house, whether it has an Outside page too (MapDoor.tsx). */
+export function Map({ onOutside }: { onOutside?: (on: boolean) => void }) {
   const still = typeof window !== 'undefined'
     && new URLSearchParams(window.location.search).has('still');
   const [state, setState] = useState<MapState | null>(null);
@@ -2166,9 +2167,12 @@ export function Map() {
   const mounted = useRef(false);
   const refreshState = useCallback(async () => {
     const next = await api.mapState();
-    if (mounted.current) setState(next);
+    if (mounted.current) {
+      setState(next);
+      onOutside?.(next.outside === true);
+    }
     return next;
-  }, []);
+  }, [onOutside]);
 
   useEffect(() => {
     mounted.current = true;

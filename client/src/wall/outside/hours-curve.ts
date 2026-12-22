@@ -55,8 +55,9 @@ export type HoursCurve = {
 };
 
 const HOUR = 3_600_000;
-/** A chance of rain worth saying as a number. */
+/** A chance of rain worth saying as a number, and one worth a bar: a day of 10 percents would only be a dashed line. */
 export const SAY_WET = 30;
+const DRAW_WET = 15;
 
 const px = (n: number): string => n.toFixed(1);
 
@@ -121,7 +122,7 @@ export function hoursCurve(hours: readonly CurveHour[], box: CurveBox, sun: { up
   const each = (wide / (to - from)) * HOUR;
   const width = Math.min(each * 0.62, 30);
   // This minute's reading is what is, not a chance; the bars start at the first hour ahead.
-  const wet = points.slice(1).filter((p) => p.wet !== null && p.wet > 0);
+  const wet = points.slice(1).filter((p) => p.wet !== null && p.wet >= DRAW_WET);
   // The highest chance of each wet spell is said; its neighbours are only drawn.
   const say = new Set<number>();
   for (let i = 0; i < wet.length;) {

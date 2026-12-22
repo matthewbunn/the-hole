@@ -27,6 +27,8 @@ import { FrontPage, READY as FRONT_PAGE_READY } from './front/FrontPage.tsx';
 import { WallFacesProvider } from './people/faces.tsx';
 import { wallPlacesOn, wallPlacesToday } from './home/places.ts';
 import { VoiceUndoLayer } from './views/add-event/VoiceUndo.tsx';
+import { WallOutsideContext, type WallHousePage, type WallOutside } from './outside/context.ts';
+import { OutsideBoardSky } from './outside/OutsideBoardSky.tsx';
 import './wall.css';
 import './wall-health.css';
 import { HealthPill } from './health/HealthPill.tsx';
@@ -253,6 +255,12 @@ function WallStage() {
     viewNow.current = baseNow.current;
     setMemories(null);
   }, []);
+  // Outside (docs/LIVE-HOUSE.md): which page THE HOUSE shows, the Map each time its door opens, and whether the resting
+  // screen covers the board. It has its own rules for how old a reading may be, so it is handed the panel as it came.
+  const [housePage, setHousePage] = useState<WallHousePage>('map');
+  const [covered, setCovered] = useState(false);
+  useEffect(() => { if (view !== 'house') setHousePage('map'); }, [view]);
+  const openHouse = useCallback((page: WallHousePage) => { setHousePage(page); setView('house'); }, [setView]);
   // The viewer counts as a view of its own here, so the idle return closes it
   // after the same untouched 90 seconds, on the home board as on a door.
   useWallAutoView({ view: shown, setView, patActive: pat.active });
@@ -320,6 +328,11 @@ function WallStage() {
   }), [reader, reload, moments]);
 
   const lost = houseLostLine(heardAt, openedAt, now.getTime());
+  const outside = useMemo<WallOutside>(() => {
+    const map = board?.panel.blocks.map;
+    const told = map?.outside ? { weather: map.weather ?? null, outside: map.outside, asked: board!.asked } : null;
+    return { told, now, lost, page: housePage, open: openHouse, cover: setCovered };
+  }, [board, now, lost, housePage, openHouse]);
   // The home board's places whose lanes are on, less the dinner on a day with none and the weather
   // while there is no reading to say, the faces until one is chosen, and the countdown on a day with
   // none to come (home/places.ts); wall-places.css makes room only for these,
@@ -331,6 +344,7 @@ function WallStage() {
       <WallHoldContext.Provider value={hold}>
       <WallFacesProvider people={panel?.blocks.pensieve?.people}>
       <HolidaySeason.Provider value={season.name}>
+      <WallOutsideContext.Provider value={outside}>
       <div
         className="app panel wall"
         data-wall="stage"
@@ -341,6 +355,8 @@ function WallStage() {
         data-season={season.name}
         style={{ transform: `translate(-50%, -50%) scale(${scale})` }}
       >
+        {/* Outside's sky, behind everything on the home board; it waits, still and unseen, while something else is up. */}
+        <OutsideBoardSky away={view !== 'home' || memories !== null || covered} />
         {/* Holiday decorations (holidays/): pieces drifting behind the home board's cards. */}
         {view === 'home' && !memories ? <HolidaySky season={season.name} now={now} /> : null}
         {view === 'home'
@@ -384,6 +400,7 @@ function WallStage() {
         <PatLayer />
         <TimersLayer home={view === 'home'} />
       </div>
+      </WallOutsideContext.Provider>
       </HolidaySeason.Provider>
       </WallFacesProvider>
       </WallHoldContext.Provider>

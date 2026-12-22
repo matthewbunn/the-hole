@@ -1,0 +1,179 @@
+/* ============================================================
+   THE HOUSE'S TWO PAGES in the portal: the tabs over the Map and
+   Outside (screens/MapDoor.tsx), and Outside itself on a phone and a
+   computer (screens/Outside.tsx, docs/LIVE-HOUSE.md). The picture,
+   the lines on it and the curve of the hours are in
+   wall/outside/scene.css, shared with the wall.
+
+   Outside's words lie on one dark glass (--glass) or on the shade at
+   the picture's edges, always in --glass-ink, as on the wall: they
+   keep their contrast over snow at noon and over a black night alike.
+   Nothing under 13 px, nothing for a finger under 44 px. Tokens only,
+   no colour changes over time, and no backdrop blur: it would be
+   worked out again for every frame of the sky.
+   ============================================================ */
+
+/* ---------- the two tabs ---------- */
+.main:has(> .house-tabs) { position: relative; }
+/* Beside the owl (app.css .perch-touch: 70 px wide, 16 px from the edge), and in the page's own corner where the owl has gone to the side. */
+.house-tabs {
+  position: absolute; z-index: 3; top: calc(env(safe-area-inset-top) + 5px); right: 98px; display: flex; overflow: clip;
+  border: 1.5px solid var(--glass-line); border-radius: 999px; background-color: var(--glass); color: var(--glass-ink); font-family: var(--wall-serif);
+}
+.house-tabs button { min-height: 44px; padding: 0 17px; display: inline-grid; align-content: center; border: 0; background: none; color: inherit; font: inherit; font-size: 15px; cursor: pointer; }
+.house-tabs button[aria-pressed="true"] { background-color: var(--surface); color: var(--ink); font-weight: 700; }
+/* Each is always as wide as its name in bold, so neither moves when the other is pressed. */
+.house-tabs button::after { content: attr(data-name); height: 0; visibility: hidden; font-weight: 700; }
+.house-tabs button:focus-visible { outline: 2px solid var(--on-accent); outline-offset: -5px; border-radius: 999px; }
+.house-tabs[data-page="map"] { border-color: var(--line-soft); background-color: var(--surface-2); color: var(--ink); }
+.house-tabs[data-page="map"] button[aria-pressed="true"] { background-color: var(--ink); color: var(--surface); }
+.house-tabs[data-page="map"] button:focus-visible { outline-color: var(--gold-ink); }
+@media (min-width: 1100px) { .house-tabs { top: 18px; right: 20px; } }
+/* On a tablet the Map's first line would otherwise begin right under them. */
+@media (min-width: 521px) and (max-width: 980px) { .main:has(> .house-tabs) .map-masthead { padding-top: 14px; } }
+/* The owl comes down to stand in line with them, and on glass over the picture. */
+.app:has(.house-tabs) .perch-touch { top: calc(env(safe-area-inset-top) + 6px); }
+.app:has(.outside-screen) .perch-touch .perch-trigger { border-color: var(--glass-line); background-color: var(--glass); color: var(--glass-ink); }
+@media (max-width: 374px) { .house-tabs button { padding: 0 11px; } }
+
+/* ---------- the page ---------- */
+.main:has(> .outside-screen) { padding: 0; }
+.outside-screen {
+  --edge: 16px;
+  position: relative; min-height: 100dvh; padding-bottom: 20px;
+  background-color: var(--glass-ground); color: var(--glass-ink); font-family: var(--wall-serif); font-variant-numeric: lining-nums;
+}
+.outside-screen :where(h1, h2, p, ol) { margin: 0; padding: 0; font: inherit; list-style: none; }
+.outside-screen :is(button, [role="slider"]):focus-visible { outline: 2px solid var(--on-accent); outline-offset: 2px; }
+/* The family's bar stands under the page in a narrow window (app.css .shell). */
+@media (max-width: 1099px) { .outside-screen { min-height: calc(100dvh - 71px - env(safe-area-inset-bottom)); } }
+
+/* ---------- the picture, and what is written on it ---------- */
+.outside-scene { position: relative; overflow: clip; }
+.outside-shade {
+  position: absolute; inset: 0; pointer-events: none;
+  background-image:
+    linear-gradient(180deg, var(--glass-shade), transparent 120px),
+    linear-gradient(0deg, var(--glass-ground), color-mix(in srgb, var(--glass-ground) 70%, transparent) 92px, transparent 200px);
+}
+.outside-scene h1 { position: absolute; left: 16px; top: calc(env(safe-area-inset-top) + 5px); font-size: 26px; line-height: 47px; font-weight: 600; }
+.outside-now { position: absolute; left: 18px; right: 18px; bottom: 6px; pointer-events: none; }
+.outside-now h2 { display: flex; gap: 9px; align-items: center; font-size: 16px; font-weight: 600; }
+.outside-now em { padding: 1px 9px; border: 1.5px dashed var(--on-accent); border-radius: 999px; font-size: 13px; }
+.outside-now b { display: block; margin: 3px 0 0 -3px; font-size: 78px; line-height: .98; font-weight: 400; letter-spacing: -.03em; }
+.outside-now strong { display: block; font-size: 23px; line-height: 1.15; font-weight: 600; }
+.outside-now small { display: block; max-width: 40ch; margin-top: 2px; font-size: 15px; }
+.outside-back {
+  position: absolute; right: 16px; bottom: 12px; min-height: 44px; padding: 0 17px 0 12px; display: flex; align-items: center; gap: 7px; cursor: pointer;
+  border: 0; border-radius: 999px; background-color: var(--surface); color: var(--ink); font: 700 15px var(--wall-serif);
+}
+.outside-back svg { width: 20px; height: 20px; }
+
+[data-wide] .outside-shade {
+  background-image:
+    linear-gradient(180deg, var(--glass-shade), transparent 110px),
+    radial-gradient(420px 380px at calc(var(--edge) - 16px) 120px, var(--glass-shade), transparent 100%);
+}
+/* The tab beside it already says it to the eye. */
+[data-wide] .outside-scene h1 { width: 1px; height: 1px; overflow: clip; clip-path: inset(50%); }
+@media (max-width: 339px) { .outside-scene h1 { width: 1px; height: 1px; overflow: clip; clip-path: inset(50%); } }
+[data-wide] .outside-now { left: calc(var(--edge) + 8px); right: auto; top: 20px; bottom: auto; }
+[data-wide] .outside-now b { font-size: 92px; }
+[data-wide] .outside-back { left: calc(var(--edge) + 8px); right: auto; top: 216px; bottom: auto; }
+
+/* ---------- what the house says of its doors, its car and its lamps ---------- */
+.outside-pin {
+  position: relative; min-height: 48px; padding: 4px 12px 4px 15px; display: grid; align-content: center; overflow: clip; text-align: left;
+  border: 1.5px solid var(--glass-line); border-radius: 9px; background-color: var(--glass); color: var(--glass-ink); font: inherit;
+}
+.outside-pin::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background-color: var(--glass-off); }
+.outside-pin span { font-size: 13px; line-height: 1.15; color: var(--glass-ink-2); white-space: nowrap; }
+.outside-pin b { font-size: 17px; line-height: 1.15; font-weight: 700; white-space: nowrap; }
+.outside-pin b small { font-size: 14px; font-weight: 400; }
+.outside-pin[data-tone="on"]::before { background-color: var(--on-accent); }
+.outside-pin[data-tone="flow"]::before { background-color: var(--wx-t-32); }
+.outside-pin[data-tone="look"] { border: 2px solid var(--glass-look); }
+.outside-pin[data-tone="look"]::before { background-color: var(--glass-look); }
+.outside-pin[data-tone="unknown"] { border-style: dashed; border-color: var(--glass-ink-2); }
+.outside-pin[data-tone="unknown"]::before { display: none; }
+button.outside-pin:enabled { cursor: pointer; }
+.outside-things { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 50% - 3.5px), 1fr)); gap: 7px; }
+
+/* On the picture they stand beside what they name, and step aside while a coming hour is looked at: they always say what is now. */
+.outside-scene .outside-pin { position: absolute; }
+[data-ahead] .outside-scene .outside-pin { visibility: hidden; }
+.outside-scene .wall-outside-lines { stroke-width: 2; stroke-dasharray: 1.5 5.5; }
+.outside-scene .wall-outside-lines circle { r: 4.5px; }
+
+/* A window or a lamp in the picture is its own switch: the box is as big as the light, never under 44 px. */
+.outside-spot { position: absolute; padding: 0; border: 0; border-radius: 8px; background: none; }
+.outside-spot:enabled { cursor: pointer; }
+@media (hover: hover) { .outside-spot:enabled:hover { box-shadow: 0 0 0 1.5px var(--glass-ink-2); } }
+
+/* ---------- the glass under it ---------- */
+.outside-cards { display: grid; gap: 10px; padding: 10px var(--edge) 0; }
+.outside-card { min-width: 0; padding: 9px 11px 11px; border: 1.5px solid var(--glass-line); border-radius: 18px; background-color: var(--glass); }
+.outside-card h2 { padding: 2px 4px 7px; font-size: 17px; font-weight: 600; }
+.outside-card h2 small { margin-left: 2px; font-size: 15px; font-weight: 400; color: var(--glass-ink-2); }
+.outside-none { display: flex; gap: 10px; align-items: center; font-size: 15px; line-height: 1.35; }
+.outside-none svg { flex: none; width: 26px; height: 26px; color: var(--on-accent); }
+.outside-strip .outside-none { padding: 14px; }
+[data-wide] .outside-cards { gap: 12px; padding-top: 12px; }
+[data-wide] .outside-ahead:has(.outside-week) { display: grid; grid-template-columns: 55.6% 1fr; gap: 12px; }
+
+/* The hours. The page scrolls under a finger that goes up or down; one that goes sideways moves the knob. */
+.outside-strip { padding: 0; overflow: clip; }
+.outside-hours { position: relative; touch-action: pan-y; cursor: ew-resize; user-select: none; -webkit-user-select: none; }
+.outside-screen .outside-hours:focus-visible { outline-offset: -4px; border-radius: 16px; }
+.outside-hours > * { pointer-events: none; }
+.outside-hours :is(b, i, em, span) { position: absolute; transform: translateX(-50%); font-style: normal; white-space: nowrap; line-height: 1; }
+.outside-hours i svg { display: block; width: 30px; height: 30px; }
+.outside-hours b { font-size: 16px; font-weight: 600; }
+.outside-hours em { font-size: 13px; font-weight: 700; color: var(--wx-rain); }
+.outside-hours span { font-size: 13px; color: var(--glass-ink-2); }
+.outside-hours span:is([data-now], [data-sun]) { font-weight: 700; color: var(--glass-ink); }
+.outside-hours [data-first] { transform: none; }
+.outside-hours .wall-outside-curve [data-part="line"] { stroke-width: 3.5; }
+.outside-hours .wall-outside-curve [data-part="knob"] { stroke-width: 3; r: 8px; }
+.outside-hours .wall-outside-curve [data-part="hand"] { stroke-width: 1.5; }
+.outside-hours .wall-outside-curve [data-part="sun"] { stroke-width: 2; }
+
+/* The lights. */
+.outside-lamps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(156px, 50% - 3.5px), 1fr)); gap: 7px; }
+[data-wide] .outside-lamps { grid-template-columns: repeat(5, 1fr); }
+.outside-lamp {
+  min-width: 0; min-height: 50px; padding: 3px 11px; display: flex; align-items: center; gap: 9px; text-align: left;
+  border: 1.5px solid var(--glass-line); border-radius: 12px; background: none; color: var(--glass-ink); font: inherit; font-size: 15px; font-weight: 600; line-height: 1.15;
+}
+.outside-lamp:enabled { cursor: pointer; }
+.outside-lamp svg { flex: none; width: 27px; height: 27px; color: var(--glass-off); }
+.outside-lamp small { display: block; font-size: 13px; font-weight: 400; color: var(--glass-ink-2); }
+.outside-lamp[data-state="on"] { border: 2px solid var(--on-accent); background-color: var(--glass-lit); }
+.outside-lamp[data-state="on"] svg { color: var(--on-accent); }
+.outside-lamp[data-state="on"] small { font-weight: 700; color: var(--on-accent); }
+.outside-lamp[data-state="unknown"] { border-style: dashed; border-color: var(--glass-ink-2); }
+
+/* The week, all days on one scale: the bar runs from the day's coldest to its warmest. */
+.outside-week button {
+  width: 100%; min-height: 44px; padding: 0 5px; display: grid; grid-template-columns: 88px 30px 38px 30px 1fr 32px; align-items: center; gap: 6px; text-align: left; cursor: pointer;
+  border: 2px solid transparent; border-radius: 10px; background: none; color: var(--glass-ink); font: inherit; font-size: 16px;
+}
+.outside-week button[aria-pressed="true"] { border-color: var(--on-accent); background-color: var(--glass-lit); }
+.outside-week li + li { margin-top: 1px; }
+.outside-week svg { display: block; width: 30px; height: 30px; }
+.outside-week em { font-size: 13px; font-style: normal; font-weight: 700; color: var(--wx-rain); }
+.outside-week small { font-size: 15px; text-align: right; color: var(--glass-ink-2); }
+.outside-week b { text-align: right; }
+.outside-week u { position: relative; height: 6px; border-radius: 3px; background-color: var(--glass-lit); }
+.outside-week s { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+[data-wide] .outside-week button { min-height: 31px; grid-template-columns: 46px 28px 36px 28px 1fr 30px; border-width: 1.5px; font-size: 15px; }
+[data-wide] .outside-week svg { width: 26px; height: 26px; }
+@media (pointer: coarse) { [data-wide] .outside-week button { min-height: 44px; } }
+
+/* Why the house did not switch a light, for a few seconds, wherever on the page the finger was. */
+.outside-reason {
+  position: fixed; z-index: 4; left: 16px; right: 16px; bottom: calc(83px + env(safe-area-inset-bottom)); max-width: 520px; min-height: 48px; margin: 0 auto !important; padding: 8px 18px 8px 12px !important;
+  display: flex; align-items: center; gap: 10px; border: 2px solid var(--glass-look); border-radius: 24px; background-color: var(--glass-ground); font-size: 16px; line-height: 1.25;
+}
+.outside-reason svg { flex: none; width: 26px; height: 26px; color: var(--glass-look); }
+@media (min-width: 1100px) { .outside-reason { left: calc(var(--side-width) + 16px); bottom: 24px; } }

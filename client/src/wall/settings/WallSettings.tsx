@@ -19,13 +19,14 @@ import '../wall-settings.css';
 export const IDLE_MS = 2 * 60_000;
 const PING_MS = 30_000;
 
-type Section = 'name' | 'pets' | 'servers' | 'tonight' | 'cards';
+type Section = 'name' | 'pets' | 'servers' | 'tonight' | 'cards' | 'outside';
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'name', label: 'House name' },
   { id: 'pets', label: 'Pet care' },
   { id: 'servers', label: 'Servers' },
   { id: 'tonight', label: 'New tonight' },
   { id: 'cards', label: 'Wall cards' },
+  { id: 'outside', label: 'Outside' },
 ];
 
 export const CARE_ICONS = ['🍖', '🦮', '💊', '💧', '🛁', '🦴', '🎾', '🧹', '✂️', '🐾'] as const;
@@ -188,6 +189,7 @@ function SettingsLayer({ pin, house, care, onClose }: { pin: boolean | undefined
               : section === 'pets' ? <PetSection saved={saved} care={care} save={save} edit={setEditing} />
               : section === 'servers' ? <ServerSection saved={saved} save={save} edit={setEditing} />
               : section === 'tonight' ? <TonightSection saved={saved} secrets={secrets} save={save} edit={setEditing} />
+              : section === 'outside' ? <OutsideSection saved={saved} save={save} />
               : <CardsSection saved={saved} save={save} />}
             {note ? <p className="wall-settings-note" role="status">{note}</p> : null}
           </main>
@@ -354,6 +356,32 @@ function CardsSection({ saved, save }: Omit<SectionProps, 'edit'>) {
         flip={() => void save({ wall_verse: !(saved.wall_verse === true) })} />
       <Toggle on={saved.holiday_looks !== false} label="Holiday looks" sub="Christmas, Halloween, Fourth of July and more change the colors on their dates."
         flip={() => void save({ holiday_looks: saved.holiday_looks === false })} />
+    </section>
+  );
+}
+
+/** How finely the sky is drawn (docs/LIVE-HOUSE.md). */
+const QUALITIES = [{ id: 'auto', label: 'Auto' }, { id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }] as const;
+
+export function OutsideSection({ saved, save }: Omit<SectionProps, 'edit'>) {
+  const { outside_page: page = false, outside_board: board = false, outside_rest: rest = false, outside_motion: motion = true, outside_quality: quality = 'auto' } = saved;
+  return (
+    <section>
+      <Head title="Outside" sub="The house in the real weather. All of it starts off." />
+      <Toggle on={page} label="Outside page" sub="A second page in THE HOUSE. Touching the weather at the top opens it too."
+        flip={() => void save({ outside_page: !page })} />
+      <Toggle on={board} label="Weather behind the home board" sub="A quiet sky behind the cards."
+        flip={() => void save({ outside_board: !board })} />
+      <Toggle on={rest} label="Outside as the resting screen" sub="The house, a big clock and the forecast, in place of the newspaper."
+        flip={() => void save({ outside_rest: !rest })} />
+      <Toggle on={motion} label="Moving weather" sub="Off draws a still picture. The wall also stops by itself when it runs slow."
+        flip={() => void save({ outside_motion: !motion })} />
+      <div className="wall-settings-choice" role="group" aria-label="Picture quality">
+        <span><b>Picture quality</b><small>Auto starts low and steps down if the wall falls behind.</small></span>
+        {QUALITIES.map(({ id, label }) => (
+          <button key={id} type="button" className="wall-settings-btn" aria-pressed={quality === id} onClick={() => void save({ outside_quality: id })}>{label}</button>
+        ))}
+      </div>
     </section>
   );
 }

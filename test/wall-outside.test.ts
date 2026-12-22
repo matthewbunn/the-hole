@@ -8,7 +8,8 @@ import type { MapOutside, MapOutsideHour, MapWeather } from '../client/src/api.t
 import { setHouseTimeZone } from '../client/src/wall/home/header.ts';
 import type { House } from '../client/src/wall/outside/house.ts';
 import {
-  dayWord, houseOffset, outsideFacts, outsideLamps, outsideNews, outsidePins, skyFor, timeWords, warmth, whenWords, type OutsidePick,
+  dateWords, daySaid, dayWord, houseOffset, litWords, outsideFacts, outsideLabels, outsideLamps, outsideNews, placedLabels, skyFor, spanWords, timeWords, unheard, warmth,
+  weekOf, wetDay, whenWords, type OutsidePick,
 } from '../client/src/wall/outside/outside.ts';
 
 const MIN = 60_000;
@@ -191,10 +192,66 @@ describe('the lamps and the labels', () => {
     ]);
   });
 
-  test('a label stands where the picture has its place; a light’s label says what the lamp does', () => {
-    expect(outsidePins(lit, house)).toEqual([
-      { at: [100, 200], tag: [90, 120], id: 'door', name: 'Porch', value: 'On', unit: null, tone: 'on', lamp: 'porch' },
-      { at: [300, 400], tag: [290, 320], id: 'garage', name: 'Garage door', value: 'Open', unit: null, tone: 'look', lamp: null },
+  test('with no picture every light the house names is still listed, by its own name, so it can be switched', () => {
+    expect(outsideLamps(outside({ lights: { 'back-porch': { entity: 'light.back_porch', on: false } } }), null))
+      .toEqual([{ id: 'back-porch', name: 'Back porch', spot: null, entity: 'light.back_porch', state: 'off' }]);
+    expect(placedLabels(outsideLabels(lit, null))).toEqual([]);
+    expect(outsideLabels(lit, null).map(({ name, value }) => `${name}: ${value}`)).toEqual(['Porch: On', 'Garage door: Open', 'Roof: 3']);
+  });
+
+  test('a label stands where the picture has its place, and is said even where it has none; a light’s label says what the lamp does', () => {
+    const labels = outsideLabels(lit, house);
+    expect(labels).toEqual([
+      { id: 'door', name: 'Porch', value: 'On', unit: null, tone: 'on', lamp: outsideLamps(lit, house)[0]!, place: house.places.door! },
+      { id: 'garage', name: 'Garage door', value: 'Open', unit: null, tone: 'look', lamp: null, place: house.places.garage! },
+      { id: 'roof', name: 'Roof', value: '3', unit: 'kW', tone: 'flow', lamp: null, place: null },
     ]);
+    expect(placedLabels(labels).map(({ id }) => id)).toEqual(['door', 'garage']);
+  });
+
+  test('how many are on, or that nobody can tell', () => {
+    const lamps = outsideLamps(lit, house);
+    expect([litWords(lamps), litWords(lamps.slice(1)), litWords([])]).toEqual(['1 on', 'can’t tell', 'can’t tell']);
+  });
+
+  test('a house that has not answered for a while keeps its forecast, and knows no lamp and no label', () => {
+    const gone = unheard(lit);
+    expect([gone.connected, gone.hours, gone.sun]).toEqual([false, lit.hours, lit.sun]);
+    expect(outsideLamps(gone, house).map(({ state }) => state)).toEqual(['unknown', 'unknown']);
+    expect(outsideLabels(gone, house).map(({ value, unit, tone }) => [value, unit, tone])).toEqual([
+      ['Can’t tell', null, 'unknown'], ['Can’t tell', null, 'unknown'], ['Can’t tell', null, 'unknown'],
+    ]);
+    // What the house last said is not lost: hearing from it again needs nothing put back.
+    expect(outsideLamps(lit, house)[0]!.state).toBe('on');
+  });
+});
+
+describe('the week and the words', () => {
+  test('all days hang on one scale, and the day the screen is about is marked', () => {
+    const now = weekOf(news(weather()), NOW);
+    expect([now.today, now.shown]).toEqual(['2026-12-22', '2026-12-22']);
+    // 39 is the warmest of the seven and 17 the coldest; nothing leaves the scale.
+    expect([now.down(39), now.down(28), now.down(17), now.down(50), now.down(-5)]).toEqual([0, 50, 100, 0, 100]);
+    expect(weekOf(news(weather(), outside(), at('2026-12-23T08:00:00Z')), NOW).shown).toBe('2026-12-23');
+    expect(weekOf(news(weather(), outside(), { kind: 'day', day: '2026-12-25' }), NOW).shown).toBe('2026-12-25');
+    expect(weekOf(news(undefined), NOW).shown).toBe('2026-12-22');
+  });
+
+  test('a day is said in one line, with its chance only where it is worth a word', () => {
+    const { days } = news(weather());
+    expect(daySaid(days[0]!, '2026-12-22')).toBe('Today, Snow, 90 percent, high 33, low 17');
+    expect(daySaid(days[2]!, '2026-12-22')).toBe('Thursday, December 24, Rain, high 35, low 19');
+    expect(daySaid({ day: '2026-12-25', condition: 'odd', high: null, low: null, wet: null }, '2026-12-22')).toBe('Friday, December 25');
+    expect(days.map(wetDay)).toEqual([90, null, null, null, null, null, null]);
+  });
+
+  test('the line under the temperature says as much as is known, and nothing for an old reading', () => {
+    const words = (w: MapWeather | undefined, o = outside(), pick: OutsidePick = null) => spanWords(news(w, o, pick).shown).replaceAll('\u2002', ' ');
+    expect(words(weather())).toBe('↑ 33° ↓ 17° · Feels like 24°');
+    expect(words(weather(), outside({ air: null }))).toBe('↑ 33° ↓ 17°');
+    expect(words(weather({ forecast: [] }))).toBe('Feels like 24°');
+    expect(words(weather(), outside(), { kind: 'day', day: '2026-12-24' })).toBe('Low 19°');
+    expect([words(weather({}, { observed_at: ago(3 * HOUR) })), words(undefined)]).toEqual(['', '']);
+    expect(dateWords(NOW.getTime())).toBe('Tuesday, December 22');
   });
 });

@@ -152,7 +152,7 @@ export async function runPanelMapToggle({
   }
 }
 
-type PanelMapPollingOptions = {
+type PanelMapPollingOptions<Answer> = {
   visibility: () => DocumentVisibilityState;
   schedule: (run: () => void, delay: number) => number;
   cancel: (timer: number) => void;
@@ -164,13 +164,13 @@ type PanelMapPollingOptions = {
    * since it was asked. Two polls can overlap when the page becomes visible mid-poll.
    */
   order: AnswerOrder;
-  load: () => Promise<MapPanelBlock>;
-  apply: (state: MapPanelBlock) => void;
+  load: () => Promise<Answer>;
+  apply: (state: Answer) => void;
   onSuccess: () => void;
   onFailure: (error: unknown) => void;
 };
 
-export function startPanelMapPolling({
+export function startPanelMapPolling<Answer = MapPanelBlock>({
   visibility,
   schedule,
   cancel,
@@ -180,7 +180,7 @@ export function startPanelMapPolling({
   apply,
   onSuccess,
   onFailure,
-}: PanelMapPollingOptions): () => void {
+}: PanelMapPollingOptions<Answer>): () => void {
   let stopped = false;
   let timer: number | null = null;
 

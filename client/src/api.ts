@@ -757,7 +757,8 @@ export type MapLiveState = {
   spells: MapSpell[];
   spellZones: MapSpellZone[];
 };
-export type MapState = MapLiveState & { dinner?: { ready: boolean } };
+/** `outside` is here while the Outside page is on, for its tab beside the Map. */
+export type MapState = MapLiveState & { dinner?: { ready: boolean }; outside?: true };
 export type MapControls = {
   version: 1;
   server_time: string;
@@ -821,6 +822,8 @@ export type MapOutside = {
   lights: Record<string, { entity: string; on: boolean | null }>;
   labels: MapOutsideLabel[];
 };
+/** What an open Outside page reads every few seconds; `weather` is null while no weather source is named. */
+export type MapOutsideRead = { weather: MapWeather | null; outside: MapOutside };
 /** One pet care item on the wall (server/modules/map/care.ts). */
 export type PetCareItem = {
   id: string; label: string; icon: string | null; every_hours: number;
@@ -3250,6 +3253,7 @@ export const api = {
     call<{ care: OwlCare }>('/api/m/owlery/owl/preen', { method: 'POST' }),
   owls: () => call<{ owls: Owl[] }>('/api/m/owlery/owls'),
   mapState: () => call<MapState>('/api/m/map/state'),
+  mapOutside: (signal?: AbortSignal) => call<MapOutsideRead>('/api/m/map/outside', { signal }),
   callDinner: () => call<DinnerResult>('/api/m/map/dinner', { method: 'POST' }),
   mapControls: (signal?: AbortSignal) => call<MapControls>('/api/m/map/controls', { signal }),
   mapPower: (entity_id: string, state: 'on' | 'off', signal?: AbortSignal) =>
@@ -3710,6 +3714,7 @@ export const api = {
     return res.blob();
   },
   panelMapState: () => call<MapPanelBlock>('/api/panel/m/map/state'),
+  panelMapOutside: (signal?: AbortSignal) => call<MapOutsideRead>('/api/panel/m/map/outside', { signal }),
   /** The wall's memories viewer: every photo of today's stored set. Answers only the wall's own networks; anywhere else it is a 404. */
   panelPensieveMemories: () => call<PensieveWallDay>('/api/panel/m/pensieve/memories'),
   /** One year's whole day for the wall's memories viewer. The wall's own networks only, as the read above. */

@@ -1506,10 +1506,23 @@ function panelDevice(db: DB, entityId: unknown): void {
   }
 }
 
+/** Outside and the weather it goes with, for a screen that reads the two on their own; not found while its page is off. */
+async function readOutside(db: DB, viewer: { known: boolean }) {
+  const client = await homeAssistant();
+  const at = new Date();
+  const view = outside.outsideView(settings.readSettings(db), client, mapEntities(db, true), viewer, at);
+  if (!view?.page) throw notFound('the Outside page is off');
+  return { weather: weather.panelWeather(db, client, at) ?? null, outside: view };
+}
+
 async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
   if (ctx.method === 'GET' && ctx.subPath === '/state') {
     const client = await homeAssistant();
     return json(anonymousPanelState(ctx.db, client));
+  }
+
+  if (ctx.method === 'GET' && ctx.subPath === '/outside') {
+    return json(await readOutside(ctx.db, { known: outside.onTheWallsNetwork(ctx.ip) }));
   }
 
   if (ctx.method === 'POST' && ctx.subPath === '/toggle') {
@@ -1703,13 +1716,9 @@ export const map: BurrowModule = {
       method: 'GET',
       path: '/outside',
       scope: 'map:read',
-      handler: async (ctx) => {
+      handler: (ctx) => {
         mine(ctx);
-        const client = await homeAssistant();
-        const at = new Date();
-        const view = outside.outsideView(settings.readSettings(ctx.db), client, mapEntities(ctx.db, true), { known: true }, at);
-        if (!view?.page) throw notFound('the Outside page is off');
-        return { weather: weather.panelWeather(ctx.db, client, at) ?? null, outside: view };
+        return readOutside(ctx.db, { known: true });
       },
     },
     {

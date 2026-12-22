@@ -13,8 +13,10 @@
  * - It draws when something changed, and for the half second a change takes to
  *   fade; there is no loop. The page then moves one finished picture, which a
  *   small computer can do, instead of a stack of blended ones.
- * - A picture that will not load is left out. With no look at all the canvas
- *   stays empty and `ready` stays false: the page keeps the sky and says why.
+ * - A picture that will not load is left out, and asked for again a minute
+ *   later. Until the looks a moment needs are here the last ones stay up, so a
+ *   change never blinks; with no look at all the page is told (`onShown`), and
+ *   keeps the sky and a plain list of the lights.
  */
 import { clamp, lerp, smooth } from './cielo/util.ts';
 
@@ -71,36 +73,46 @@ export function glowStrength(elevation: number, cloud: number): number {
   return lerp(lerp(0.16, 0.34, clamp(cloud, 0, 1)), 1, dark);
 }
 
-type Loaded = { image: HTMLImageElement; ok: boolean };
+type Loaded = { image: HTMLImageElement; state: 'coming' | 'here' | 'failed'; at: number };
 const FADE_MS = 500;
+/** A picture that would not load is asked for again when the scene is next told what to show, this long after. */
+const RETRY_MS = 60_000;
+
+export type HouseSceneOptions = {
+  motion?: boolean;
+  /** Told when the house is on the canvas, and when not one of its looks would load. */
+  onShown?: (shown: boolean) => void;
+};
 
 export class HouseScene {
-  /** True once a look is on the canvas. */
-  ready = false;
+  /** Whether a look is on the canvas; null until the first one is here or none would load. */
+  shown: boolean | null = null;
   private readonly canvas: HTMLCanvasElement;
   private readonly art: HouseArt;
-  private readonly onReady?: () => void;
+  private readonly onShown?: (shown: boolean) => void;
   private readonly pictures = new Map<string, Loaded>();
   private readonly level = new Map<string, number>();
   private mist: { color: string; canvas: HTMLCanvasElement } | null = null;
   private framing: HouseFraming | null = null;
   private ask: HouseAsk | null = null;
-  private shown: { elevation: number; cloud: number; snow: number; fog: number } | null = null;
+  private now: { elevation: number; cloud: number; snow: number; fog: number } | null = null;
   private motion: boolean;
   private raf = 0;
   private last = 0;
   private gone = false;
 
-  constructor(canvas: HTMLCanvasElement, art: HouseArt, options: { motion?: boolean; onReady?: () => void } = {}) {
+  constructor(canvas: HTMLCanvasElement, art: HouseArt, options: HouseSceneOptions = {}) {
     this.canvas = canvas;
     this.art = art;
     this.motion = options.motion ?? true;
-    this.onReady = options.onReady;
+    this.onShown = options.onShown;
   }
 
   frame(framing: HouseFraming): void {
     this.framing = framing;
-    const scale = Math.min(window.devicePixelRatio || 1, 2);
+    // As fine as the screen, but never finer than the picture itself: a large screen would only be made to draw more of the same dots.
+    const [, , wide, high] = framing.crop ?? [0, 0, this.art.width, this.art.height];
+    const scale = Math.min(window.devicePixelRatio || 1, Math.max(1, Math.min(wide / framing.width, high / framing.height)));
     const width = Math.round(framing.width * scale);
     const height = Math.round(framing.height * scale);
     if (this.canvas.width !== width || this.canvas.height !== height) {
@@ -114,11 +126,12 @@ export class HouseScene {
   show(ask: HouseAsk, snap = false): void {
     this.ask = ask;
     this.gather();
-    if (snap || !this.motion || !this.shown || document.hidden) this.settle();
+    if (snap || !this.motion || !this.now || document.hidden) this.settle();
     else if (!this.raf) { this.last = 0; this.raf = requestAnimationFrame(this.step); }
   }
 
   setMotion(on: boolean): void {
+    if (this.motion === on) return;
     this.motion = on;
     if (!on) this.settle();
   }
@@ -143,32 +156,50 @@ export class HouseScene {
   private gather(): void {
     const ask = this.ask;
     if (!ask) return;
-    const set = this.set(ask.snow);
-    const mix = houseMix(ask.elevation, ask.cloud);
-    for (const look of HOUSE_LOOKS) if (mix[look] > 0.01) this.load(set.looks[look]);
-    for (const id of ask.lit) this.load(set.glows[id]?.src);
+    for (const look of this.looks()) this.load(look);
+    for (const id of ask.lit) this.load(this.set(ask.snow).glows[id]?.src);
     if (ask.fog) this.load(this.art.far);
   }
 
   private load(src: string | undefined): void {
-    if (!src || this.pictures.has(src)) return;
+    const before = src ? this.pictures.get(src) : undefined;
+    if (!src || (before && (before.state !== 'failed' || Date.now() - before.at < RETRY_MS))) return;
     const image = new Image();
-    const entry: Loaded = { image, ok: false };
+    const entry: Loaded = { image, state: 'coming', at: Date.now() };
     this.pictures.set(src, entry);
     image.decoding = 'async';
     image.onload = () => {
       if (this.gone) return;
-      entry.ok = true;
+      entry.state = 'here';
       this.draw();
     };
-    // Left out until it is asked for again after a remount; the rest of the house still shows.
-    image.onerror = () => { entry.ok = false; };
+    image.onerror = () => {
+      if (this.gone) return;
+      entry.state = 'failed';
+      entry.at = Date.now();
+      if (!this.shown && this.looks().every((look) => this.pictures.get(look)?.state === 'failed')) this.tell(false);
+    };
     image.src = src;
+  }
+
+  /** The looks this moment is made of. */
+  private looks(): string[] {
+    const { ask } = this;
+    if (!ask) return [];
+    const { looks } = this.set(ask.snow);
+    const mix = houseMix(ask.elevation, ask.cloud);
+    return HOUSE_LOOKS.flatMap((look) => (mix[look] > 0.01 ? looks[look] ?? [] : []));
+  }
+
+  private tell(shown: boolean): void {
+    if (this.shown === shown) return;
+    this.shown = shown;
+    this.onShown?.(shown);
   }
 
   private picture(src: string | undefined): HTMLImageElement | null {
     const entry = src ? this.pictures.get(src) : undefined;
-    return entry?.ok ? entry.image : null;
+    return entry?.state === 'here' ? entry.image : null;
   }
 
   private settle(): void {
@@ -176,7 +207,7 @@ export class HouseScene {
     if (!ask) return;
     if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = 0;
-    this.shown = { elevation: ask.elevation, cloud: ask.cloud, snow: Number(ask.snow), fog: ask.fog?.amount ?? 0 };
+    this.now = { elevation: ask.elevation, cloud: ask.cloud, snow: Number(ask.snow), fog: ask.fog?.amount ?? 0 };
     this.level.clear();
     for (const id of ask.lit) this.level.set(id, 1);
     this.draw();
@@ -184,9 +215,8 @@ export class HouseScene {
 
   private readonly step = (at: number): void => {
     this.raf = 0;
-    const ask = this.ask;
-    const shown = this.shown;
-    if (!ask || !shown || this.gone) return;
+    const { ask, now } = this;
+    if (!ask || !now || this.gone) return;
     const spent = this.last ? Math.min(at - this.last, 100) : 16;
     this.last = at;
     const by = spent / FADE_MS;
@@ -196,10 +226,10 @@ export class HouseScene {
       busy = true;
       return from + Math.sign(to - from) * stride;
     };
-    shown.elevation = near(shown.elevation, ask.elevation, by * Math.max(6, Math.abs(ask.elevation - shown.elevation) * 2));
-    shown.cloud = near(shown.cloud, ask.cloud, by);
-    shown.snow = near(shown.snow, Number(ask.snow), by);
-    shown.fog = near(shown.fog, ask.fog?.amount ?? 0, by);
+    now.elevation = near(now.elevation, ask.elevation, by * Math.max(6, Math.abs(ask.elevation - now.elevation) * 2));
+    now.cloud = near(now.cloud, ask.cloud, by);
+    now.snow = near(now.snow, Number(ask.snow), by);
+    now.fog = near(now.fog, ask.fog?.amount ?? 0, by);
     for (const id of new Set([...this.level.keys(), ...ask.lit])) {
       const next = near(this.level.get(id) ?? 0, ask.lit.has(id) ? 1 : 0, by);
       if (next > 0) this.level.set(id, next); else this.level.delete(id);
@@ -209,9 +239,22 @@ export class HouseScene {
   };
 
   private draw(): void {
-    const { framing, shown, ask } = this;
+    const { framing, now, ask } = this;
     const pen = this.canvas.getContext('2d');
-    if (!framing || !shown || !ask || !pen || !this.canvas.width || this.gone) return;
+    if (!framing || !now || !ask || !pen || !this.canvas.width || this.gone) return;
+
+    const mix = houseMix(now.elevation, now.cloud);
+    const sets: [HousePictures, number][] = this.art.snow
+      ? [[this.art.bare, 1 - now.snow], [this.art.snow, now.snow]]
+      : [[this.art.bare, 1]];
+    const looks = sets.flatMap(([set, share]) => HOUSE_LOOKS.flatMap((look) => {
+      const part = mix[look] * share;
+      const image = part > 0.004 ? this.picture(set.looks[look]) : null;
+      return image ? [{ image, part }] : [];
+    }));
+    const mask = looks[0]?.image;
+    if (!mask) return;
+
     const [cx, cy, cw, ch] = framing.crop ?? [0, 0, this.art.width, this.art.height];
     const scale = Math.max(this.canvas.width / cw, this.canvas.height / ch);
     const left = (this.canvas.width - cw * scale) / 2 - cx * scale;
@@ -223,27 +266,15 @@ export class HouseScene {
     pen.setTransform(scale, 0, 0, scale, left, top);
 
     // The looks, each over the last by its share of what is already down, so the shares come out as asked.
-    const mix = houseMix(shown.elevation, shown.cloud);
-    const sets: [HousePictures, number][] = this.art.snow
-      ? [[this.art.bare, 1 - shown.snow], [this.art.snow, shown.snow]]
-      : [[this.art.bare, 1]];
     let down = 0;
-    let mask: HTMLImageElement | null = null;
-    for (const [set, share] of sets) {
-      for (const look of HOUSE_LOOKS) {
-        const part = mix[look] * share;
-        const image = part > 0.004 ? this.picture(set.looks[look]) : null;
-        if (!image) continue;
-        down += part;
-        pen.globalAlpha = part / down;
-        pen.drawImage(image, 0, 0, this.art.width, this.art.height);
-        mask ??= image;
-      }
+    for (const { image, part } of looks) {
+      down += part;
+      pen.globalAlpha = part / down;
+      pen.drawImage(image, 0, 0, this.art.width, this.art.height);
     }
-    if (!mask) return;
 
     // The lamps, added as light is, then held to the house's own outline.
-    const strength = glowStrength(shown.elevation, shown.cloud);
+    const strength = glowStrength(now.elevation, now.cloud);
     let glowing = false;
     pen.globalCompositeOperation = 'screen';
     for (const [set, share] of sets) {
@@ -257,9 +288,9 @@ export class HouseScene {
         glowing = true;
       }
     }
-    if (shown.fog > 0.004 && ask.fog) {
+    if (now.fog > 0.004 && ask.fog) {
       pen.globalCompositeOperation = 'source-atop';
-      pen.globalAlpha = shown.fog;
+      pen.globalAlpha = now.fog;
       const mist = this.fogged(ask.fog.color);
       if (mist) pen.drawImage(mist, 0, 0, this.art.width, this.art.height);
       else {
@@ -278,8 +309,9 @@ export class HouseScene {
       pen.globalAlpha = 1;
       pen.drawImage(mask, 0, 0, this.art.width, this.art.height);
     }
-    if (!this.ready) { this.ready = true; this.onReady?.(); }
+    this.tell(true);
   }
+
   /** The fog in its own colour, laid out as the picture of distances says; null until that picture is here. */
   private fogged(color: string): HTMLCanvasElement | null {
     const far = this.picture(this.art.far);

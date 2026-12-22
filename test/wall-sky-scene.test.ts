@@ -1,15 +1,18 @@
 /**
  * The living sky and the house in front of it (docs/LIVE-HOUSE.md), with no browser: the numbers they draw
- * from, and when they move, stop, step down and let go, on a stand-in screen whose clock the test steps.
- * How they look is checked by eye in the mockup (design/live-house).
+ * from, where the house lies in a box, and when they move, stop, step down and let go, on a stand-in screen whose
+ * clock the test steps. How they look is checked by eye, on the wall and on a phone.
  */
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, setSystemTime, test } from 'bun:test';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { SKY } from '../client/src/wall/weather/sky.ts';
 import { SkyScene, clockPlace, type SkyAsk, type SkySceneOptions, type SkyState } from '../client/src/wall/outside/sky-scene.ts';
 import { HOUSE_LOOKS, HouseScene, glowStrength, houseMix, type HouseArt, type HouseAsk, type HousePictures } from '../client/src/wall/outside/house-scene.ts';
 import { Falling, type FallingAsk } from '../client/src/wall/outside/falling.ts';
+import { cropHouse, placeHouse, skyAlone, skyOver } from '../client/src/wall/outside/framing.ts';
+import type { House } from '../client/src/wall/outside/house.ts';
+import { OutsidePicture, type PictureAsk } from '../client/src/wall/outside/picture.ts';
 import { RAD, sunEvents, sunPosition } from '../client/src/wall/outside/cielo/astro.ts';
 import { QUALITY } from '../client/src/wall/outside/cielo/renderer.ts';
 import { buildSkyTarget } from '../client/src/wall/outside/cielo/sky-model.ts';
@@ -31,9 +34,22 @@ class Hears {
 
 class Page extends Hears {
   hidden = false;
-  /** How many canvases were made off the page. */
+  /** The graphics chip of the computer it is on, or null for none. */
+  chip: string | null = null;
+  /** How many canvases were made in code. */
   made = 0;
-  createElement(): StandCanvas { this.made++; return new StandCanvas(null); }
+  createElement(): StandCanvas { this.made++; return new StandCanvas(this.chip); }
+}
+
+/** The box a page gives the picture: its canvases from back to front, and what was set on it. */
+class Box {
+  layers: StandCanvas[] = [];
+  readonly set: Record<string, string> = {};
+  readonly style: Record<string, unknown> = {
+    setProperty: (name: string, value: string) => { this.set[name] = value; },
+    removeProperty: (name: string) => { delete this.set[name]; },
+  };
+  append(...canvases: StandCanvas[]): void { for (const canvas of canvases) { canvas.box = this; this.layers.push(canvas); } }
 }
 
 class Picture {
@@ -77,6 +93,8 @@ function glContext(log: Log, chip: string): unknown {
 class StandCanvas extends Hears {
   width = 0;
   height = 0;
+  box: Box | null = null;
+  readonly dataset: Record<string, string> = {};
   readonly log: Log = [];
   private readonly made: unknown;
   /** `chip`: the graphics chip behind WebGL, or null for a computer with none. */
@@ -86,6 +104,8 @@ class StandCanvas extends Hears {
   }
   private readonly pen = penContext(this.log);
   getContext(kind: string): unknown { return kind === '2d' ? this.pen : this.made; }
+  after(canvas: StandCanvas): void { canvas.box = this.box; this.box!.layers.splice(this.box!.layers.indexOf(this) + 1, 0, canvas); }
+  remove(): void { this.box!.layers = this.box!.layers.filter((layer) => layer !== this); this.box = null; }
   count(call: string): number { return this.log.filter((entry) => entry.startsWith(call)).length; }
 }
 
@@ -314,15 +334,15 @@ const NIGHT: HouseAsk = { elevation: -30, cloud: 0.1, snow: false, lit: new Set(
 
 function house(ask: HouseAsk, options: { art?: HouseArt; motion?: boolean } = {}) {
   const canvas = new StandCanvas(null);
-  let ready = 0;
-  const scene = new HouseScene(canvas as unknown as HTMLCanvasElement, options.art ?? ART, { motion: options.motion, onReady: () => { ready++; } });
+  const told: boolean[] = [];
+  const scene = new HouseScene(canvas as unknown as HTMLCanvasElement, options.art ?? ART, { motion: options.motion, onShown: (shown) => { told.push(shown); } });
   scene.frame({ width: 192, height: 108 });
   scene.show(ask);
   const asked = () => Picture.asked.map((picture) => picture.src);
   /** The pictures arrive (or fail), and what is on the canvas afterwards. */
   const arrive = (ok: (src: string) => boolean = () => true) => { for (const picture of Picture.asked.splice(0)) (ok(picture.src) ? picture.onload : picture.onerror)?.(); return last(); };
   const last = () => { const log = canvas.log; return log.slice(log.lastIndexOf('clearRect') + 1).filter((entry) => entry.startsWith('draw:')).map((entry) => entry.slice(5)); };
-  return { scene, canvas, asked, arrive, last, ready: () => ready };
+  return { scene, canvas, asked, arrive, last, told };
 }
 
 describe('the house’s looks', () => {
@@ -356,10 +376,10 @@ describe('the house’s looks', () => {
   });
 
   test('only lights that read on are drawn, held to the outline of the house', () => {
-    const { arrive, ready } = house({ ...NIGHT, lit: new Set(['porch', 'a light with no picture']) });
-    expect(ready()).toBe(0);
+    const { arrive, told } = house({ ...NIGHT, lit: new Set(['porch', 'a light with no picture']) });
+    expect(told).toEqual([]);
     expect(arrive()).toEqual(['bare-night:source-over', 'bare-porch:screen', 'bare-night:destination-in']);
-    expect(ready()).toBe(1);
+    expect(told).toEqual([true]);
   });
 
   test('with snow lying it is the snowy house, lamps and all; with no such pictures, the bare one', () => {
@@ -373,7 +393,47 @@ describe('the house’s looks', () => {
     expect(some.arrive((src) => src !== 'bare-porch')).toEqual(['bare-night:source-over', 'bare-hall:screen', 'bare-night:destination-in']);
     const none = house({ ...NIGHT, lit: new Set(['porch']) });
     expect(none.arrive((src) => src === 'bare-porch')).toEqual([]);
-    expect(none.scene.ready).toBe(false);
+    expect([none.scene.shown, none.told]).toEqual([false, [false]]);
+  });
+
+  test('a picture that would not load is asked for again after a minute, and the page is told when the house is there', () => {
+    const start = Date.now();
+    try {
+      setSystemTime(start);
+      const { scene, asked, arrive, told } = house(NIGHT);
+      arrive(() => false);
+      setSystemTime(start + 59_000);
+      scene.show(NIGHT);
+      expect(asked()).toEqual([]);
+      setSystemTime(start + 60_000);
+      scene.show(NIGHT);
+      expect(asked()).toEqual(['bare-night']);
+      expect(arrive()).toEqual(['bare-night:source-over']);
+      expect(told).toEqual([false, true]);
+    } finally { setSystemTime(); }
+  });
+
+  test('until the next look is here the last one stays up, and a look that never comes takes nothing away', () => {
+    const { scene, asked, arrive, last, told } = house(NIGHT, { motion: false });
+    arrive();
+    scene.show({ ...NIGHT, elevation: 40 });
+    expect(asked()).toEqual(['bare-clear']);
+    expect(last()).toEqual(['bare-night:source-over']);
+    arrive(() => false);
+    expect(last()).toEqual(['bare-night:source-over']);
+    expect(told).toEqual([true]);
+  });
+
+  test('it is drawn as finely as the screen, and never finer than the picture', () => {
+    const { scene, canvas } = house(NIGHT);
+    (window as unknown as { devicePixelRatio: number }).devicePixelRatio = 3;
+    scene.frame({ width: 48, height: 27 });
+    expect([canvas.width, canvas.height]).toEqual([144, 81]);
+    scene.frame({ width: 96, height: 54 });
+    expect([canvas.width, canvas.height]).toEqual([192, 108]);
+    // A box larger than the picture still has a dot for each of its own px.
+    scene.frame({ width: 384, height: 216, crop: [0, 0, 96, 54] });
+    expect([canvas.width, canvas.height]).toEqual([384, 216]);
   });
 
   test('a change fades and then nothing runs; with motion off it is there at once', () => {
@@ -458,6 +518,132 @@ describe('what falls in front', () => {
   });
 });
 
+// ------------------------------------------------------------------ the three together
+
+const HOUSE: House = {
+  ...ART, horizon: 30,
+  lights: { porch: { name: 'Porch', spot: [100, 60, 10, 10] }, hall: { name: 'Hall', spot: [80, 50, 10, 8] } },
+  places: { door: { at: [105, 70], tag: [100, 80] } },
+};
+
+describe('where the house lies', () => {
+  test('the whole picture on the wall is px for px, with the sky drawn a little past its horizon', () => {
+    const placed = placeHouse(HOUSE, 192, 108);
+    expect([placed.scale, placed.left, placed.top, placed.strip]).toEqual([1, 0, 0, 64]);
+    expect(placed.put([105, 70])).toEqual([105, 70]);
+    expect(skyOver(placed)).toMatchObject({ width: 192, height: 64, horizon: 34 });
+    expect(skyAlone(390, 844)).toMatchObject({ width: 390, height: 844 });
+  });
+
+  test('a part of it covers the box from its middle, and every point keeps its place in it', () => {
+    const { put, scale, strip } = placeHouse(HOUSE, 200, 100, [50, 20, 100, 60]);
+    expect(scale).toBe(2);
+    expect(put([100, 50])).toEqual([100, 50]);
+    expect(put([50, 25])).toEqual([0, 0]);
+    // The horizon is ten px down the picture's part: 20 px less the ten cut off above it.
+    expect(strip).toBe(10 + 34);
+    // A crop from under the horizon has only the mist's own strip, never less than nothing.
+    expect(placeHouse(HOUSE, 200, 100, [50, 48, 100, 50]).strip).toBe(34);
+  });
+
+  test('on every screen the part shown stays inside the picture, with its lamps, its lowest label and some sky in it', () => {
+    const sample = JSON.parse(readFileSync(join(here, 'client/public/house/sample/house.json'), 'utf8')) as House;
+    for (const [width, height, zoom] of [[280, 300, 0.887], [390, 460, 0.887], [430, 507, 0.887], [844, 300, 0.887], [919, 560, 0.887], [920, 476, 0.78], [1280, 560, 0.955], [1920, 756, 1], [2560, 1008, 1]] as const) {
+      const [x, y, wide, high] = cropHouse(sample, width, height, zoom);
+      const said = `${width}x${height}`;
+      expect(x >= 0 && y >= 0 && x + wide <= sample.width + 1 && y + high <= sample.height + 1, `${said} inside`).toBe(true);
+      expect(wide / high, `${said} shape`).toBeCloseTo(width / height, 1);
+      const placed = placeHouse(sample, width, height, [x, y, wide, high]);
+      expect(placed.strip, `${said} sky`).toBeGreaterThan(34);
+      expect(Math.max(...Object.values(sample.places).map(({ tag }) => placed.put(tag)[1])), `${said} lowest label`).toBeLessThan(height);
+      const middles = Object.values(sample.lights).map(({ spot: [a, b, w, h] }) => placed.put([a + w / 2, b + h / 2]));
+      const seen = middles.filter(([a, b]) => a >= 0 && a <= width && b >= 0 && b <= height).length;
+      // A narrow phone cuts the lamps at the sides; they are listed under the picture there.
+      expect(seen, `${said} lamps`).toBeGreaterThanOrEqual(width >= 920 ? middles.length : middles.length / 2);
+    }
+  });
+
+  test('a house with no lamps is shown from its middle', () => {
+    expect(cropHouse({ ...HOUSE, lights: {}, places: {} }, 54, 108, 1)).toEqual([69, 0, 54, 108]);
+  });
+});
+
+describe('the sky, the house and the weather as one picture', () => {
+  const ASK: PictureAsk = { width: 192, height: 108, house: HOUSE, sky: { ...CLEAR, cond: 'snowy' }, snow: true, lit: ['porch'], motion: false };
+  const picture = (ask: PictureAsk = ASK) => {
+    const box = new Box();
+    const told: boolean[] = [];
+    const made = new OutsidePicture(box as unknown as HTMLElement, { quality: 'auto', offsetMinutes: -300, onHouse: (shown) => { told.push(shown); } });
+    made.show(ask);
+    const arrive = (ok: boolean) => { for (const image of Picture.asked.splice(0)) (ok ? image.onload : image.onerror)?.(); };
+    const calls = () => box.layers.map(({ log }) => log.length);
+    return { box, told, made, arrive, calls, names: () => box.layers.map(({ dataset }) => dataset.layer) };
+  };
+
+  test('three canvases: the sky at the back, the house, and what falls in front of both', () => {
+    const { box, told, made, arrive, names } = picture();
+    expect(names()).toEqual(['sky', 'house', 'falling']);
+    expect(told).toEqual([]);
+    arrive(true);
+    expect(told).toEqual([true]);
+    // Another house takes the place of the first, and is asked for on its own.
+    const first = box.layers[1]!;
+    made.show({ ...ASK, house: { ...HOUSE, bare: set('other'), snow: undefined } });
+    expect([names(), box.layers[1] === first, first.width]).toEqual([['sky', 'house', 'falling'], false, 0]);
+    expect(Picture.asked.map(({ src }) => src)).toEqual(expect.arrayContaining(['other-porch']));
+    made.show({ ...ASK, house: null });
+    expect(names()).toEqual(['sky', 'falling']);
+    made.dispose();
+    expect([box.layers, box.set]).toEqual([[], {}]);
+  });
+
+  test('the sky keeps to its strip while the house is on its way, and fills the box when it cannot be had', () => {
+    page.chip = 'V3D 7.1';
+    const { box, told, arrive } = picture();
+    const tall = () => box.layers[0]!.height / box.layers[0]!.width;
+    expect(box.set['--sky']).toBe('64px');
+    expect(tall()).toBeCloseTo(64 / 192, 1);
+    arrive(false);
+    expect([box.set['--sky'], told]).toEqual(['100%', [false]]);
+    expect(tall()).toBeCloseTo(108 / 192, 1);
+    expect(picture({ ...ASK, house: null }).box.set['--sky']).toBe('100%');
+  });
+
+  test('asked for what it already shows it does nothing, and a sky some seconds on is the same sky', () => {
+    const { made, arrive, calls } = picture();
+    arrive(true);
+    const before = calls();
+    made.show({ ...ASK, lit: ['porch'], sky: { ...ASK.sky } });
+    made.show({ ...ASK, sky: { ...ASK.sky, at: NOON + 20_000 } });
+    expect(calls()).toEqual(before);
+    made.show({ ...ASK, sky: { ...ASK.sky, at: NOON + 90_000 } });
+    expect(calls()[1]).toBeGreaterThan(before[1]!);
+  });
+
+  test('a still picture has its snow too, and nothing runs on', () => {
+    const { box, made, arrive } = picture();
+    arrive(true);
+    expect(box.layers[2]!.count('draw:canvas')).toBeGreaterThan(0);
+    expect(frames.size).toBe(0);
+    made.show({ ...ASK, sky: CLEAR });
+    expect(box.layers[2]!.log.at(-1)).toBe('clearRect');
+    expect(frames.size).toBe(0);
+  });
+
+  test('one clock moves the sky and what falls, and both stop when motion does', () => {
+    page.chip = 'V3D 7.1';
+    const { box, made } = picture({ ...ASK, motion: true });
+    const fallen = () => box.layers[2]!.count('clearRect');
+    const before = fallen();
+    pass(1_000);
+    expect(fallen()).toBeGreaterThan(before + 5);
+    made.show({ ...ASK, motion: false });
+    const held = fallen();
+    pass(1_000);
+    expect([fallen(), frames.size]).toEqual([held, 0]);
+  });
+});
+
 // ------------------------------------------------------------------ what ships
 
 describe('what ships with it', () => {
@@ -486,7 +672,7 @@ describe('what ships with it', () => {
     expect(readFileSync(join(folder, 'NOTICE.md'), 'utf8')).toContain('a409979b90d82b6732579660c5cedca7bf634ca4');
     const code = readdirSync(folder).filter((file) => file.endsWith('.ts'));
     expect(code.length).toBeGreaterThan(4);
-    for (const file of [...code, '../sky-scene.ts', '../house-scene.ts', '../falling.ts']) {
+    for (const file of [...code, '../sky-scene.ts', '../house-scene.ts', '../falling.ts', '../framing.ts', '../picture.ts']) {
       const reach = readFileSync(join(folder, file), 'utf8').match(/https?:\/\/|\bfetch\(|XMLHttpRequest|WebSocket|import\(|sendBeacon/);
       expect(`${file}: ${reach?.[0] ?? 'nothing'}`).toBe(`${file}: nothing`);
     }

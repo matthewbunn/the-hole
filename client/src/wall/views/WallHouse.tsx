@@ -233,7 +233,17 @@ const NEXT_TRACK = (
   </svg>
 );
 
-export function WallHouse({ panel, panelAsked, answer, onHome }: { panel: WallPanel; panelAsked: number; answer?: WallViewHostProps['houseAnswer']; onHome: () => void }) {
+/** THE HOUSE's pages, once Outside is on. */
+const HOUSE_PAGES = [{ id: 'map', label: 'MAP' }, { id: 'outside', label: 'OUTSIDE' }] as const;
+
+export function WallHouse({ panel, panelAsked, answer, onHome, onOutside }: {
+  panel: WallPanel;
+  panelAsked: number;
+  answer?: WallViewHostProps['houseAnswer'];
+  onHome: () => void;
+  /** Turn to THE HOUSE's other page; left out while there is none. */
+  onOutside?: () => void;
+}) {
   const [state, setState] = useState<MapPanelBlock | null>(() => panelMapStateFromBlock(panel.blocks.map) ?? null);
   const [busy, setBusy] = useState<Set<string>>(new Set());
   const [lost, setLost] = useState('');
@@ -258,7 +268,9 @@ export function WallHouse({ panel, panelAsked, answer, onHome }: { panel: WallPa
   const leavingNow = useRef(false);
   const [castShown, setCastShown] = useState<WallMapCast | null>(null);
   const castTimer = useRef<number | null>(null);
-  const { ink, round, replay, leave } = useWallMapInk(onHome);
+  // Where Home, Escape or the other page leads once the ink has wiped.
+  const next = useRef(onHome);
+  const { ink, round, replay, leave } = useWallMapInk(() => next.current());
   const [map] = useState(() => createWallHouseMap({
     read: api.panelMapState,
     setState,
@@ -495,13 +507,18 @@ export function WallHouse({ panel, panelAsked, answer, onHome }: { panel: WallPa
   }
 
   // Leaving closes any open card first, so nothing stands over the ink while it wipes, and refuses every press after it.
-  function leaveHome() {
+  function leaveFor(where: () => void) {
+    if (!leavingNow.current) next.current = where;
     leavingNow.current = true;
     closeCard();
     leave();
   }
+  const leaveHome = () => leaveFor(onHome);
 
-  const bar = <WallViewBar door="house" onHome={leaveHome} />;
+  const bar = (
+    <WallViewBar door="house" onHome={leaveHome}
+      {...(onOutside && { pages: HOUSE_PAGES, page: 'map', onPage: (id: string) => { if (id === 'outside') leaveFor(onOutside); } })} />
+  );
   if (!state) {
     // With no map to show, a read that failed is the news: the house could not be reached, not that the Map is absent.
     return (
