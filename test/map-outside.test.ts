@@ -509,6 +509,24 @@ describe('at the wall and signed in', () => {
     } finally { a.db.close(); }
   });
 
+  test('the wall reads its open page by a route of its own: the same house, and labels only for its own network', async () => {
+    named({ labels: [{ place: 'garage', name: 'Garage door', entity: 'cover.garage_door' }] });
+    const a = app();
+    const read = (init: Parameters<typeof get>[2] = {}) => get(a, '/api/panel/m/map/outside', init);
+    try {
+      expect((await read()).status).toBe(404);
+      // The resting screen alone has no page to read.
+      saveSettings(a.db, { outside_rest: true });
+      expect((await read()).status).toBe(404);
+      saveSettings(a.db, { outside_page: true });
+      const answer = await (await read()).json();
+      expect(answer).toEqual({ weather: null, outside: (await (await get(a, '/api/panel')).json()).blocks.map.outside });
+      expect(answer.outside.labels).toEqual([{ place: 'garage', name: 'Garage door', value: 'Can’t tell', unit: null, tone: 'unknown' }]);
+      expect((await (await read({ ip: '192.0.2.99' })).json()).outside.labels).toEqual([]);
+      expect((await read({ headers: { 'x-forwarded-for': WALL } })).status).toBe(404);
+    } finally { a.db.close(); }
+  });
+
   test('the demo house has all of it, from memory: nothing is written', async () => {
     process.env.BURROW_DEMO_MODE = 'on';
     process.env.BURROW_OUTSIDE = 'page';

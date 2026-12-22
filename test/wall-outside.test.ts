@@ -4,41 +4,18 @@
  * and the labels. Every name, place and reading here is made up.
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import type { MapOutside, MapOutsideHour, MapWeather } from '../client/src/api.ts';
+import type { MapOutside, MapWeather } from '../client/src/api.ts';
 import { setHouseTimeZone } from '../client/src/wall/home/header.ts';
 import type { House } from '../client/src/wall/outside/house.ts';
 import {
   dateWords, daySaid, dayWord, houseOffset, litWords, outsideFacts, outsideLabels, outsideLamps, outsideNews, placedLabels, skyFor, spanWords, timeWords, unheard, warmth,
   weekOf, wetDay, whenWords, type OutsidePick,
 } from '../client/src/wall/outside/outside.ts';
+import { ago, HOUR, hour, MIN, NOW, outside, weather, ZONE } from './fixtures/outside.ts';
 
-const MIN = 60_000;
-const HOUR = 60 * MIN;
-/** Ten to five on a December afternoon in the house (America/New_York), dusk. */
-const NOW = new Date('2026-12-22T21:50:00Z');
-const ago = (ms: number) => new Date(NOW.getTime() - ms).toISOString();
-
-beforeAll(() => { setHouseTimeZone('America/New_York'); });
+beforeAll(() => { setHouseTimeZone(ZONE); });
 afterAll(() => { setHouseTimeZone(null); });
 
-const weather = (over: Partial<MapWeather> = {}, now: Partial<NonNullable<MapWeather['now']>> = {}): MapWeather => ({
-  now: { condition: 'partlycloudy', temperature: 31, unit: '°F', observed_at: ago(5 * MIN), stale: false, ...now },
-  forecast: [
-    { day: '2026-12-21', condition: 'sunny', high: 40, low: 20 },
-    ...['snowy', 'sunny', 'rainy', 'cloudy', 'cloudy', 'cloudy', 'cloudy', 'cloudy'].map((condition, i) => ({ day: `2026-12-${22 + i}`, condition, high: 33 + i, low: 17 + i })),
-  ],
-  forecast_at: ago(20 * MIN),
-  ...over,
-});
-const hour = (i: number, over: Partial<MapOutsideHour> = {}): MapOutsideHour =>
-  ({ at: new Date(Date.parse('2026-12-22T21:00:00Z') + i * HOUR).toISOString(), condition: 'cloudy', temperature: 30 - i, chance: 10 * i, wind: 9, bearing: 200, humidity: 70, ...over });
-const outside = (over: Partial<MapOutside> = {}): MapOutside => ({
-  page: true, board: false, rest: false, motion: true, quality: 'auto', sample: false, connected: true, place: { lat: 41, lon: -74 },
-  sun: { up: false, rising: '2026-12-23T12:18:00Z', setting: '2026-12-23T21:34:00Z' },
-  hours: Array.from({ length: 25 }, (_, i) => hour(i)), hours_at: ago(10 * MIN), chances: { '2026-12-22': 90, '2026-12-24': 0 },
-  air: { feels: 24, humidity: 61, wind: 8.4, wind_unit: 'mph', bearing: 292, pressure: 30.12, pressure_unit: 'inHg', uv: 1.2, cloud: 40 },
-  snow: false, house: null, lights: {}, labels: [], ...over,
-});
 const at = (iso: string): OutsidePick => ({ kind: 'hour', at: Date.parse(iso) });
 const news = (w: MapWeather | undefined, o = outside(), pick: OutsidePick = null, now = NOW) => outsideNews(w, o, now, pick);
 
@@ -86,7 +63,7 @@ describe('now', () => {
 describe('a picked moment', () => {
   test('an hour: its own sky, the temperature on the way to the next, and the day it falls in', () => {
     const picked = news(weather(), outside(), at('2026-12-23T08:30:00Z'));
-    expect(picked.shown).toMatchObject({ kind: 'hour', at: Date.parse('2026-12-23T08:30:00Z'), cond: 'cloudy', temp: 18.5, feels: null, wet: 110, wind: 9, humidity: 70, day: { day: '2026-12-23' } });
+    expect(picked.shown).toMatchObject({ kind: 'hour', at: Date.parse('2026-12-23T08:30:00Z'), cond: 'cloudy', temp: 18.5, feels: null, wet: 44, wind: 9, humidity: 70, day: { day: '2026-12-23' } });
     expect(whenWords(picked.shown, NOW)).toBe('Tomorrow, 3:30 AM');
     expect(whenWords(news(weather(), outside(), at('2026-12-23T02:00:00Z')).shown, NOW)).toBe('9 PM');
   });
@@ -167,7 +144,7 @@ describe('numbers and their units', () => {
     expect([houseOffset(NOW.getTime()), houseOffset(Date.parse('2026-07-04T03:00:00Z'))]).toEqual([-300, -240]);
     setHouseTimeZone('Asia/Kolkata');
     expect(houseOffset(NOW.getTime())).toBe(330);
-    setHouseTimeZone('America/New_York');
+    setHouseTimeZone(ZONE);
   });
 });
 

@@ -63,10 +63,10 @@ describe('where things lie', () => {
     expect(curveOf(day())).toMatchObject({ night: [], sun: [] });
   });
 
-  test('a chance of rain is a bar as tall as it is likely, and each wet spell says its highest number once', () => {
-    const wet: Record<number, number> = { 2: 20, 3: 55, 4: 80, 5: 40, 12: SAY_WET - 1, 18: SAY_WET, 20: 0 };
+  test('a chance of rain is a bar as tall as it is likely, a slight one is none, and each wet spell says its highest number once', () => {
+    const wet: Record<number, number> = { 2: 20, 3: 55, 4: 80, 5: 40, 12: SAY_WET - 1, 18: SAY_WET, 20: 0, 21: 14, 22: 15 };
     const curve = curveOf(day((i) => ({ wet: wet[i] ?? null })));
-    expect(curve.bars.map(({ wet: chance, say }) => [chance, say])).toEqual([[20, false], [55, false], [80, true], [40, false], [29, false], [30, true]]);
+    expect(curve.bars.map(({ wet: chance, say }) => [chance, say])).toEqual([[20, false], [55, false], [80, true], [40, false], [29, false], [30, true], [15, false]]);
     for (const bar of curve.bars) {
       expect(bar.y + bar.height).toBe(BOX.floor);
       expect(bar.height).toBeCloseTo((bar.wet / 100) * BOX.rain, 6);

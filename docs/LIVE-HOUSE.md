@@ -5,17 +5,21 @@ Assistant reports, the windows light up with the real lights, and labels beside 
 the car and the lights are doing. Touch a window or its label to switch that light. Drag along the forecast to
 see the house in tonight's snow.
 
-![The Outside page, from the mockup, with a made-up house](screenshots/outside-mockup.jpg)
+![The Outside page on the kitchen wall, with the made-up house](screenshots/outside.jpg)
+
+| The forecast, dragged to midnight | On a phone |
+|---|---|
+| ![The same house in snow at night, in a dashed gold frame](screenshots/outside-forecast.jpg) | <img alt="The picture, the hours and the doors in one column" src="screenshots/outside-phone.jpg" width="240"> |
 
 ## Where it stands
 
 | Part | State |
 |---|---|
-| Living sky, house pictures, lamps, fog, falling rain and snow | Done, tested |
-| Made-up house to show it with | Done |
+| Kitchen wall: the page, the sky behind the home board, the resting screen, the switches in the settings | Done, tested |
+| Phones, tablets and computers: a tab beside the Map | Done, tested |
 | Server: hours ahead, sun times, lamps, labels, settings, your own pictures | Done, tested |
-| Mockup of every screen | Done, **waiting for the owner's yes** |
-| The screens in the app (React) | After the yes (AGENTS.md, section 4) |
+| Made-up house to show it with | Done |
+| Pictures of your own house | [Yours to add](#your-own-house) |
 | Speed on the wall's own Raspberry Pi | Not measured. It can only be measured there |
 
 It joins two handoffs, because the owner saw that they are one feature: the photorealistic house
@@ -28,12 +32,25 @@ All of them are off until someone turns them on, in the wall's settings menu or 
 
 | Place | `BURROW_OUTSIDE` | What it shows |
 |---|---|---|
-| **Outside page** | `page` | A second page behind THE HOUSE door, also opened by touching the weather at the top of the wall. On phones and computers it is a tab beside the Map. |
+| **Outside page** | `page` | A second page behind THE HOUSE door, also opened by touching the weather at the top of the wall. On phones and computers it is a tab beside the Map (`/map?view=outside`). |
 | **Behind the home board** | `board` | Only the sky, behind dark glass, so every card and the words at the top stay readable. It takes no touches. |
-| **Resting screen** | `rest` | The house, a large clock and the forecast, in place of The Daily newspaper. The newspaper stays the default. |
+| **Resting screen** | `rest` | The house, a large clock and the forecast, in place of The Daily newspaper and at the same quiet moments. The newspaper stays the default. |
 
 `BURROW_OUTSIDE=page,rest` turns on two of them. Moving weather and picture quality have their own switches in the
 settings menu. While all three are off, the wall is told nothing about any of this and asks the house for nothing.
+
+## What a touch does
+
+| Touch | What happens |
+|---|---|
+| A window or a lamp in the picture, or a light's label | That light switches. On a phone the lights are buttons under the picture |
+| **Lights**, on the wall | Every light as a list |
+| Drag along the hours | The house, the sky and the numbers show that hour |
+| A day | That day at noon |
+| **Back to now** | The house as it is |
+| The resting screen | The home board comes back, as it does from the newspaper. On the forecast, the Outside page opens instead |
+
+Doors, locks, the car and the meter are only read. No touch on this page can open or unlock anything.
 
 ## Set it up
 
@@ -121,7 +138,8 @@ what is where, in the picture's own px. The made-up house has [the full file](..
 | What happened | What is shown |
 |---|---|
 | The reading is more than two hours old | The last one with its age, a plain sky by the clock, no rain or snow |
-| The house does not answer | The same, and "Can't tell" on every light and label. The forecast stays until it is two hours old |
+| The house does not answer for 20 seconds | "Can't tell" on every light and label. The weather and the forecast stay until they are two hours old |
+| A light does not switch | It goes back to what it was, with the house's own reason |
 | One light cannot be read | That window is dark and its label says "Can't tell", never "Off" |
 | The weather source has no hours | The seven days, and one line where the curve would be |
 | No weather source | A plain sky by the clock, and where to name one |
@@ -149,9 +167,11 @@ keeps this in memory; nothing is stored, and a restart forgets it.
 flowchart LR
   HA[Home Assistant] --> S["server: outside.ts, outside-house.ts"]
   F["house.local.json, house/"] --> S
-  S -- "blocks.map.outside" --> W["outside.ts: words and numbers"]
-  W --> P["page, resting screen, phone, computer"]
-  W --> C["sky-scene, house-scene, falling"]
+  S -- "every 4 s while a page is open" --> L["live.ts: the lights, and what is no longer known"]
+  S -- "blocks.map.outside, with the wall's board" --> W["outside.ts: words and numbers"]
+  L --> W
+  W --> P["page, resting screen, home board, phone, computer"]
+  W --> C["picture.ts: sky, house, falling"]
   C --> P
 ```
 
@@ -159,23 +179,26 @@ flowchart LR
 |---|---|
 | `server/modules/map/outside.ts` | What the screens are told: hours, sun, air, snow on the ground, lamps, labels |
 | `server/modules/map/outside-house.ts` | The two files above, checked, and an entity's state in plain words |
-| `client/src/wall/outside/outside.ts` | One moment, the curve's hours, the days, lamps and labels, on the wall's own clock |
-| `client/src/wall/outside/hours-curve.ts` | The forecast curve as numbers, and the moment a finger on it means |
-| `client/src/wall/outside/sky-scene.ts` | When the sky is drawn: its pace, stopping while hidden, stepping down on a slow computer, a painted sky with no WebGL |
-| `client/src/wall/outside/house-scene.ts` | Mixes the four looks by the sun's height and the clouds, adds each lit lamp, lays fog by distance |
-| `client/src/wall/outside/falling.ts` | Rain, snow and hail in front of the house, on the sky's clock |
-| `client/src/wall/outside/cielo/` | The borrowed sky: sun and moon, weather to light, shader. [Where it came from](../client/src/wall/outside/cielo/NOTICE.md) |
+| **`client/src/wall/outside/`** | |
+| `outside.ts` | One moment, the curve's hours, the days, lamps and labels, on the wall's own clock |
+| `live.ts` | An open page's reads and light switches, and when the house counts as lost |
+| `hours-curve.ts`, `HoursStrip.tsx` | The forecast curve as numbers, and the strip a finger moves along |
+| `picture.ts`, `framing.ts` | The three canvases as one thing, and where a point of the house lands on the screen |
+| `sky-scene.ts` | When the sky is drawn: its pace, stopping while hidden, stepping down on a slow computer, a painted sky with no WebGL |
+| `house-scene.ts` | Mixes the four looks by the sun's height and the clouds, adds each lit lamp, lays fog by distance |
+| `falling.ts` | Rain, snow and hail in front of the house, on the sky's clock |
+| `cielo/` | The borrowed sky: sun and moon, weather to light, shader. [Where it came from](../client/src/wall/outside/cielo/NOTICE.md) |
+| `OutsidePage.tsx`, `OutsideRest.tsx`, `OutsideBoardSky.tsx` | The three places on the wall |
+| **`client/src/screens/`** | |
+| `Outside.tsx`, `MapDoor.tsx` | The page on phones and computers, and its two tabs |
 
-There is one loop, the sky's. The house is drawn only when something changes.
+There is one loop, the sky's. The house is drawn only when something changes, and nothing is drawn while nobody can
+see it.
 
 ```bash
-bun test test/map-outside.test.ts test/wall-outside.test.ts test/wall-sky-scene.test.ts test/wall-hours-curve.test.ts
-bun run build                          # the mockup borrows the built stylesheet
-bun design/live-house/build.ts         # writes var/live-house-mockup.html
+bun test test/map-outside.test.ts test/wall-outside.test.ts test/wall-sky-scene.test.ts test/wall-hours-curve.test.ts \
+  test/outside-live.test.ts test/outside-wall.test.tsx test/outside-portal.test.tsx
 ```
-
-The mockup also needs two pieces of the running demo wall, its home board and its settings menu, saved as
-`board.html` and `settings.html` in `var/live-house-snap/`.
 
 The made-up house was modelled for this and rendered with Blender, with models and textures from
 [Poly Haven](https://polyhaven.com) (CC0).
