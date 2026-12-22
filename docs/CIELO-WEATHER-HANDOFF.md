@@ -1,5 +1,7 @@
 # Cielo weather integration for Hearth
 
+> Joined with the photo-style house (PR #14) into one feature. Where it stands now: [LIVE-HOUSE.md](LIVE-HOUSE.md).
+
 Status: **planning handoff / draft PR**. As of 2026-12-22, the investigation is complete enough to begin design and implementation; no Cielo code has been imported, no runtime behavior has changed, and no tests or hardware benchmarks have been run. Continue on this branch rather than treating the feature as finished.
 
 ## Objective

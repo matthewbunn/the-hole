@@ -1,5 +1,7 @@
 # Live House View — implementation handoff
 
+> Joined with the weather sky (PR #15) into one feature. Where it stands now: [LIVE-HOUSE.md](LIVE-HOUSE.md).
+
 **Status:** Proposed; repository architecture reviewed, implementation not started. This document captures the design direction agreed in principle during the initial conversation and the work to be taken over by Claude Code. Do not interpret any proposed capability as already implemented or installed.
 
 ## Goal

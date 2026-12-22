@@ -1,0 +1,166 @@
+/* ============================================================
+   OUTSIDE: the photo-style house under the living sky, on the
+   wall (docs/LIVE-HOUSE.md).
+   One scene, three places: THE HOUSE door's second page, behind
+   the home board, and the resting screen.
+
+   The scene is light, not interface, and never takes a finger.
+   Everything read or touched sits on a dark panel of the ground's
+   own colour, so words keep their contrast over snow at noon and
+   over a black night alike: the panels take the --on-* inks.
+   Tokens only, no colour changes over time, no word under 20 px,
+   nothing to touch under 64 px, nothing scrolls.
+   ============================================================ */
+
+/* ---------- the scene: sky, house, what falls ---------- */
+.wall-scene { position: absolute; inset: 0; overflow: clip; pointer-events: none; background-color: var(--bg-2); background-size: 100% 100%; }
+.wall-scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wall-scene canvas[hidden] { display: none; }
+
+/* ---------- the page ---------- */
+.wall-outside { position: absolute; inset: 0; color: var(--on-bg); font-family: var(--wall-serif); font-variant-numeric: lining-nums; }
+.wall-outside :where(p, h1, h2, ol) { margin: 0; padding: 0; list-style: none; }
+.wall-outside-shade {
+  position: absolute; left: 0; right: 0; top: 0; height: 200px; pointer-events: none;
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--bg-2) 88%, transparent), color-mix(in srgb, var(--bg-2) 72%, transparent) 48%, transparent);
+}
+.wall-outside-bar { position: absolute; left: 24px; right: 24px; top: 12px; height: 76px; display: flex; align-items: center; gap: 28px; }
+.wall-outside-bar::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -9px; height: 2px;
+  background-image: linear-gradient(90deg, transparent, var(--line) 12%, var(--line) 88%, transparent);
+}
+.wall-outside-bar button {
+  height: 72px; padding: 0 26px; display: flex; align-items: center; justify-content: center; gap: 14px;
+  border: 2px solid var(--line); border-radius: 14px; background-color: var(--bg-2); color: var(--on-bg);
+  font: 600 28px/1 var(--wall-serif); letter-spacing: .1em; cursor: pointer;
+}
+.wall-outside-bar button svg { width: 40px; height: 40px; }
+.wall-outside-bar button[aria-pressed="true"] { border-width: 4px; border-color: var(--on-accent); }
+.wall-outside-bar button[aria-pressed="true"] span { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 7px; }
+.wall-outside-bar h1 { font-size: 40px; font-weight: 600; letter-spacing: .28em; color: var(--on-accent); white-space: nowrap; }
+.wall-outside-bar nav { display: flex; gap: 14px; margin-left: 12px; }
+.wall-outside-when { margin-left: auto; display: flex; align-items: baseline; gap: 22px; white-space: nowrap; }
+.wall-outside-when span { font-size: 28px; color: var(--on-bg-2); }
+.wall-outside-when b { font-size: 60px; line-height: 1; font-weight: 400; font-variant-numeric: lining-nums tabular-nums; }
+.wall-outside-when b small { font-size: 27px; margin-left: 6px; color: var(--on-accent); letter-spacing: .06em; }
+.wall-outside :is(button):focus-visible { outline: 3px solid var(--on-accent); outline-offset: 3px; }
+
+.wall-outside-panel {
+  position: absolute; border: 2px solid var(--line); border-radius: 16px;
+  background-color: color-mix(in srgb, var(--bg-2) 86%, transparent);
+  box-shadow: 0 0 0 7px var(--wall-shade-1), 0 16px 34px var(--wall-shade-2);
+}
+.wall-outside-k { font-size: 21px; font-weight: 600; letter-spacing: .24em; text-transform: uppercase; color: var(--on-accent); white-space: nowrap; }
+
+/* ---------- now, or the hour picked ---------- */
+.wall-outside-now { left: 40px; top: 118px; width: 444px; padding: 20px 26px 24px; }
+.wall-outside-now[data-kind="forecast"] { border-style: dashed; border-width: 3px; border-color: var(--on-accent); }
+.wall-outside-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.wall-outside-tag { padding: 3px 12px; border: 2px dashed var(--on-bg-3); border-radius: 999px; font-size: 20px; font-style: italic; color: var(--on-bg-2); white-space: nowrap; }
+.wall-outside-big { display: flex; align-items: center; gap: 14px; margin-top: 8px; }
+.wall-outside-big img { width: 124px; height: 124px; flex: none; }
+.wall-outside-big b { font-size: 138px; line-height: 1; font-weight: 500; letter-spacing: -.02em; }
+.wall-outside-word { font-size: 40px; line-height: 1.15; margin-top: 2px !important; }
+.wall-outside-span { font-size: 26px; color: var(--on-bg-2); margin-top: 4px !important; }
+.wall-outside-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; margin-top: 14px !important; }
+.wall-outside-facts > div { padding: 9px 0 8px; border-top: 1.5px solid color-mix(in srgb, var(--line) 45%, transparent); min-width: 0; }
+.wall-outside-facts dt { font-size: 20px; color: var(--on-bg-3); }
+.wall-outside-facts dd { margin: 0; font-size: 28px; line-height: 1.2; white-space: nowrap; overflow: clip; text-overflow: ellipsis; }
+.wall-outside-back {
+  width: 100%; height: 76px; margin-top: 16px; border: 0; border-radius: 12px; cursor: pointer;
+  background-color: var(--surface); color: var(--ink); font: 700 28px/1 var(--wall-serif);
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+}
+.wall-outside-back svg { width: 34px; height: 34px; }
+.wall-outside-note { display: flex; gap: 14px; align-items: flex-start; margin-top: 14px !important; font-size: 24px; line-height: 1.3; color: var(--on-bg-2); }
+.wall-outside-note svg { flex: none; width: 34px; height: 34px; margin-top: 1px; color: var(--on-accent); }
+
+/* ---------- the lights ---------- */
+.wall-outside-lights { right: 40px; top: 118px; width: 364px; padding: 14px 10px 4px; }
+.wall-outside-lights .wall-outside-head { padding: 0 14px 8px; }
+.wall-outside-count { font-size: 22px; color: var(--on-bg-2); }
+.wall-outside-light {
+  width: 100%; height: 64px; padding: 0 10px; display: flex; align-items: center; gap: 12px;
+  border: 0; border-top: 1.5px solid color-mix(in srgb, var(--line) 40%, transparent); background: none; color: var(--on-bg);
+  font: 400 26px/1 var(--wall-serif); text-align: left; cursor: pointer;
+}
+.wall-outside-light svg { flex: none; width: 40px; height: 40px; color: var(--on-bg-3); }
+.wall-outside-light span { flex: 1; min-width: 0; white-space: nowrap; overflow: clip; text-overflow: ellipsis; }
+.wall-outside-light em { font-style: normal; font-size: 23px; color: var(--on-bg-3); white-space: nowrap; }
+.wall-outside-light[data-state="on"] svg { color: var(--on-accent); }
+.wall-outside-light[data-state="on"] em { color: var(--on-accent); font-weight: 700; }
+.wall-outside-light[data-state="unknown"] em { font-style: italic; }
+.wall-outside-light:disabled { cursor: default; }
+.wall-outside-hint { padding: 3px 14px 4px !important; font-size: 20px; line-height: 1.3; font-style: italic; color: var(--on-bg-3); }
+
+/* A window or a lamp in the picture is its own switch: the box is as big as the light, never under 64 px. */
+.wall-outside-spot { position: absolute; padding: 0; border: 0; border-radius: 10px; background: none; cursor: pointer; display: grid; place-items: center; }
+.wall-outside-spot i {
+  width: 44px; height: 44px; border-radius: 50%; border: 2px dashed var(--on-accent); display: grid; place-items: center;
+  background-color: color-mix(in srgb, var(--bg-2) 88%, transparent); color: var(--on-bg); font: 700 26px/1 var(--wall-serif);
+}
+
+/* ---------- the hours and the days ---------- */
+.wall-outside-ahead { left: 40px; right: 40px; bottom: 26px; height: 312px; padding: 14px 6px 10px; }
+.wall-outside-hours { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; height: 160px; }
+.wall-outside-hour {
+  position: relative; min-width: 0; height: 160px; padding: 6px 0 0; border: 3px solid transparent; border-radius: 12px; background: none;
+  color: var(--on-bg); font: 400 21px/1.1 var(--wall-serif); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 5px;
+}
+.wall-outside-hour img { width: 46px; height: 46px; }
+.wall-outside-hour span { color: var(--on-bg-2); white-space: nowrap; }
+.wall-outside-hour b { position: absolute; left: 0; right: 0; text-align: center; font-size: 25px; font-weight: 600; }
+.wall-outside-hour[aria-pressed="true"] { border-color: var(--on-accent); background-color: color-mix(in srgb, var(--on-accent) 18%, transparent); }
+.wall-outside-hour[aria-pressed="true"] span { color: var(--on-bg); font-weight: 700; }
+.wall-outside-curve { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; fill: none; stroke: var(--on-accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.wall-outside-curve circle { fill: var(--on-accent); stroke: none; }
+.wall-outside-days { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 10px 12px 0 !important; border-top: 1.5px solid color-mix(in srgb, var(--line) 55%, transparent); padding-top: 8px !important; }
+.wall-outside-day {
+  width: 100%; height: 106px; padding: 0 6px; display: flex; align-items: center; justify-content: center; gap: 10px;
+  border: 3px solid transparent; border-radius: 12px; background: none; color: var(--on-bg); font: 400 24px/1.15 var(--wall-serif); text-align: left; cursor: pointer;
+}
+.wall-outside-day img { width: 60px; height: 60px; flex: none; }
+.wall-outside-day b { display: block; font-size: 24px; font-weight: 600; color: var(--on-bg-2); white-space: nowrap; }
+.wall-outside-day strong { font-size: 31px; font-weight: 700; }
+.wall-outside-day small { font-size: 25px; color: var(--on-bg-3); margin-left: 8px; }
+.wall-outside-day[aria-pressed="true"] { border-color: var(--on-accent); background-color: color-mix(in srgb, var(--on-accent) 18%, transparent); }
+.wall-outside-none { height: 160px; display: flex; align-items: center; justify-content: center; gap: 18px; font-size: 27px; color: var(--on-bg-2); }
+.wall-outside-none svg { width: 44px; height: 44px; color: var(--on-accent); }
+.wall-outside-ahead[data-days="false"] { height: 196px; }
+
+/* ---------- behind the home board ---------- */
+/* The ground's own colour laid over the sky, so the header's words read over any weather. */
+.wall-scene-veil {
+  position: absolute; inset: 0; pointer-events: none;
+  background-image:
+    repeating-linear-gradient(45deg, color-mix(in srgb, var(--line) 4.5%, transparent) 0 2px, transparent 2px 26px),
+    repeating-linear-gradient(-45deg, color-mix(in srgb, var(--line) 4.5%, transparent) 0 2px, transparent 2px 26px),
+    linear-gradient(180deg, color-mix(in srgb, var(--bg) 60%, transparent), color-mix(in srgb, var(--bg-2) 66%, transparent));
+}
+
+/* ---------- the resting screen ---------- */
+.wall-rest { position: absolute; inset: 0; color: var(--on-bg); font-family: var(--wall-serif); font-variant-numeric: lining-nums; }
+.wall-rest :where(p) { margin: 0; }
+.wall-rest-shade {
+  position: absolute; inset: 0; pointer-events: none;
+  background-image: linear-gradient(0deg, color-mix(in srgb, var(--bg-2) 94%, transparent), color-mix(in srgb, var(--bg-2) 82%, transparent) 20%, color-mix(in srgb, var(--bg-2) 34%, transparent) 33%, transparent 42%);
+}
+.wall-rest-foot { position: absolute; left: 64px; right: 64px; bottom: 40px; display: flex; align-items: flex-end; gap: 56px; }
+.wall-rest-clock { flex: none; }
+.wall-rest-clock b { display: block; font-size: 190px; line-height: .86; font-weight: 400; letter-spacing: -.02em; font-variant-numeric: lining-nums tabular-nums; }
+.wall-rest-clock b small { font-size: 50px; margin-left: 12px; letter-spacing: .06em; color: var(--on-accent); }
+.wall-rest-clock p { margin-top: 20px; font-size: 38px; color: var(--on-bg-2); }
+.wall-rest-now { flex: none; display: flex; align-items: center; gap: 18px; padding-left: 52px; border-left: 2px solid var(--line); }
+.wall-rest-now img { width: 116px; height: 116px; }
+.wall-rest-now b { display: block; font-size: 88px; line-height: 1; font-weight: 500; }
+.wall-rest-now p { font-size: 31px; color: var(--on-bg-2); white-space: nowrap; }
+.wall-rest-days { margin-left: auto; display: flex; gap: 30px; }
+.wall-rest-day { text-align: center; font-size: 25px; color: var(--on-bg-2); }
+.wall-rest-day img { display: block; width: 62px; height: 62px; margin: 6px auto 4px; }
+.wall-rest-day b { font-size: 30px; color: var(--on-bg); }
+.wall-rest-day small { font-size: 25px; margin-left: 7px; }
+.wall-rest-touch { position: absolute; right: 64px; top: 34px; padding: 8px 20px; border-radius: 999px; background-color: color-mix(in srgb, var(--bg-2) 80%, transparent); font-size: 22px; font-style: italic; color: var(--on-bg-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  .wall-outside *, .wall-rest * { animation: none !important; }
+}
