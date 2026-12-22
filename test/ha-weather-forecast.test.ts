@@ -9,7 +9,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { HA_FORECAST_MAX_DAYS, HomeAssistantClient, forecastDays } from '../server/ha.ts';
+import { HA_FORECAST_MAX_DAYS, HA_FORECAST_MAX_HOURS, HomeAssistantClient, forecastDays, forecastHours } from '../server/ha.ts';
 
 const RECORDED = JSON.parse(readFileSync(join(import.meta.dir, 'fixtures/ha-weather-forecasts.json'), 'utf8'));
 const ENTITY = 'weather.forecast_home';
@@ -41,10 +41,10 @@ describe('weather.get_forecasts, the forecast read', () => {
       redirect: 'error',
     }]);
     expect(days.length).toBe(7);
-    expect(days[0]).toEqual({ datetime: '2026-11-22T18:00:00.000Z', condition: 'partlycloudy', temperature: 61, templow: 45 });
+    expect(days[0]).toEqual({ datetime: '2026-11-22T18:00:00.000Z', condition: 'partlycloudy', temperature: 61, templow: 45, chance: 10 });
     expect(days.map(({ condition }) => condition)).toEqual(['partlycloudy', 'rainy', 'lightning-rainy', 'sunny', 'cloudy', 'snowy-rainy', 'windy-variant']);
-    // Only the four fields the wall reads come through.
-    for (const day of days) expect(Object.keys(day).sort()).toEqual(['condition', 'datetime', 'temperature', 'templow']);
+    // Only the five fields the wall reads come through.
+    for (const day of days) expect(Object.keys(day).sort()).toEqual(['chance', 'condition', 'datetime', 'temperature', 'templow']);
   });
 
   test('refuses any entity that is not a weather entity before anything is sent', async () => {
@@ -80,8 +80,8 @@ describe('weather.get_forecasts, the forecast read', () => {
       { datetime: 'not a time', condition: 'sunny', temperature: 50, templow: 40 },
       { condition: 'sunny', temperature: 50 },
       null,
-      { datetime: '2026-11-22T06:00:00-06:00', condition: 'raining frogs', temperature: '50', templow: 9999 },
-    ]))).toEqual([{ datetime: '2026-11-22T12:00:00.000Z', condition: null, temperature: null, templow: null }]);
+      { datetime: '2026-11-22T06:00:00-06:00', condition: 'raining frogs', temperature: '50', templow: 9999, precipitation_probability: 140 },
+    ]))).toEqual([{ datetime: '2026-11-22T12:00:00.000Z', condition: null, temperature: null, templow: null, chance: null }]);
     const many = Array.from({ length: 40 }, (_, i) => ({ datetime: new Date(Date.UTC(2026, 10, 22 + i, 18)).toISOString(), condition: 'cloudy', temperature: 50, templow: 40 }));
     expect(forecastDays(ENTITY, answer(many))!.length).toBe(HA_FORECAST_MAX_DAYS);
   });
@@ -98,5 +98,55 @@ describe('weather.get_forecasts, the forecast read', () => {
     expect(list).not.toContain('weather');
     // The read is the only weather service the client names.
     expect(source.match(/\/api\/services\/weather\/[a-z_]+/g)).toEqual(['/api/services/weather/get_forecasts']);
+  });
+});
+
+describe('the hours ahead, through the same door (docs/LIVE-HOUSE.md)', () => {
+  const answer = (forecast: unknown[]) => ({ changed_states: [], service_response: { [ENTITY]: { forecast } } });
+
+  test('asks the same service for hourly, and hands on only what the Outside page reads', async () => {
+    const { client, sent } = house(() => Response.json(answer([
+      { datetime: '2026-12-22T13:00:00-05:00', condition: 'snowy', temperature: 29, precipitation_probability: 85, precipitation: 0.04, wind_speed: 12.4, wind_bearing: 315, humidity: 91, uv_index: 0, cloud_coverage: 100 },
+      { datetime: '2026-12-22T14:00:00-05:00', condition: 'cloudy', temperature: 30 },
+    ])));
+    expect(await client.weatherHours(ENTITY)).toEqual([
+      { datetime: '2026-12-22T18:00:00.000Z', condition: 'snowy', temperature: 29, chance: 85, wind: 12.4, bearing: 315, humidity: 91 },
+      { datetime: '2026-12-22T19:00:00.000Z', condition: 'cloudy', temperature: 30, chance: null, wind: null, bearing: null, humidity: null },
+    ]);
+    expect(sent.map(({ url, method, body }) => [url, method, body])).toEqual([[
+      'http://ha.fixture.invalid:8123/api/services/weather/get_forecasts?return_response', 'POST', JSON.stringify({ entity_id: ENTITY, type: 'hourly' }),
+    ]]);
+  });
+
+  test('is held to the same checks: a weather entity only, no malformed answer, no wild number, at most two days', async () => {
+    const { client, sent } = house(() => Response.json({ changed_states: [] }));
+    await expect(client.weatherHours('lock.front_door')).rejects.toThrow('Invalid weather entity');
+    expect(sent).toEqual([]);
+    await expect(client.weatherHours(ENTITY)).rejects.toThrow('Weather forecast was malformed');
+    // A source that gives no hours refuses the question.
+    await expect(house(() => new Response('Bad request', { status: 400 })).client.weatherHours(ENTITY)).rejects.toThrow('Weather forecast unavailable');
+    expect(forecastHours(ENTITY, answer([{ datetime: '2026-12-22T18:00:00Z', condition: 'hail stones', temperature: 900, precipitation_probability: 140, wind_speed: -3, wind_bearing: 'NW', humidity: '80' }])))
+      .toEqual([{ datetime: '2026-12-22T18:00:00.000Z', condition: null, temperature: null, chance: null, wind: null, bearing: null, humidity: null }]);
+    const many = Array.from({ length: 240 }, (_, i) => ({ datetime: new Date(Date.UTC(2026, 11, 22, i)).toISOString(), condition: 'cloudy', temperature: 30 }));
+    expect(forecastHours(ENTITY, answer(many))!.length).toBe(HA_FORECAST_MAX_HOURS);
+  });
+});
+
+describe('roughly where the house is', () => {
+  const place = (latitude: unknown, longitude: unknown) => house(() => Response.json({ latitude, longitude, location_name: 'Home', elevation: 10 }));
+
+  test('is one read of the house’s own settings, rounded to whole degrees before anything else sees it', async () => {
+    const { client, sent } = place(51.4778, -0.0015);
+    const got = await client.roughPlace();
+    expect(got).toEqual({ lat: 51, lon: 0 });
+    expect(Object.is(got!.lon, -0)).toBe(false);
+    expect(sent.map(({ url, method, body, auth }) => [url, method, body, auth])).toEqual([['http://ha.fixture.invalid:8123/api/config', 'GET', '', 'Bearer fixture-only']]);
+    expect(await place(-33.86, 151.21).client.roughPlace()).toEqual({ lat: -34, lon: 151 });
+  });
+
+  test('is null when the house has not been told, and a refusal is a failure, never a guess', async () => {
+    for (const [lat, lon] of [[0, 0], [undefined, undefined], ['51', '0'], [91, 10], [10, 181], [null, 4]]) expect(await place(lat, lon).client.roughPlace()).toBeNull();
+    expect(await house(() => Response.json(null)).client.roughPlace()).toBeNull();
+    await expect(house(() => new Response('no', { status: 401 })).client.roughPlace()).rejects.toThrow('Home Assistant settings unavailable');
   });
 });

@@ -17,6 +17,11 @@
  *   wall_adult_tasks  grown-ups with a task today on the wall's Tasks card
  *   wall_verse        the verse card instead of the pet / New tonight card
  *   holiday_looks     false turns the holiday palettes off
+ *   outside_page      the Outside page behind THE HOUSE door (docs/LIVE-HOUSE.md)
+ *   outside_board     its sky behind the home board
+ *   outside_rest      its house and clock as the resting screen, instead of The Daily
+ *   outside_motion    false keeps its sky still
+ *   outside_quality   auto, low or medium: how finely its sky is drawn
  *
  * Passwords and API keys are never stored or shown here; the menu says only
  * whether each is set in .env.
@@ -32,7 +37,7 @@ import { exactKeys, fileText, jsonArray, validIso } from '../../lib/restore.ts';
 import type { ExportFile, PanelApiCtx } from '../../module.ts';
 import { parseHealthChecks, type HealthCheck } from '../../health.ts';
 import { parsePets, readPets, type PetConfig } from './care.ts';
-import { wallCardDefaults } from '../../lib/wall-options.ts';
+import { outsideDefaults, wallCardDefaults } from '../../lib/wall-options.ts';
 
 /** The lane switch (server/lib/lane-seams.ts). */
 export const READY: boolean = true;
@@ -52,8 +57,14 @@ export type HouseSettings = {
   wall_verse?: boolean;
   /** Unset follows BURROW_HOLIDAY_LOOKS. */
   holiday_looks?: boolean;
+  /** The three places the living picture shows; unset follows BURROW_OUTSIDE. */
+  outside_page?: boolean;
+  outside_board?: boolean;
+  outside_rest?: boolean;
+  outside_motion?: boolean;
+  outside_quality?: 'auto' | 'low' | 'medium';
 };
-export const SETTING_KEYS = ['house_name', 'pets', 'health_checks', 'sonarr_url', 'radarr_url', 'wall_adult_tasks', 'wall_verse', 'holiday_looks'] as const;
+export const SETTING_KEYS = ['house_name', 'pets', 'health_checks', 'sonarr_url', 'radarr_url', 'wall_adult_tasks', 'wall_verse', 'holiday_looks', 'outside_page', 'outside_board', 'outside_rest', 'outside_motion', 'outside_quality'] as const;
 type Key = (typeof SETTING_KEYS)[number];
 
 const PANEL_ACTOR = { kind: 'agent', id: 'panel', name: 'Kitchen panel (settings)', scopes: [] } as const satisfies Actor;
@@ -97,7 +108,13 @@ export function checkSetting(key: Key, value: unknown): HouseSettings[Key] | nul
     case 'wall_adult_tasks':
     case 'wall_verse':
     case 'holiday_looks':
+    case 'outside_page':
+    case 'outside_board':
+    case 'outside_rest':
+    case 'outside_motion':
       return typeof value === 'boolean' ? value : undefined;
+    case 'outside_quality':
+      return value === 'auto' || value === 'low' || value === 'medium' ? value : undefined;
   }
 }
 
@@ -193,7 +210,7 @@ async function objectBody(ctx: PanelApiCtx): Promise<Record<string, unknown>> {
 /** Reflect the wall's current switches and pets without writing defaults to SQLite. */
 function menuSettings(db: DB): HouseSettings {
   const saved = readSettings(db);
-  return { ...wallCardDefaults(), ...saved, pets: saved.pets ?? readPets() };
+  return { ...wallCardDefaults(), ...outsideDefaults(), ...saved, pets: saved.pets ?? readPets() };
 }
 
 /** POST /settings/{unlock,read,save,ping,lock}, from the kitchen wall only. */

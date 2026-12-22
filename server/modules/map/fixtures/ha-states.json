@@ -959,11 +959,17 @@
     "attributes": {
       "friendly_name": "Home Weather",
       "temperature": 72,
+      "apparent_temperature": 73,
       "temperature_unit": "°F",
       "humidity": 45,
       "wind_speed": 6,
       "wind_speed_unit": "mph",
-      "attribution": "Sample Weather Service"
+      "wind_bearing": 230,
+      "pressure": 30.05,
+      "pressure_unit": "inHg",
+      "uv_index": 4,
+      "attribution": "Sample Weather Service",
+      "supported_features": 3
     },
     "last_changed": "2026-11-01T12:00:00.000000+00:00",
     "last_reported": "2026-11-01T12:00:00.000000+00:00",
