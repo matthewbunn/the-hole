@@ -2,7 +2,7 @@
 
 A private corner of Hearth for the two adults of a house and their dog. Nine pages, on their own phones first. The kitchen wall may show the same pages to look at, if they turn that on.
 
-![Together on two phones and on the kitchen wall, with made-up people](screens.jpg)
+![Together on four phones and on the kitchen wall, with made-up people](screens.jpg)
 
 | Page | Works right away | Gets better with | Guide |
 | --- | --- | --- | --- |

@@ -45,7 +45,7 @@ Eight holidays bring their own colors, a visitor, and one hidden thing to find e
 | **Nextcloud calendars** | Every calendar, in its Nextcloud color<br>`BURROW_CAL_FAMILY_*` |
 | **Pet care** | Fed and Walk: green when done, red when due<br>`pets.local.json` |
 | **New tonight** | Today's episodes and new movies<br>`BURROW_SONARR_*` `BURROW_RADARR_*` |
-| **Keepers' tasks** | Keepers on the wall's Tasks card<br>On by itself, off with `BURROW_WALL_ADULT_TASKS=off` |
+| **Keepers' tasks** | Keepers on the wall's Tasks card<br>On by itself, until `BURROW_WALL_ADULT_TASKS` is `off` |
 | **Server health** | A red pill while a home server does not answer<br>`BURROW_HEALTH_CHECKS` |
 | **House name** | Your own name at the top of the wall<br>`BURROW_HOUSE_NAME` |
 | **Settings menu** | A faint gear in the wall's corner, behind a PIN<br>`BURROW_SETTINGS_PIN` |
