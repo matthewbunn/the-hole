@@ -6,9 +6,9 @@ import { ANSWERED_AS_HEADER, ANSWERED_AS_NOBODY, ANSWERED_AS_UNRESOLVED } from '
 
 /** Invented stamps, one per identity the tests talk about. */
 export const STAMP = Object.freeze({
-  a: 'a'.repeat(32),                  // a girl, person-a
-  b: 'b'.repeat(32),                  // another girl, person-b
-  parent: 'c'.repeat(32),             // a parent, parent-1
+  a: 'a'.repeat(32),                  // a member, person-a
+  b: 'b'.repeat(32),                  // another member, person-b
+  parent: 'c'.repeat(32),             // a Keeper, parent-1
   asGirl: 'd'.repeat(32),             // parent-1 viewing as person-a
   otherParentAsGirl: 'e'.repeat(32),  // parent-2 viewing as person-a
 });

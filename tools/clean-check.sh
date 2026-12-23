@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Burrow clean check: pre-deploy verification in a fresh worktree.
+# Hearth clean check: pre-deploy verification in a fresh worktree.
 #
 # Run before every deploy:   tools/clean-check.sh [commit]   (default origin/main)
 #
@@ -16,7 +16,7 @@ git fetch --quiet origin main 2>/dev/null || true
 REF="${1:-HEAD}"
 SHA="$(git rev-parse --verify --quiet "$REF^{commit}")" || { echo "clean-check: unknown commit $REF" >&2; exit 2; }
 
-DIR="$(mktemp -d "${TMPDIR:-/tmp}/burrow-clean-check.XXXXXX")"
+DIR="$(mktemp -d "${TMPDIR:-/tmp}/hearth-clean-check.XXXXXX")"
 cleanup() { git -C "$ROOT" worktree remove --force "$DIR" >/dev/null 2>&1 || rm -rf "$DIR"; git -C "$ROOT" worktree prune; }
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP   # bash 3.2 skips the EXIT trap when Ctrl-C kills a child

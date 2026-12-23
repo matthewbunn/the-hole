@@ -1,12 +1,12 @@
 /**
- * The parents' wall settings, the night hours, when the front page never opens (run ISA wall-kit, ISC-49):
- * lane F's file, one section of /wall-settings (WallSettings.tsx). A parent
+ * The Keeper's wall settings, the night hours, when the front page never opens (run ISA wall-kit, ISC-49):
+ * lane F's file, one section of /wall-settings (WallSettings.tsx). A Keeper
  * signed in on a phone sets it here; nothing in it is reachable from the wall.
  *
- * The approved mockup (beats-9-parents.html, "12 · Night hours"): a dial of
+ * The approved mockup (beats-9-keeper.html, "12 · Night hours"): a dial of
  * the day with the night drawn as a thick arc and its length in words, the two
  * times with Earlier and Later, a line on what the hours mean, and "Each tap
- * is 15 minutes, and it saves as you tap." Until a parent sets them the hours
+ * is 15 minutes, and it saves as you tap." Until a Keeper sets them the hours
  * are 9 PM to 6 AM. The dial is a picture only; the controls are HTML buttons.
  */
 import { useEffect, useState } from 'react';
@@ -18,7 +18,7 @@ import './night-hours.css';
 
 export const READY: boolean = true;
 
-/** The parents' route for the night hours (server/modules/pensieve/front.ts). */
+/** The Keeper's route for the night hours (server/modules/pensieve/front.ts). */
 export const NIGHT_PATH = '/api/m/pensieve/front';
 export const NIGHT_HUB = '/wall-settings';
 /** One tap moves a time this far. */
@@ -57,7 +57,7 @@ export function stepRest(rest: NightRest, end: 'from' | 'to', way: 1 | -1): Nigh
   return { ...rest, [end]: next };
 }
 
-/** What one tap sends: only the end it moved, so the house keeps the other end as another parent may have just set it. */
+/** What one tap sends: only the end it moved, so the house keeps the other end as another Keeper may have just set it. */
 export function stepSent(rest: NightRest, end: 'from' | 'to', way: 1 | -1): Partial<NightRest> {
   return { [end]: stepRest(rest, end, way)[end] };
 }
@@ -114,7 +114,7 @@ function TimeRow({ end, words, time, busy, onStep }: { end: 'from' | 'to'; words
   );
 }
 
-/** The page as drawn from its state; NightHoursSection below holds the state and talks to the Burrow. */
+/** The page as drawn from its state; NightHoursSection below holds the state and talks to the Hearth. */
 export function NightHoursView({ page, problem, busy, onStep, onBack }: NightHoursViewProps) {
   return (
     <section className="wall-settings night-page" aria-label="Night hours">
@@ -155,7 +155,7 @@ export function NightHoursSection({ go }: WallSettingsSectionProps) {
     const asked = order.ask();
     call<NightPage>(NIGHT_PATH)
       .then((answer) => { if (live && order.show(asked)) setPage(answer); })
-      .catch((error: unknown) => { if (live && order.current(asked)) setProblem(error instanceof Error && error.message ? error.message : 'The Burrow did not answer. Try again.'); });
+      .catch((error: unknown) => { if (live && order.current(asked)) setProblem(error instanceof Error && error.message ? error.message : 'The Hearth did not answer. Try again.'); });
     return () => { live = false; };
   }, [order]);
 
@@ -169,7 +169,7 @@ export function NightHoursSection({ go }: WallSettingsSectionProps) {
       const answer = await call<NightPage>(NIGHT_PATH, { method: 'PUT', body: JSON.stringify(sent) });
       if (order.show(asked)) setPage(answer);
     } catch (error) {
-      setProblem(error instanceof Error && error.message ? error.message : 'The Burrow did not answer. Try again.');
+      setProblem(error instanceof Error && error.message ? error.message : 'The Hearth did not answer. Try again.');
     } finally {
       setBusy(false);
     }

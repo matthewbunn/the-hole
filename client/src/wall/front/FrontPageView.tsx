@@ -1,6 +1,6 @@
 /**
- * The Daily Burrow as drawn (run ISA wall-kit F5; approved
- * mockup beats-3-daily-burrow.html): a plain function of what the front page
+ * The Daily Hearth as drawn (run ISA wall-kit F5; approved
+ * mockup beats-3-daily-hearth.html): a plain function of what the front page
  * knows, with no clock and no timer of its own, so a test renders every state.
  * FrontPage.tsx holds the state and hands it in.
  *
@@ -10,7 +10,7 @@
  * while a timer runs, ISC-108), the lead photograph (LeadPhoto.tsx) and its
  * caption. The news (ISC-43): the day ahead with each event's faces, tonight's
  * supper, the nearest countdown, the family's note, and the chore report of
- * the girls' rings, each as a short item in words. The foot says what a touch
+ * the people's rings, each as a short item in words. The foot says what a touch
  * does.
  *
  * A story the wall cannot vouch for is not printed stale (ISC-110): when the
@@ -19,7 +19,7 @@
  *
  * The paper is the same in every look (its own --news tokens); a look changes
  * only the ground round it and the red or teal of the kickers. Every word is
- * 20 px or more; no state is told by colour alone (a finished girl's ring has
+ * 20 px or more; no state is told by colour alone (a finished person's ring has
  * a tick and "All done!", the next event is set in bold and marked "next").
  */
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
@@ -118,7 +118,7 @@ const H2_SIZES = [37, 35, 33, 31, 29, 27] as const;
 const WHO_SIZES = [30, 28, 26, 24] as const;
 const STOP_SIZES = [34, 32, 30, 28, 26] as const;
 const COUNT_NAME_SIZES = [28, 26, 24, 22] as const;
-const GIRL_SIZES = [32, 30, 28, 26, 24, 22] as const;
+const NAME_SIZES = [32, 30, 28, 26, 24, 22] as const;
 
 /**
  * The day ahead keeps whole events only: when two-line titles leave the column too little room, the last events
@@ -143,7 +143,7 @@ function useWholeRows(ref: RefObject<HTMLElement | null>, key: string) {
   }, [ref, key]);
 }
 
-/** The girls' names share one size, the smallest any of them needed, so the chore report reads as one row. */
+/** The people's names share one size, the smallest any of them needed, so the chore report reads as one row. */
 function useOneSize(ref: RefObject<HTMLElement | null>, key: string) {
   useLayoutEffect(() => {
     const row = ref.current;
@@ -239,15 +239,15 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
     </div>
   );
   const aheadRef = useRef<HTMLDivElement>(null);
-  const girlsRef = useRef<HTMLDivElement>(null);
-  useOneSize(girlsRef, rings.map((ring) => ring.name).join('|'));
+  const doersRef = useRef<HTMLDivElement>(null);
+  useOneSize(doersRef, rings.map((ring) => ring.name).join('|'));
   useWholeRows(aheadRef, ahead.rows.map((row) => `${row.id}:${row.title}`).join('|'));
 
   const caption = lead ? leadCaption(lead.shown.slide, now) : null;
   const faces = lead ? captionPeople(lead.shown.slide, people) : [];
 
   return (
-    <div className="wall-front" data-front="layer" data-front-leaving={leaving ? 'true' : undefined} role="region" aria-label="The Daily Burrow">
+    <div className="wall-front" data-front="layer" data-front-leaving={leaving ? 'true' : undefined} role="region" aria-label="The Daily Hearth">
       <div className="wall-front-paper">
         <div className="wall-front-head">
           {weatherHeld ? (
@@ -316,7 +316,7 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
                   <Held
                     head="The Calendar Has Not Called In"
                     lines={[
-                      lost ? 'The wall has lost the house, so the day’s events are not printed.' : `The family calendar has not reached the Burrow${lastHeard ? ` since ${lastHeard}` : ' today'}.`,
+                      lost ? 'The wall has lost the house, so the day’s events are not printed.' : `The family calendar has not reached the Hearth${lastHeard ? ` since ${lastHeard}` : ' today'}.`,
                       'Nothing older is printed in their place.',
                     ]}
                     when={lost ?? (lastHeard ? `Last heard from at ${lastHeard}` : null)}
@@ -372,14 +372,14 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
             <div className="wall-front-chores" data-front-item="chores">
               <div className="wall-front-kick">The chore report {board ? <em>{`${tasksPartLine(board)}, as of ${clock.time} ${clock.half}`}</em> : null}</div>
               {rings.length ? (
-                <div className="wall-front-girls" data-count={rings.length} ref={girlsRef}>
+                <div className="wall-front-doers" data-count={rings.length} ref={doersRef}>
                   {rings.map((ring) => (
-                    <div key={ring.id} className="wall-front-girl" data-done={ring.finished ? 'true' : 'false'}>
+                    <div key={ring.id} className="wall-front-doer" data-done={ring.finished ? 'true' : 'false'}>
                       <span className="wall-ring" style={{ '--p': ring.finished ? 100 : ring.pct } as CSSProperties}>
                         <PersonMark shape="ring" id={ring.id} initial={ring.initial} />
                         {ring.finished ? <s className="wall-front-tick" aria-hidden="true" /> : null}
                       </span>
-                      <Fitted as="b" className="wall-front-gname" sizes={GIRL_SIZES} text={ring.name} lines={1} />
+                      <Fitted as="b" className="wall-front-gname" sizes={NAME_SIZES} text={ring.name} lines={1} />
                       <span className="wall-front-gcount">{ring.words}</span>
                     </div>
                   ))}
@@ -391,7 +391,7 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
 
         <div className="wall-front-foot">
           <span>{lead ? 'Touch the photograph to open the album at this picture' : 'The family album has no Live Photos for today'}</span>
-          <span className="wall-front-mid">The Daily Burrow · Page one</span>
+          <span className="wall-front-mid">The Daily Hearth · Page one</span>
           <span>Touch anywhere else for the board</span>
         </div>
       </div>

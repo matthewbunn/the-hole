@@ -1,6 +1,6 @@
 /**
  * THE DAY's Month page, worked out with no React and no DOM (run ISA
- * burrow-wall-command-center, ISC-102 to ISC-107; approved look
+ * wall-command-center, ISC-102 to ISC-107; approved look
  * design/wall-month-mockup.html). The page is `WallMonth.tsx`; everything it
  * decides about a month is decided here, so it is proven with plain values.
  *
@@ -78,7 +78,7 @@ export type WallCalendarMonth = {
 
 export const WALL_MONTH_PATH = '/api/panel/m/calendar/month';
 
-/** The days the Burrow mirrors: 30 back and 60 forward of the family's today. */
+/** The days the Hearth mirrors: 30 back and 60 forward of the family's today. */
 export type KeptWindow = { from: string; to: string };
 
 const MONTHS = [
@@ -194,7 +194,7 @@ function longDates(event: WallMonthEvent): string | null {
   return event.days.length >= LONG_EVENT_DAYS ? rangeWords(event) : null;
 }
 
-/** The work feed's person in the Today block's own words ('Dad'), uppercased for the mark on a work event. */
+/** The work feed's person in the Today block's own words ('Alex'), uppercased for the mark on a work event. */
 export function workMark(workLabel: string): string {
   return (workLabel.trim() || 'Work').toUpperCase();
 }
@@ -348,7 +348,7 @@ export type MonthModel = {
   /** Nothing is connected, or every read of this month has failed: said in words over the grid, so an empty month never reads as a free one. */
   blind: { title: string; body: string } | null;
   status: MonthStatus;
-  /** 'Dad': whose work the work mark stands for. */
+  /** 'Alex': whose work the work mark stands for. */
   work: string;
   /**
    * The family member the work calendar is bound to, so a work event wears their face first (run ISA
@@ -730,7 +730,7 @@ export type DayCard = {
   day: string;
   title: string;
   today: boolean;
-  /** '6 things · 2 on Dad's work calendar · already past' */
+  /** '6 things · 2 on Alex's work calendar · already past' */
   sub: string;
   rows: DayRow[];
   /** What the card says when it lists nothing. */

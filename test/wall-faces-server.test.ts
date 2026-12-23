@@ -1,6 +1,6 @@
 /**
  * Faces on the server (run ISA wall-kit F1, ISC-10 to
- * ISC-12, ISC-19, ISC-103): server/modules/pensieve/faces.ts. A parent chooses
+ * ISC-12, ISC-19, ISC-103): server/modules/pensieve/faces.ts. A Keeper chooses
  * or clears a face from the faces the photo library knows and lists the names
  * a title may call each person, on a signed-in phone; the wall's panel carries
  * the family in family order; the face's picture is served only on the wall's
@@ -29,7 +29,7 @@ import { peopleInTitle } from '../client/src/wall/people/match.ts';
 import { pensieve } from '../server/modules/pensieve/index.ts';
 import { RESERVED_MIGRATIONS } from '../server/modules/reserved-migrations.ts';
 import { syncPensieve } from '../server/modules/pensieve/sync.ts';
-import { seedContent, seedUsers, userId } from '../server/seed.ts';
+import { seedUsers, userId } from '../server/seed.ts';
 import { fakeImmich, JPEG, library, localToday, PEOPLE, ZONE } from './fixtures/pensieve-immich.ts';
 
 const KEY = 'SENTINEL';
@@ -45,11 +45,11 @@ afterEach(() => {
 });
 
 function isolateEnv(vars: Record<string, string>): void {
-  const saved = Object.entries(process.env).filter(([key]) => key.startsWith('BURROW_'));
+  const saved = Object.entries(process.env).filter(([key]) => key.startsWith('BURROW_') && key !== 'BURROW_FAMILY_CONFIG');
   for (const [key] of saved) delete process.env[key];
   Object.assign(process.env, { BURROW_TZ: ZONE, ...vars });
   cleanups.push(() => {
-    for (const key of Object.keys(process.env)) if (key.startsWith('BURROW_')) delete process.env[key];
+    for (const key of Object.keys(process.env)) if (key.startsWith('BURROW_') && key !== 'BURROW_FAMILY_CONFIG') delete process.env[key];
     for (const [key, value] of saved) process.env[key] = value;
   });
 }
@@ -86,9 +86,9 @@ async function house(opts: { nets?: string | null; connected?: boolean } = {}) {
   };
   async function call(path: string, who: string | Record<string, string> | null, init: { method?: string; body?: unknown } = {}) {
     const auth = who === null ? {} : typeof who === 'string' ? { cookie: cookie(who) } : who;
-    const res = await app.fetch(new Request(`http://burrow.local${path}`, {
+    const res = await app.fetch(new Request(`http://hearth.local${path}`, {
       method: init.method ?? 'GET',
-      headers: { host: 'burrow.local', origin: 'http://burrow.local', 'content-type': 'application/json', ...auth },
+      headers: { host: 'hearth.local', origin: 'http://hearth.local', 'content-type': 'application/json', ...auth },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     }));
     const text = await res.text();
@@ -97,7 +97,7 @@ async function house(opts: { nets?: string | null; connected?: boolean } = {}) {
     return { status: res.status, body, headers: res.headers };
   }
   const wall = (path: string, ip: string, headers: Record<string, string> = {}) =>
-    app.fetch(new Request(`http://burrow.local${path}`, { headers: { host: 'burrow.local', ...headers } }), ip);
+    app.fetch(new Request(`http://hearth.local${path}`, { headers: { host: 'hearth.local', ...headers } }), ip);
   const panel = async () => (await (await wall('/api/panel', HOUSE)).json()).blocks.pensieve;
   return { app, db: app.db, ids, call, wall, panel, fake };
 }
@@ -132,7 +132,7 @@ describe('the lane is on, through the seams the foundation cut', () => {
   });
 });
 
-describe('a parent chooses or clears a face on a phone (ISC-11)', () => {
+describe('a Keeper chooses or clears a face on a phone (ISC-11)', () => {
   test('the page lists the family in family order, each with their letter until a face is chosen, and the faces the library knows', async () => {
     const h = await house();
     const { status, body } = await h.call(`${P}/faces`, 'Sam');
@@ -194,7 +194,7 @@ describe('a parent chooses or clears a face on a phone (ISC-11)', () => {
     expect(h.db.query('SELECT COUNT(*) AS n FROM pensieve_faces').get()).toEqual({ n: 0 });
   });
 
-  test('a parent only: a girl, a guest and a parent\'s token without the keeper scope are refused every faces route', async () => {
+  test('a Keeper only: a member, a guest and a Keeper\'s token without the keeper scope are refused every faces route', async () => {
     const h = await house();
     for (const who of ['Maya', 'Nora', 'guest']) {
       expect((await h.call(`${P}/faces`, who)).status, who).toBe(403);
@@ -210,7 +210,7 @@ describe('a parent chooses or clears a face on a phone (ISC-11)', () => {
 });
 
 describe('the names a title may call someone (ISC-12, ISC-103)', () => {
-  test('a parent lists first names and nicknames; none listed is the first name; an empty list goes back to it', async () => {
+  test('a Keeper lists first names and nicknames; none listed is the first name; an empty list goes back to it', async () => {
     const h = await house();
     const set = await name(h, 'Nora', ['  Nora ', 'Mils', 'mils', 'Bean  Sprout']);
     expect(set.status).toBe(200);
@@ -234,7 +234,7 @@ describe('the names a title may call someone (ISC-12, ISC-103)', () => {
     expect(people.find((p) => p.id === h.ids.Nora)!.names).toEqual(['Nora', 'Mils', 'Bean Sprout']);
     // What the wall reads from those names: a title with her first name and one with a nickname both wear her face.
     for (const title of ["Nora's piano", 'Mils: swim', 'pick up bean sprout']) expect(peopleInTitle(title, people), title).toEqual([h.ids.Nora]);
-    // The row keeps what the parent typed; the first name is never stored to be taken away.
+    // The row keeps what the Keeper typed; the first name is never stored to be taken away.
     expect(h.db.query('SELECT names FROM pensieve_faces WHERE user_id = ?').get(h.ids.Nora!)).toEqual({ names: JSON.stringify(['Mils', 'Bean Sprout']) });
     // Typing the first name again, in any case, is kept once.
     const again = await name(h, 'Nora', ['nora', 'Mils']);
@@ -250,16 +250,6 @@ describe('the names a title may call someone (ISC-12, ISC-103)', () => {
     // And another person's first name is never a nickname: a title saying it would not know whose it is.
     const taken = await name(h, 'Eli', ['Nora']);
     expect(taken.status).toBe(409);
-  });
-
-  test('Mom, Dad, Mommy and Daddy are refused as names, in any case', async () => {
-    const h = await house();
-    for (const word of ['Mom', 'dad', 'MOMMY', 'Daddy', 'Mom.', 'dad.', 'Mommy.', 'DADDY.']) {
-      const refused = await name(h, 'Sam', ['Sam', word]);
-      expect(refused.status, word).toBe(400);
-      expect(refused.body.message).toMatch(/never picks out one person/);
-    }
-    expect(h.db.query('SELECT COUNT(*) AS n FROM pensieve_faces').get()).toEqual({ n: 0 });
   });
 
   test('a name another person goes by is refused, naming them, so a title never has two answers', async () => {
@@ -325,7 +315,7 @@ describe('the face\'s picture is served only to the wall at home and to the fami
     expect((await h.wall(`${WALL}/face/${h.ids.Maya}`, HOUSE)).status).toBe(404);
     expect((await h.wall(`${WALL}/face/${h.ids.guest}`, HOUSE)).status).toBe(404);
     expect((await h.wall(`${WALL}/face/${h.ids.Nora}/x`, HOUSE)).status).toBe(404);
-    const post = await h.app.fetch(new Request(`http://burrow.local${WALL}/face/${h.ids.Nora}`, { method: 'POST', headers: { host: 'burrow.local' } }), HOUSE);
+    const post = await h.app.fetch(new Request(`http://hearth.local${WALL}/face/${h.ids.Nora}`, { method: 'POST', headers: { host: 'hearth.local' } }), HOUSE);
     expect(post.status).toBe(404);
   });
 
@@ -374,7 +364,7 @@ describe('the export holds ids and names only, and restores through Pensieve\'s 
     expect(pensieve.exportContent(fresh.db, new TextNormalization())).toEqual(files);
   });
 
-  test('the restore refuses a file a parent could not have made', async () => {
+  test('the restore refuses a file a Keeper could not have made', async () => {
     const h = await house();
     const restore = (rows: unknown) => () => {
       const db = createApp(':memory:').db;
@@ -389,7 +379,6 @@ describe('the export holds ids and names only, and restores through Pensieve\'s 
     expect(restore([ok, ok])).toThrow(/repeats/);
     expect(restore([{ ...ok, photo: 'nope' }])).toThrow(/no face/);
     expect(restore([{ ...ok, photo: PEOPLE.nora.id.toUpperCase() }])).toThrow(/no face/);
-    expect(restore([{ ...ok, names: ['Mom'] }])).toThrow(/could not have listed/);
     expect(restore([{ ...ok, names: [' Nora'] }])).toThrow(/could not have listed/);
     expect(restore([{ ...ok, photo: null, names: [] }])).toThrow(/says nothing/);
     expect(restore({})).toThrow(/array/);
@@ -404,7 +393,6 @@ describe('the restore drill reads the faces table column by column', () => {
     const live = openDb(join(dir, 'live.sqlite'), allMigrations());
     cleanups.push(() => live.close());
     seedUsers(live);
-    seedContent(live);
     const add = live.query('INSERT INTO pensieve_faces (user_id, person_id, names) VALUES (?, ?, ?)');
     add.run(userId('Nora'), PEOPLE.nora.id, JSON.stringify(['Mils']));
     add.run(userId('Eli'), null, JSON.stringify(['Gigi']));

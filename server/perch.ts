@@ -3,12 +3,9 @@ import { badRequest } from './lib/http.ts';
 
 export type Perch = {
   letters: number;
-  prayers: { count: number; fresh: boolean };
-  copywork: { count: number; fresh: boolean };
-  devotions: { count: number; fresh: boolean };
 };
 
-export type PerchChannel = 'prayer' | 'letters' | 'copywork' | 'devotions';
+export type PerchChannel = 'letters';
 
 /**
  * The Perch is a view over family modules, not a new history.
@@ -29,12 +26,7 @@ export function perchFor(db: DB, userId: string, at = new Date()): Perch {
       )
       .get(userId, atIso)?.n ?? 0;
 
-  return {
-    letters,
-    prayers: { count: 0, fresh: false },
-    copywork: { count: 0, fresh: false },
-    devotions: { count: 0, fresh: false },
-  };
+  return { letters };
 }
 
 export function markSeen(
@@ -43,14 +35,7 @@ export function markSeen(
   channel: string,
   at = new Date(),
 ): void {
-  if (
-    channel !== 'prayer' &&
-    channel !== 'letters' &&
-    channel !== 'copywork' &&
-    channel !== 'devotions'
-  ) {
-    throw badRequest('channel must be prayer, letters, copywork, or devotions');
-  }
+  if (channel !== 'letters') throw badRequest('channel must be letters');
   db.query(
     `INSERT INTO bell_seen (user_id, channel, seen_at)
      VALUES (?, ?, ?)

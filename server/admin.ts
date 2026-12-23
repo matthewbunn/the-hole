@@ -26,21 +26,16 @@ import {
   type User,
   type UserPatch,
 } from './auth.ts';
-import { aiImageUsage } from './ai.ts';
 import { badRequest, forbidden, matchPath, notFound } from './lib/http.ts';
 import { now } from './lib/ids.ts';
 import { MODULES } from './modules/index.ts';
-import { dayKey } from './modules/scriptorium/day.ts';
-import { effort } from './modules/scriptorium/stats.ts';
+import { dayKey } from './lib/day.ts';
 
 type BodyReader = <T>() => Promise<T>;
 
 export type ActivityWeek = {
   start: string;
-  reviews: number;
-  minutes: number;
   letters: number;
-  copywork: number;
   map: number;
   other: number;
 };
@@ -51,8 +46,6 @@ export type ActivityPerson = {
   glyph: string;
   weeks: ActivityWeek[];
   totals: Omit<ActivityWeek, 'start'>;
-  /** Prayer has a scalar tally and deliberately has no historical dates. */
-  prayer_all_time: number;
 };
 
 export type ActivityOverview = {
@@ -66,7 +59,7 @@ export type ActivityLogItem = {
   user_id: string;
   name: string;
   glyph: string;
-  feature: 'memory' | 'letters' | 'copywork' | 'map' | 'other';
+  feature: 'letters' | 'map' | 'other';
   what: string;
 };
 
@@ -78,10 +71,7 @@ export type ActivityLogPage = {
 };
 
 const EMPTY_COUNTS = {
-  reviews: 0,
-  minutes: 0,
   letters: 0,
-  copywork: 0,
   map: 0,
   other: 0,
 };
@@ -108,7 +98,6 @@ function eightWeekStarts(at: Date): string[] {
 
 function ignoredAuditAction(action: string): boolean {
   return (
-    action === 'scriptorium.review' ||
     action === 'owlery.letter.send' ||
     action.startsWith('zones.')
   );
@@ -130,7 +119,6 @@ export function activityOverview(
     glyph: user.glyph,
     weeks: week_starts.map((start) => ({ start, ...EMPTY_COUNTS })),
     totals: { ...EMPTY_COUNTS },
-    prayer_all_time: 0,
   }));
   const byUser = new Map(people.map((person) => [person.user_id, person]));
 
@@ -141,33 +129,6 @@ export function activityOverview(
     if (!includedWeeks.has(start)) return null;
     return person.weeks.find((week) => week.start === start) ?? null;
   };
-
-  const reviews = db
-    .query<{ user_id: string; reviewed_at: string }, []>(
-      // Reads are not reviews: a rating of 0 is the verse shown whole with
-      // nothing asked, and counting it would put a week of first sightings in
-      // the same column as a week of recall.
-      `SELECT user_id, reviewed_at
-         FROM reviews
-        WHERE undone_at IS NULL AND rating >= 1`,
-    )
-    .all();
-  for (const row of reviews) {
-    const week = weekFor(row.user_id, row.reviewed_at);
-    if (!week) continue;
-    week.reviews++;
-  }
-  // Normalize the helper's clock to UTC noon on the family date. Its daily
-  // series steps in 24-hour increments; anchoring near local midnight would
-  // otherwise skip spring-forward Sunday even though that day's reviews exist.
-  const effortAt = new Date(`${dayKey(at)}T12:00:00.000Z`);
-  for (const person of people) {
-    for (const row of effort(db, person.user_id, 56, effortAt)) {
-      const start = weekStartForDay(row.day);
-      const week = person.weeks.find((candidate) => candidate.start === start);
-      if (week) week.minutes += row.minutes;
-    }
-  }
 
   const letters = db
     .query<{ user_id: string; happened_at: string }, []>(
@@ -196,15 +157,10 @@ export function activityOverview(
 
   for (const person of people) {
     for (const week of person.weeks) {
-      week.minutes = Math.round(week.minutes * 100) / 100;
-      person.totals.reviews += week.reviews;
-      person.totals.minutes += week.minutes;
       person.totals.letters += week.letters;
-      person.totals.copywork += week.copywork;
       person.totals.map += week.map;
       person.totals.other += week.other;
     }
-    person.totals.minutes = Math.round(person.totals.minutes * 100) / 100;
   }
 
   return { week_starts, people };
@@ -230,11 +186,9 @@ function auditWords(action: string, target: string | null): string {
   if (action === 'map.media') return `used the ${entityWords(target)}`;
   if (action === 'session.login') return 'signed in';
   if (action === 'session.logout') return 'signed out';
-  if (action.startsWith('scriptorium.')) return 'tended The Remembrall';
   if (action.startsWith('owlery.')) return 'tended The Owlery';
-  if (action.startsWith('ai.') || action.includes('illuminator')) return 'made an illustration';
   if (action.startsWith('admin.')) return "changed something at the Keeper's Desk";
-  return 'changed something in The Burrow';
+  return 'changed something in The Hearth';
 }
 
 /** A merged feed with no raw audit metadata. */
@@ -250,29 +204,6 @@ export function activityLog(
   }
 
   const items: ActivityLogItem[] = [];
-  const reviews = db
-    // guests: Keeper-only route: administrative records and identity management
-    .query<
-      { id: number; when: string; user_id: string; name: string; glyph: string },
-      []
-    >(
-      // Same reason as the weekly count: "studied a memory card" is a claim
-      // about recall, and a read-through is not one.
-      `SELECT r.id, r.reviewed_at AS 'when', r.user_id, u.name, u.glyph
-         FROM reviews r
-         JOIN users u ON u.id = r.user_id
-        WHERE r.undone_at IS NULL AND r.rating >= 1`,
-    )
-    .all();
-  items.push(
-    ...reviews.map((row) => ({
-      ...row,
-      id: `review:${row.id}`,
-      feature: 'memory' as const,
-      what: 'studied a memory card',
-    })),
-  );
-
   const letters = db
     // guests: Keeper-only route: administrative records and identity management
     .query<{ id: string; when: string; user_id: string; name: string; glyph: string }, []>(
@@ -406,8 +337,8 @@ function filteredAudit(db: DB, url: URL): AuditRow[] {
 
 function scopeOptions() {
   const labels = new Map<string, string>([
-    ['core:read', 'The Burrow (core) — read'],
-    ['core:write', 'The Burrow (core) — write'],
+    ['core:read', 'The Hearth (core) — read'],
+    ['core:write', 'The Hearth (core) — write'],
   ]);
   for (const module of MODULES) {
     labels.set(`${module.id}:read`, `${module.title} — read`);
@@ -417,42 +348,16 @@ function scopeOptions() {
   // labels are written by hand here — one line each, beside the scope that
   // earned it. A scope with no label would render as an unnamed checkbox on a
   // page that hands out access; there is no derivation to fall back on.
-  labels.set('scriptorium:keeper', "The Remembrall · keeper's desk (acts for a Keeper)");
   labels.set('owlery:keeper', "The Owlery · keeper's desk (acts for a Keeper)");
   labels.set('grocery:keeper', "Groceries · keeper's desk (acts for a Keeper)");
   labels.set('calendar:keeper', "The Calendar · keeper's desk (acts for a Keeper)");
   labels.set('music:keeper', "Music · home speakers (acts for a Keeper)");
   labels.set('pensieve:keeper', "Pensieve · who is who in the photos (acts for a Keeper)");
-  labels.set('tasks:keeper', "Tasks · keeper's desk (acts for a Keeper); never Burrow Koin's gifts, takes, prices or approvals, what a task pays, who earns, the shape of a paying task or a PIN: those are a parent's on a phone");
+  labels.set('tasks:keeper', "Tasks · keeper's desk (acts for a Keeper); never a PIN");
   labels.set('map:keeper', "The Marauder's Map · keeper's desk (acts for a Keeper)");
   return mintableScopes().map((scope) => ({
     scope, label: labels.get(scope)!, family_only: FAMILY_ONLY_MODULES.has(scope.split(':')[0]),
   }));
-}
-
-function imageDailyCap(value: unknown): number {
-  if (!Number.isSafeInteger(value) || (value as number) < 0) {
-    throw badRequest('image_daily_cap must be a non-negative whole number');
-  }
-  return value as number;
-}
-
-function illuminatorSettings(db: DB, actor: Actor) {
-  const at = new Date();
-  const image_daily_cap = aiImageUsage(db, actor, at).cap;
-  return {
-    image_daily_cap,
-    usage: listUsers(db).map((user) => ({
-      user_id: user.id,
-      name: user.name,
-      glyph: user.glyph,
-      generated: aiImageUsage(
-        db,
-        { kind: 'user', user, scopes: [] },
-        at,
-      ).spent,
-    })),
-  };
 }
 
 /**
@@ -487,27 +392,6 @@ export async function handleAdmin(
 
   if (sub === '/people' && req.method === 'GET') {
     return listUsers(db).map((user) => adminPerson(db, user));
-  }
-
-  if (sub === '/illuminator' && req.method === 'GET') {
-    return illuminatorSettings(db, actor);
-  }
-
-  if (sub === '/illuminator' && req.method === 'PATCH') {
-    const input = await body<Record<string, unknown>>();
-    const cap = imageDailyCap(input?.image_daily_cap);
-    const before = aiImageUsage(db, actor).cap;
-    db.transaction(() => {
-      db.query(
-        `INSERT INTO ai_settings (key, value) VALUES ('image_daily_cap', ?)
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-      ).run(String(cap));
-      audit(db, actor, 'admin.illuminator.cap', 'image_daily_cap', {
-        before,
-        after: cap,
-      });
-    })();
-    return illuminatorSettings(db, actor);
   }
 
   if (sub === '/people' && req.method === 'POST') {
@@ -601,7 +485,7 @@ export async function handleAdmin(
     // agent scopes still pass the shared Keeper gate by design, but may never
     // use an accompanying cookie to mutate that person's session.
     if (actor.kind !== 'user' || actor.via) {
-      throw forbidden("the keeper's desk is for grown-ups");
+      throw forbidden("the keeper's desk is for a Keeper");
     }
     const sessionId = sessionIdFor(req);
     if (!sessionId) throw notFound('no such session');
@@ -624,18 +508,18 @@ export async function handleAdmin(
 
       const real = getUser(db, session.user_id);
       if (!real || real.disabled_at || real.role !== 'admin') {
-        throw forbidden("the keeper's desk is for grown-ups");
+        throw forbidden("the keeper's desk is for a Keeper");
       }
       if (session.acting_as !== null) {
-        throw forbidden("the keeper's desk is for grown-ups");
+        throw forbidden("the keeper's desk is for a Keeper");
       }
 
       const currentTarget = personOrThrow(db, impersonateRoute.userId!);
       if (currentTarget.role === 'admin') {
-        throw forbidden('you can only see the Burrow as a member or a guest');
+        throw forbidden('you can only see the Hearth as a member or a guest');
       }
       if (currentTarget.disabled_at) {
-        throw badRequest('that person cannot use the Burrow right now');
+        throw badRequest('that person cannot use the Hearth right now');
       }
 
       const changed = db
@@ -658,7 +542,7 @@ export async function handleAdmin(
   }
 
   if (sub === '/impersonate' && req.method === 'DELETE') {
-    throw forbidden("the keeper's desk is for grown-ups");
+    throw forbidden("the keeper's desk is for a Keeper");
   }
 
   const sessionRoute = matchPath('/sessions/:id', sub);

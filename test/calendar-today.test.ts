@@ -8,10 +8,6 @@ import type {
   CalendarEvent,
   CalendarFeed,
   CalendarPill,
-  CopyworkPanelAssignment,
-  DevotionsPanelBlock,
-  DevotionsWidget,
-  SchoolWidget,
 } from '../client/src/api.ts';
 import { readdirSync } from 'node:fs';
 import {
@@ -25,7 +21,6 @@ import {
 } from '../client/src/screens/CalendarToday.tsx';
 import { HomeHouse, HomeUpNext, HomeYoursToday } from '../client/src/screens/Home.tsx';
 import { planDay } from '../client/src/home-plan.ts';
-import { BreadPanelSection, QuillPanelRows } from '../client/src/screens/Panel.tsx';
 
 const ROOT = join(import.meta.dir, '..');
 
@@ -64,7 +59,7 @@ const CONNECTED_FEEDS: CalendarFeed[] = [
   },
   {
     id: 'work',
-    label: 'Dad · work',
+    label: 'Alex · work',
     person: { id: 'usr_alex', name: 'Alex' },
     state: 'connected',
     account_email: 'alex@example.com',
@@ -130,26 +125,26 @@ const WORK_TIMED: CalendarEvent = {
 
 const BUSY: CalendarPill = {
   kind: 'busy',
-  label: 'Dad',
+  label: 'Alex',
   until: '2026-08-29T20:00:00.000Z',
   until_label: '3:00 PM',
-  text: 'Dad is busy until 3:00 PM',
+  text: 'Alex is busy until 3:00 PM',
 };
 
 const FREE: CalendarPill = {
   kind: 'free',
-  label: 'Dad',
+  label: 'Alex',
   until: null,
   until_label: null,
-  text: 'Dad is free',
+  text: 'Alex is free',
 };
 
 const UNKNOWN: CalendarPill = {
   kind: 'unknown',
-  label: 'Dad',
+  label: 'Alex',
   until: null,
   until_label: null,
-  text: 'Not sure about Dad — last checked 9:40 AM',
+  text: 'Not sure about Alex — last checked 9:40 AM',
 };
 
 /** The events arrive out of order on purpose: the surface must still lead all-day. */
@@ -180,7 +175,7 @@ const NOT_CONNECTED: CalendarDayView = {
 /** The Calendar's Today row in the home page's house card (the 2026-09-26 redesign). */
 function homeHtml(view: CalendarDayView | null, now: Date = NOW): string {
   return renderToStaticMarkup(
-    createElement(HomeHouse, { calendar: view, telly: null, tellyHref: '/telly', go: NOOP, now }),
+    createElement(HomeHouse, { calendar: view,  go: NOOP, now }),
   );
 }
 
@@ -189,40 +184,6 @@ function panelHtml(block: CalendarDayView | null, now: Date = NOW): string {
     createElement(CalendarPanelSection, { block, now }),
   );
 }
-
-const BREAD_WIDGET: DevotionsWidget = {
-  plan: 'A Proverb a Day',
-  display: 'Proverbs 3',
-  day: 3,
-  of: 31,
-  read: false,
-  finished: false,
-};
-
-const SCHOOL_WIDGET: SchoolWidget = {
-  enabled: true,
-  admin: false,
-  latest_grade: null,
-};
-
-const QUILL_ASSIGNMENT: CopyworkPanelAssignment = {
-  id: 'cw_1',
-  user_id: 'usr_leo',
-  name: 'Leo',
-  glyph: 'A',
-  reps_done: 1,
-  reps_assigned: 3,
-};
-
-const BREAD_PANEL_BLOCK: DevotionsPanelBlock = {
-  plan: 'A Proverb a Day',
-  day: 3,
-  of: 31,
-  display: 'Proverbs 3',
-  question: 'What did you notice?',
-  faces: [],
-  paused: false,
-};
 
 /** Every colour-bearing rule this stylesheet owns, so the sweep cannot pass on nothing. */
 const COLOUR_RULES = [
@@ -246,7 +207,7 @@ describe('The Calendar · today on the home screen, the pill, and the kitchen pa
     expect(html).not.toContain('🗓');
 
     // The pill's sentence is the server's, rendered verbatim and marked by kind.
-    expect(html).toContain('Dad is busy until 3:00 PM');
+    expect(html).toContain('Alex is busy until 3:00 PM');
     expect(html).toContain('data-cal-pill="busy"');
     expect(html).toContain('class="cal-pill cal-pill-card"');
 
@@ -263,7 +224,7 @@ describe('The Calendar · today on the home screen, the pill, and the kitchen pa
     expect(html).toContain('data-cal-feed="work"');
     expect(html.match(/data-cal-feed="family"/g) ?? []).toHaveLength(2);
     expect(html.match(/data-cal-feed="work"/g) ?? []).toHaveLength(1);
-    expect(html).toContain('Dad · work');
+    expect(html).toContain('Alex · work');
     expect(html.match(/cal-feed-label/g) ?? []).toHaveLength(1);
 
     // Clock labels are the server's; an all-day event says so instead.
@@ -309,9 +270,9 @@ describe('The Calendar · today on the home screen, the pill, and the kitchen pa
     const free = homeHtml(EMPTY_CONNECTED);
     const unknown = homeHtml({ ...EMPTY_CONNECTED, pill: UNKNOWN });
 
-    expect(busy).toContain('Dad is busy until 3:00 PM');
-    expect(free).toContain('Dad is free');
-    expect(unknown).toContain('Not sure about Dad');
+    expect(busy).toContain('Alex is busy until 3:00 PM');
+    expect(free).toContain('Alex is free');
+    expect(unknown).toContain('Not sure about Alex');
     expect(busy).toContain('data-cal-pill="busy"');
     expect(free).toContain('data-cal-pill="free"');
     expect(unknown).toContain('data-cal-pill="unknown"');
@@ -322,9 +283,9 @@ describe('The Calendar · today on the home screen, the pill, and the kitchen pa
     const unconnected = homeHtml(NOT_CONNECTED);
     const absent = homeHtml(null);
 
-    // Connected with nothing on it still says whether Dad is free.
+    // Connected with nothing on it still says whether Alex is free.
     expect(empty).toContain('Nothing on the calendar today');
-    expect(empty).toContain('Dad is free');
+    expect(empty).toContain('Alex is free');
     expect(empty).not.toContain("The Calendar isn't connected yet");
 
     // Nobody has wired a feed: one quiet line, no pill, no list, no alarm.
@@ -401,13 +362,13 @@ describe('The Calendar · today on the home screen, the pill, and the kitchen pa
     expect(wall.length).toBeGreaterThan(0);
     expect(wall).toContain('<section class="cal-panel" aria-label="The Calendar">');
     expect(wall).toContain('cal-pill cal-pill-ground');
-    expect(wall).toContain('Dad is busy until 3:00 PM');
+    expect(wall).toContain('Alex is busy until 3:00 PM');
     expect(wall).toContain('Nora turns nine');
     expect(wall).toContain('ThreatLocker sync');
-    expect(wall).toContain('Dad · work');
+    expect(wall).toContain('Alex · work');
     expect(wall).toContain('synced 4 min ago');
     // The pill is the headline: it precedes every event on the wall.
-    expect(wall.indexOf('Dad is busy until 3:00 PM')).toBeLessThan(
+    expect(wall.indexOf('Alex is busy until 3:00 PM')).toBeLessThan(
       wall.indexOf('Nora turns nine'),
     );
     // Display only. The wall has no login, so it gains no control.
@@ -416,23 +377,18 @@ describe('The Calendar · today on the home screen, the pill, and the kitchen pa
     expect(wall).not.toContain('data-href');
 
     expect(emptyWall).toContain('Nothing on the calendar today');
-    expect(emptyWall).toContain('Dad is free');
+    expect(emptyWall).toContain('Alex is free');
     expect(unconnectedWall).toContain('The Calendar isn&#x27;t connected yet');
     expect(unconnectedWall).not.toContain('data-cal-pill=');
 
     expect(panelHtml(null)).toBe('');
   });
 
-  test('an absent calendar payload leaves every other home line and panel section byte-identical', () => {
+  test('an absent calendar payload leaves every other home line as it was', () => {
     const homeFor = (calendar: CalendarDayView | undefined) => {
-      // NOW is a Saturday; the plan reads a school day so the narration line
-      // (asked Monday to Friday only) is one of the "other lines" compared here.
       const plan = planDay({
         role: 'member',
-        userId: 'usr_leo',
-        widgets: { devotions: BREAD_WIDGET, school: SCHOOL_WIDGET, ...(calendar ? { calendar } : {}) },
-        school: null,
-        now: new Date(2026, 7, 28, 14, 44),
+        widgets: { owlery: { sealed: 1 }, ...(calendar ? { calendar } : {}) },
       });
       return renderToStaticMarkup(
         createElement(
@@ -440,67 +396,23 @@ describe('The Calendar · today on the home screen, the pill, and the kitchen pa
           null,
           createElement(HomeUpNext, { key: 'next', plan, go: NOOP }),
           createElement(HomeYoursToday, { key: 'today', plan, go: NOOP }),
-          createElement(HomeHouse, {
-            key: 'house', calendar: calendar ?? null, telly: null, tellyHref: '/telly', go: NOOP, now: NOW,
-          }),
+          createElement(HomeHouse, { key: 'house', calendar: calendar ?? null, go: NOOP, now: NOW }),
         ),
       );
     };
     const homeWithout = homeFor(undefined);
-    const homeWithAbsentCalendar = renderToStaticMarkup(
-      createElement(
-        Fragment,
-        null,
-        createElement(HomeHouse, {
-          key: 'calendar', calendar: null, telly: null, tellyHref: '/telly', go: NOOP, now: NOW,
-        }),
-      ),
-    ) + homeWithout;
-
-    const otherPanelSections = [
-      createElement(QuillPanelRows, {
-        key: 'quill',
-        assignments: [QUILL_ASSIGNMENT],
-      }),
-      createElement(BreadPanelSection, {
-        key: 'bread',
-        bread: BREAD_PANEL_BLOCK,
-      }),
-    ];
-    const panelWithout = renderToStaticMarkup(
-      createElement(Fragment, null, ...otherPanelSections),
-    );
-    const panelWithAbsentCalendar = renderToStaticMarkup(
-      createElement(
-        Fragment,
-        null,
-        createElement(CalendarPanelSection, {
-          key: 'calendar',
-          block: null,
-          now: NOW,
-        }),
-        ...otherPanelSections,
-      ),
-    );
-
-    expect(homeWithout.length).toBeGreaterThan(0);
-    expect(panelWithout.length).toBeGreaterThan(0);
-    expect(homeWithout).toContain('Read Proverbs 3');
-    expect(homeWithout).toContain('Narration');
+    expect(homeWithout).toContain('A letter is waiting for you');
     expect(homeWithout).not.toContain('data-href="/calendar"');
     // With the calendar present the other lines are untouched; the day is added after them.
     const withCalendar = homeFor(DAY);
     expect(withCalendar.startsWith(homeWithout)).toBe(true);
     expect(withCalendar.slice(homeWithout.length)).toContain('data-href="/calendar"');
-    expect(panelWithout).toContain('The Quill');
-    expect(panelWithout).toContain('Today&#x27;s bread');
-    expect(homeWithAbsentCalendar).toBe(homeWithout);
-    expect(panelWithAbsentCalendar).toBe(panelWithout);
+    expect(renderToStaticMarkup(createElement(CalendarPanelSection, { block: null, now: NOW }))).toBe('');
   });
 
   test('the one Home tree and the Panel read the payload by name', () => {
     const homeSource = source('client/src/screens/Home.tsx');
-    // The 1920x1080 wall (run ISA burrow-wall-command-center): the home board's
+    // The 1920x1080 wall (run ISA wall-command-center): the home board's
     // Today card and THE DAY's calendar both read the shell's one /api/panel answer.
     const panelSource = source('client/src/wall/views/WallDay.tsx');
     const homeBoardSource = source('client/src/wall/home/HomeBoard.tsx');
@@ -698,7 +610,7 @@ describe('The Calendar · today on the home screen, the pill, and the kitchen pa
     expect(ordered[2]!.id).toBe('family:soccer');
     expect(calendarDayEvents([])).toHaveLength(0);
 
-    expect(calendarFeedLabel(CONNECTED_FEEDS, 'work')).toBe('Dad · work');
+    expect(calendarFeedLabel(CONNECTED_FEEDS, 'work')).toBe('Alex · work');
     expect(calendarFeedLabel(CONNECTED_FEEDS, 'family')).toBe('Family');
     expect(calendarFeedLabel([], 'work')).toBeNull();
   });

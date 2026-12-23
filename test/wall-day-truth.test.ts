@@ -1,6 +1,6 @@
 /**
  * What the kitchen wall shows as today's is today's (run ISA
- * burrow-wall-command-center: ISC-178, ISC-179, and ISC-26 for the pre-read's
+ * wall-command-center: ISC-178, ISC-179, and ISC-26 for the pre-read's
  * finding 6). Pure rules and markup through the real
  * components; how the cards look is checked in a real browser.
  */
@@ -9,10 +9,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { CalendarDayView, CalendarEvent, DevotionsPanelBlock, GroceryPanelState } from '../client/src/api.ts';
+import type { CalendarDayView, CalendarEvent, GroceryPanelState } from '../client/src/api.ts';
 import { houseListBlocks, WallPost, type WallGroceryRead } from '../client/src/wall/views/WallDay.tsx';
 import { WallFit } from '../client/src/wall/views/WallFit.tsx';
-import { VerseCard } from '../client/src/wall/home/VerseCard.tsx';
 import { houseLostLine, LOST_AFTER_MS } from '../client/src/wall/home/header.ts';
 import { WallHeader } from '../client/src/wall/home/WallHeader.tsx';
 import { createPanelReader, todaysPanel } from '../client/src/wall/home/reader.ts';
@@ -31,8 +30,8 @@ function timed(id: string, day: string, startIso: string, endIso: string, title:
 function calendarFor(day: string, events: CalendarEvent[]): CalendarDayView {
   return {
     date: day, events, stale: false, synced_at: `${day}T15:00:00Z`,
-    pill: { kind: 'busy', label: 'Dad', until: null, until_label: null, text: 'Dad is busy' },
-    feeds: [{ id: 'work', label: 'Dad · work', person: null, state: 'connected', account_email: null, last_synced_at: `${day}T15:00:00Z`, last_error: null, stale: false }],
+    pill: { kind: 'busy', label: 'Alex', until: null, until_label: null, text: 'Alex is busy' },
+    feeds: [{ id: 'work', label: 'Alex · work', person: null, state: 'connected', account_email: null, last_synced_at: `${day}T15:00:00Z`, last_error: null, stale: false }],
   };
 }
 
@@ -51,8 +50,6 @@ describe('another day', () => {
           { id: 'u-nora', name: 'Nora', glyph: '🦊', items: [{ id: 't1', name: 'Feed the dogs', picture: '🐕', part: 'morning', done: true, flame: false, your_turn: false } as never] },
         ],
       },
-      devotions: { plan: 'Gospel of John', day: 3, of: 21, display: 'Acts 16', question: 'Who came by night?', faces: [{ id: 'u-nora', name: 'Nora', glyph: '🦊', read: true }], paused: false },
-      scriptorium: { people: [], verse: { reference: 'John 3:16', text: 'For God so loved the world.' } },
       grocery: { needs: 2 },
       pensieve: {
         status: 'ok', asOf: '2026-11-21T09:40:00Z',
@@ -62,7 +59,7 @@ describe('another day', () => {
   } as unknown as WallPanel;
   const SUNDAY = new Date('2026-11-22T15:00:00Z'); // 9:00 AM Sunday in the house
   // Saturday's photo is November 21's "On this day": on Sunday it is not today's either.
-  const YESTERDAY = ['Soccer games', 'Feed the dogs', 'All done!', 'Acts 16', 'Who came by night?', 'has read today', '11111111-2222-3333-4444-555555555555', 'On this day, 2018', 'eight years ago'];
+  const YESTERDAY = ['Soccer games', 'Feed the dogs', 'All done!', '11111111-2222-3333-4444-555555555555', 'On this day, 2018', 'eight years ago'];
   const home = (panel: WallPanel | null, now: Date) => renderToStaticMarkup(createElement(HomeBoard, {
     panel, now, lost: null,
     music: { busy: false, problem: '', onMedia: () => {} },
@@ -79,8 +76,6 @@ describe('another day', () => {
     expect(html).toContain('The family photos are not on the wall');
     expect(html).toContain('data-photo-fallback');
     expect(html).not.toContain('data-photo-open');
-    // The week's verse is not a day's, and stays.
-    expect(html).toContain('For God so loved the world.');
   });
 
   test('another day: THE DAY\'s Today page and FAMILY\'s board show none of Saturday', () => {
@@ -135,7 +130,7 @@ describe('another day', () => {
   test('another day: the shell hands the home board, every door and the front page the panel through that one rule', () => {
     const page = readFileSync(join(import.meta.dir, '../client/src/wall/WallPage.tsx'), 'utf8');
     expect(page).toContain('const panel = todaysPanel(board?.panel ?? null, now);');
-    // Four consumers (run ISA wall-kit A-R2 added The Daily Burrow's mount, calendar H3 the
+    // Four consumers (run ISA wall-kit A-R2 added The Daily Hearth's mount, calendar H3 the
     // voice add's Undo card), each pinned below.
     expect(page.match(/ panel=\{[^}]*\}/g)).toEqual([' panel={panel}', ' panel={panel}', ' panel={panel}', ' panel={panel}']);
     expect(page).toContain('<HomeBoard\n              panel={panel}');
@@ -218,20 +213,6 @@ describe('a voice letter to everyone', () => {
 });
 
 describe('paused', () => {
-  test('paused: while the reading plan is paused, Today\'s Bread marks nobody as not having read', () => {
-    const bread: DevotionsPanelBlock = {
-      plan: 'Acts', day: 16, of: 28, display: 'Acts 16', question: null, paused: true,
-      faces: [
-        { id: 'u1', name: 'Maya', glyph: '🦊', read: true },
-        { id: 'u2', name: 'Leo', glyph: '🐢', read: false },
-        { id: 'u3', name: 'Nora', glyph: '🐝', read: false },
-      ],
-    };
-    const html = renderToStaticMarkup(createElement(VerseCard, { verse: { reference: 'John 3:16', text: 'For God so loved the world.' }, bread }));
-    expect(html).toContain('Paused');
-    expect(html).not.toContain('has not read yet');
-    expect(html).not.toContain('data-read="false"');
-  });
 });
 
 describe('never heard', () => {

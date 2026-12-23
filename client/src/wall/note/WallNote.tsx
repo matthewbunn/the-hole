@@ -19,7 +19,7 @@
  *
  * Each line is handed to the wall's note store the moment the finger lifts
  * (board.ts), which owes it to the house until the house has it; a line still
- * under a finger when the board closes (the idle return, Zone Mode) is
+ * under a finger when the board closes (the idle return) is
  * finished and handed over the same way (ISC-115). While a finger is down, for
  * HOLD_AFTER_LINE after the last line, while a clear can be undone and while a
  * change is owed, the board holds the wall (hold.ts, ISC-116). It tells the
@@ -121,7 +121,7 @@ export function WallNote({ panel, onHome, board: given, use: givenUse, kit }: Wa
   useWallHold(holding, 'the note board is being written on', renewal);
   // A finger landing, a line finished, and every half minute a finger stays down touch the hold (use.ts).
   useEffect(() => use.onRenew(setRenewal), [use]);
-  // The board closed (Close, the idle return, Zone Mode): nothing of it is in use any more.
+  // The board closed (Close, the idle return): nothing of it is in use any more.
   useEffect(() => () => { use.end(); }, [use]);
   useEffect(() => {
     if (lastLineAt === null) return;
@@ -168,7 +168,7 @@ export function WallNote({ panel, onHome, board: given, use: givenUse, kit }: Wa
     return () => window.removeEventListener('resize', repaint);
   });
 
-  // Closed with a finger still down (the idle return, Zone Mode): the line so far is a finished line (ISC-115).
+  // Closed with a finger still down (the idle return): the line so far is a finished line (ISC-115).
   useEffect(() => () => { pad.finishAny(); }, [pad]);
 
   /** A line was finished: the wall stays on the board for HOLD_AFTER_LINE. */
@@ -292,7 +292,7 @@ export function WallNote({ panel, onHome, board: given, use: givenUse, kit }: Wa
               <div className="wall-note-cleared-words">
                 <p className="wall-note-cleared-head">The note was cleared.</p>
                 <p>{undoLeftWords(state.cleared.until, now)}</p>
-                <p>After that, a parent can bring it back from a phone today.</p>
+                <p>After that, a Keeper can bring it back from a phone today.</p>
               </div>
               <button type="button" className="wall-note-unclear" data-note-unclear="" onClick={() => board.undo()}>
                 <NoteMark kind="undo" />

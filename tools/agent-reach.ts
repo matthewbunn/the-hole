@@ -82,12 +82,12 @@ function sealTheProcess(): () => void {
   };
 }
 
-const HOST = 'burrow.local';
+const HOST = 'hearth.local';
 const PLACEHOLDER = 'placeholder';
 
 /**
- * The floor below which this audit refuses to report at all. The Burrow had 187
- * routes on 2026-09-06; 150 is a deliberately loose floor that still catches
+ * The floor below which this audit refuses to report at all. The floor is
+ * deliberately loose and still catches
  * the failure this exists for — an enumeration that quietly found nothing.
  */
 export const MIN_ROUTES = 100;
@@ -126,7 +126,7 @@ export type RouteProbe = {
  * they are not in any registry to enumerate. `test/agent-reach.test.ts` reads
  * `server/app.ts` as text and refuses to pass unless every `/api/…` literal in
  * it is covered by one of the three lists here — a hand-list can stay above the
- * 150-route floor while quietly omitting a row, so the floor cannot prove
+ * floor while quietly omitting a row, so the floor cannot prove
  * completeness and a text sweep of the source has to.
  */
 export const CORE_ROUTES: RouteProbe[] = [
@@ -214,8 +214,6 @@ export const ADMIN_ROUTES: RouteProbe[] = [
   ['GET', '/api/admin/stats/log'],
   ['GET', '/api/admin/people'],
   ['POST', '/api/admin/people'],
-  ['GET', '/api/admin/illuminator'],
-  ['PATCH', '/api/admin/illuminator'],
   ['POST', '/api/admin/people/:id/secret'],
   ['POST', '/api/admin/people/:id/unlock'],
   ['PUT', '/api/admin/people/:id/grants'],
@@ -259,7 +257,7 @@ export function moduleRoutes(): RouteProbe[] {
  *
  * That one substitution is the difference between measuring a door and
  * measuring a stranger's name. Every `:userId` route in this app is
- * person-scoped ("that isn't your training book"), so a literal placeholder
+ * person-scoped ("that isn't your list"), so a literal placeholder
  * makes a perfectly open route answer 403 for a reason that has nothing to do
  * with agents. Asking each token about its OWN person is the honest probe.
  */
@@ -284,13 +282,6 @@ async function probe(
     authorization: `Bearer ${bearer}`,
   };
   const method = route.method;
-  // S5: this route intentionally accepts top-level user navigation only.
-  // Probe the declared handler conditions rather than a fetch-shaped request.
-  if (route.path === '/api/m/scriptorium/anki/open') {
-    headers['sec-fetch-dest'] = 'document';
-    headers['sec-fetch-mode'] = 'navigate';
-    headers['sec-fetch-user'] = '?1';
-  }
   let body: string | undefined;
   if (method !== 'GET' && method !== 'HEAD') {
     headers['content-type'] = 'application/json';
@@ -337,13 +328,18 @@ export type ReachResult = {
  */
 export async function sweep(): Promise<ReachResult> {
   const unseal = sealTheProcess();
-  const tmp = mkdtempSync(join(tmpdir(), 'burrow-agent-reach-'));
+  const tmp = mkdtempSync(join(tmpdir(), 'hearth-agent-reach-'));
   try {
     const app = createApp(join(tmp, 'reach.sqlite'));
     seedUsers(app.db);
 
     const keeperPerson = userId('Alex');
-    const memberPerson = userId('Maya');
+    // The sample household is two Keepers, so the member half of the audit adds somebody who is not one.
+    const memberPerson = userId('Robin');
+    app.db.query(
+      `INSERT INTO users (id, slug, username, name, role, auth_kind, glyph, blurb, sort, created_at)
+       VALUES (?, 'robin', 'robin', 'Robin', 'member', 'password', '🐦', '', 90, ?)`,
+    ).run(memberPerson, new Date().toISOString());
 
     const routes = [...CORE_ROUTES, ...ADMIN_ROUTES, ...moduleRoutes()];
     const unprobed = [...LOGIN_ROUTES, ...panelRoutes()];
@@ -377,7 +373,6 @@ export async function sweep(): Promise<ReachResult> {
     ];
     const mintable = new Set(mintableScopes());
     const memberScopes = scopesForUser(app.db, getUser(app.db, memberPerson)!);
-    if (memberScopes.some(scope => scope.startsWith('cycle:'))) throw new Error('member scope corpus exposes cycle');
     const keeperScopes = wanted(true).filter((scope) => mintable.has(scope));
     const grantedKeeperScopes = keeperScopes.filter((scope) => scope.endsWith(':keeper'));
     const missingKeeperScopes = MODULES.map((module) => `${module.id}:keeper`).filter(
@@ -386,7 +381,7 @@ export async function sweep(): Promise<ReachResult> {
 
     const memberToken = mintToken(
       app.db,
-      'agent-reach · member (Maya)',
+      'agent-reach · member (Robin)',
       memberScopes,
       memberPerson,
     ).token;
@@ -412,10 +407,7 @@ export async function sweep(): Promise<ReachResult> {
 
     const note = (row: Row): string => {
       if (row.member >= 500 || row.keeper >= 500) return '**crash**';
-      // Only Dad edits or deletes a shared card (ISC-712); the keeper token here is Alex's.
-      if (row.path === '/api/m/scriptorium/notes/:id' && (row.method === 'PATCH' || row.method === 'DELETE')) return "Dad's agent only";
       if (REACHED(row.keeper, row.keeperHidden) && !REACHED(row.member, row.memberHidden)) return "keeper's agent only";
-      if (row.path === '/api/m/scriptorium/anki/open') return 'human only in Anki Phase 1; Keeper status remains available';
       // Pat's voice doors (server/lib/pat.ts; test/pat-doors.test.ts pins that every `/voice` route calls the gate).
       if (row.path.startsWith('/api/m/') && row.path.endsWith('/voice')) return "Pat's own house token only";
       if (!REACHED(row.keeper, row.keeperHidden) && !REACHED(row.member, row.memberHidden)) return 'human only';
@@ -440,17 +432,17 @@ export async function sweep(): Promise<ReachResult> {
 > Generated by \`bun run agent-reach\` (\`tools/agent-reach.ts\`). Do not edit by
 > hand: re-run the command instead. Generated ${stamp}.
 
-**What this is.** One row per route in The Burrow, with the HTTP status a real
+**What this is.** One row per route in The Hearth, with the HTTP status a real
 bound agent token got when it called that route on a freshly seeded database.
 Two tokens, both minted through \`mintToken\`:
 
 | Token | Bound to | Scopes |
 |---|---|---|
-| **member** | Maya (member) | live \`scopesForUser\` vocabulary |
+| **member** | Robin (member) | live \`scopesForUser\` vocabulary |
 | **keeper** | Alex (an enabled Keeper) | every module's read/write, plus every mintable \`<id>:keeper\` scope (${grantedKeeperScopes.length} of ${MODULES.length}) |
 
 **Reachable** excludes **401, 403 and the router's hidden-module 404** — the request passed
-the scope check and the grown-up gate and reached the handler. Placeholder path
+the scope check and the Keeper gate and reached the handler. Placeholder path
 parameters and an empty JSON body mean many reachable routes answer 400, 404 or
 409; that is the handler talking, and it counts as reached. Any status ≥ 500 is
 a defect and is marked **crash**.

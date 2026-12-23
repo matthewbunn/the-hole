@@ -15,7 +15,7 @@ const contentType = 'video/mp4';
 const largeSize = 200 * 1024 * 1024;
 
 beforeAll(() => {
-  folder = mkdtempSync(join(tmpdir(), 'burrow-range-fixture-'));
+  folder = mkdtempSync(join(tmpdir(), 'hearth-range-fixture-'));
   file = join(folder, '1000.bin');
   empty = join(folder, 'empty.bin');
   large = join(folder, 'sparse.bin');

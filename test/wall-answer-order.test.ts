@@ -1,7 +1,7 @@
 /**
  * The kitchen wall never lets an answer asked for before a newer state was
  * shown replace that newer state, whatever order the answers land in (run ISA
- * burrow-wall-command-center, the review round after the grocery fix
+ * wall-command-center, the review round after the grocery fix
  * 3147a924). Every test holds each request open on a promise the test
  * resolves, so the landing order is the test's, not the network's. No real
  * house control is reached: every command and read here is a fake.
@@ -530,7 +530,7 @@ describe('THE HOUSE and the panel reader number from one page-wide count (review
   });
 });
 
-/** A girl's open list: one task, done or not. */
+/** A member's open list: one task, done or not. */
 function openList(done: boolean): TasksToday {
   return { day: '2026-11-21', items: [{ id: 't1', done }] } as unknown as TasksToday;
 }
@@ -549,7 +549,7 @@ function openListRig() {
   return { list, reads, shown, screen: () => shown.at(-1) };
 }
 
-describe('a girl\'s open list (OpenWallList, TasksWall.tsx)', () => {
+describe('a member\'s open list (OpenWallList, TasksWall.tsx)', () => {
   test('two list reads with no tick between them land in either order, and the older never replaces the newer', async () => {
     const open = openListRig();
     const poll = open.list.read(); // the 30-second poll

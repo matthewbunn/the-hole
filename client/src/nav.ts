@@ -12,7 +12,6 @@ import type { IconName } from './icons.tsx';
  */
 export const NAV_GROUPS: readonly { id: string; title: string | null; hrefs: readonly string[] }[] = [
   { id: 'today', title: null, hrefs: ['/'] },
-  { id: 'scripture', title: 'Scripture & memory', hrefs: ['/remembrall'] },
   { id: 'house', title: 'The house', hrefs: ['/calendar', '/map', '/music', '/tasks', '/grocery', '/wall-settings'] },
   { id: 'together', title: 'Together', hrefs: ['/owlery', '/pensieve', '/family'] },
 ];
@@ -44,7 +43,6 @@ export function groupNavigation(nav: readonly NavItem[]): { groups: NavGroup[]; 
 
 const NAV_ICON: Record<string, IconName> = {
   '/': 'home',
-  '/remembrall': 'orb',
   '/calendar': 'cal',
   '/wall-settings': 'tv',
   '/map': 'map',
@@ -69,12 +67,12 @@ export function navLabel(item: Pick<NavItem, 'href' | 'label'>): string {
 /**
  * THE PHONE BAR: four places and More — five slots.
  */
-export const MOBILE_PINNED_HREFS = ['/', '/remembrall', '/tasks', '/owlery'] as const;
+export const MOBILE_PINNED_HREFS = ['/', '/calendar', '/tasks', '/owlery'] as const;
 
 /** One short word each, so no label is cut short on a 320px phone. */
 export const BAR_LABELS: Record<(typeof MOBILE_PINNED_HREFS)[number], string> = {
   '/': 'Today',
-  '/remembrall': 'Anki',
+  '/calendar': 'Calendar',
   '/tasks': 'Tasks',
   '/owlery': 'Letters',
 };

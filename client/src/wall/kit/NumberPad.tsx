@@ -4,7 +4,7 @@
  * heading, what has been typed, and twelve keys 200 by 92 px (1 to 9, Clear,
  * 0, Back). As a PIN pad it shows four dots, filled or open, and the count in
  * words, and calls `onComplete` the moment the fourth digit lands; as a number
- * pad (a timer's minutes, Koin) it shows the digits and a word for the unit.
+ * pad (a timer's minutes) it shows the digits and a word for the unit.
  *
  * The digits are the holder's (`value`, `onChange`): the pad never checks a
  * PIN, it only collects one. A digit it cannot take says why in words. While
@@ -30,7 +30,7 @@ export type NumberPadProps = {
   max?: number;
   /** The card's heading, in words: "Sam, your PIN", "How many minutes?". */
   heading: ReactNode;
-  /** A number's unit, shown after it: "minutes", "Koin". */
+  /** A number's unit, shown after it: "minutes". */
   unit?: string;
   /** The line at the card's foot: "After 5 wrong PINs the pad rests for 5 minutes." */
   note?: ReactNode;

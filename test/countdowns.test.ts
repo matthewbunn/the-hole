@@ -3,7 +3,7 @@
  * ISC-39, ISC-106, ISC-107): server/modules/calendar/countdowns.ts.
  *
  * Christmas Day and the family's birthdays count down by themselves, a guest's
- * never; a parent adds, removes and hides on a signed-in phone; Pat's own house
+ * never; a Keeper adds, removes and hides on a signed-in phone; Pat's own house
  * token adds by voice and gets words to say back; the count turns at the
  * house's midnight; a countdown is gone the day after its date; a birthday
  * never shows an age or a year; an event countdown stores the event's id and
@@ -22,7 +22,6 @@ import * as countdowns from '../server/modules/calendar/countdowns.ts';
 import { ensureFeeds } from '../server/modules/calendar/feeds.ts';
 import { calendar } from '../server/modules/calendar/index.ts';
 import { RESERVED_MIGRATIONS } from '../server/modules/reserved-migrations.ts';
-import { upsertDeck, upsertNote } from '../server/modules/scriptorium/index.ts';
 import { contentDifferences } from '../server/restore-drill.ts';
 
 const ZONE = 'America/Chicago';
@@ -37,11 +36,11 @@ afterEach(() => {
 });
 
 function isolateEnv(vars: Record<string, string> = {}): void {
-  const saved = Object.entries(process.env).filter(([key]) => key.startsWith('BURROW_'));
+  const saved = Object.entries(process.env).filter(([key]) => key.startsWith('BURROW_') && key !== 'BURROW_FAMILY_CONFIG');
   for (const [key] of saved) delete process.env[key];
   Object.assign(process.env, { BURROW_TZ: ZONE, ...vars });
   cleanups.push(() => {
-    for (const key of Object.keys(process.env)) if (key.startsWith('BURROW_')) delete process.env[key];
+    for (const key of Object.keys(process.env)) if (key.startsWith('BURROW_') && key !== 'BURROW_FAMILY_CONFIG') delete process.env[key];
     for (const [key, value] of saved) process.env[key] = value;
   });
 }
@@ -77,10 +76,10 @@ function house(at = NOON, env: Record<string, string> = {}) {
     return `${COOKIE}=${raw}`;
   };
   async function call(path: string, auth: { cookie?: string; bearer?: string; headers?: Record<string, string>; ip?: string }, init: { method?: string; body?: unknown } = {}) {
-    const res = await app.fetch(new Request(`http://burrow.local${path}`, {
+    const res = await app.fetch(new Request(`http://hearth.local${path}`, {
       method: init.method ?? 'GET',
       headers: {
-        host: 'burrow.local', origin: 'http://burrow.local', 'content-type': 'application/json',
+        host: 'hearth.local', origin: 'http://hearth.local', 'content-type': 'application/json',
         ...(auth.cookie ? { cookie: auth.cookie } : {}),
         ...(auth.bearer ? { authorization: `Bearer ${auth.bearer}` } : {}),
         ...auth.headers,
@@ -119,7 +118,7 @@ describe('the lane is on, through the seams the foundation cut', () => {
     expect(countdowns.MIGRATIONS.map((m) => m.name)).toEqual(['calendar/003_countdowns.sql']);
     expect(Object.keys(RESERVED_MIGRATIONS)).toContain('calendar/003_countdowns.sql');
     expect(calendar.migrations.map((m) => m.name)).toContain('calendar/003_countdowns.sql');
-    const res = await h.app.fetch(new Request('http://burrow.local/api/panel'), '192.0.2.42');
+    const res = await h.app.fetch(new Request('http://hearth.local/api/panel'), '192.0.2.42');
     expect((await res.json()).blocks.calendar.countdowns).toContainEqual({ id: 'christmas:2026-12-25', label: 'Christmas', date: '2026-12-25', days_left: 33, words: '33 days', auto: true });
   });
 });
@@ -222,11 +221,11 @@ describe('a birthday shows no age or year (ISC-106)', () => {
     const h = house();
     dateRow(h, "Dell's 8th birthday", '2026-12-10');
     dateRow(h, "Grandma's 80th birthday", '2026-12-11');
-    dateRow(h, 'Week 3 of school', '2026-12-12');
+    dateRow(h, 'Week 3 of training', '2026-12-12');
     const shown = labels(h.panel());
     expect(shown).toContain("Dell's birthday · 18 days");
     expect(shown).toContain("Grandma's birthday · 19 days");
-    expect(shown, 'a name that is no birthday keeps its numbers').toContain('Week 3 of school · 20 days');
+    expect(shown, 'a name that is no birthday keeps its numbers').toContain('Week 3 of training · 20 days');
     expect(shown.join(' ')).not.toMatch(/8th|80th/);
   });
 
@@ -237,7 +236,7 @@ describe('a birthday shows no age or year (ISC-106)', () => {
     expect(JSON.stringify(h.panel())).not.toContain('2014');
   });
 
-  test("any other birthday a parent picks loses its age: digits, ordinals, number words and 'turns'", () => {
+  test("any other birthday a Keeper picks loses its age: digits, ordinals, number words and 'turns'", () => {
     expect(countdowns.withoutAge("Grandma's 80th birthday")).toBe("Grandma's birthday");
     expect(countdowns.withoutAge('Uncle Rob turns sixty-five birthday party')).toBe('Uncle Rob birthday party');
     expect(countdowns.withoutAge("Nana's birthday (90)")).toBe("Nana's birthday");
@@ -325,8 +324,8 @@ describe('the count turns at the house\'s midnight (ISC-39)', () => {
   });
 });
 
-describe('a parent picks on a phone (ISC-35)', () => {
-  test('a parent adds a name and a day, and an event, removes one, and hides and shows one that came by itself', async () => {
+describe('a Keeper picks on a phone (ISC-35)', () => {
+  test('a Keeper adds a name and a day, and an event, removes one, and hides and shows one that came by itself', async () => {
     const h = house();
     const ada = { cookie: h.cookie('Ada') };
     const picnic = h.event('picnic', 'Pancake picnic', '2026-11-28');
@@ -378,7 +377,7 @@ describe('a parent picks on a phone (ISC-35)', () => {
     expect((await h.call(`${M}/countdowns/hidden/christmas%3A2027-12-25`, ada, { method: 'PUT' })).status).toBe(404);
   });
 
-  test('a child, a guest and an agent without the keeper scope are refused; a parent\'s agent with it is not', async () => {
+  test('a child, a guest and an agent without the keeper scope are refused; a Keeper\'s agent with it is not', async () => {
     const h = house();
     const body = { name: 'Lake trip', day: '2026-12-12' };
     for (const auth of [{ cookie: h.cookie('Cora') }, { cookie: h.cookie('Gus') }, { bearer: mintToken(h.db, 'Ada helper', ['calendar:read', 'calendar:write'], h.ids.Ada).token }]) {
@@ -465,7 +464,7 @@ describe("Pat's door (ISC-36)", () => {
     expect((await h.say({ name: 'Swim day', day: '2026-09-02' })).body.said).toBe("Counting down to Swim day, it's tomorrow.");
   });
 
-  test('only Pat\'s own named house token: closed while unset, and never the public door, a parent, or another token', async () => {
+  test('only Pat\'s own named house token: closed while unset, and never the public door, a Keeper, or another token', async () => {
     const h = withPat();
     const body = { name: 'Lake trip', day: '2026-12-12' };
     expect((await h.say(body, { bearer: h.pat.token, headers: { 'cf-connecting-ip': '203.0.113.9' } })).status).toBe(404);
@@ -502,14 +501,14 @@ describe("Pat's door (ISC-36)", () => {
     expect(dup.status).toBe(200);
     expect(dup.body).toMatchObject({ added: true, countdown: { label: "Dell's birthday", date: '2026-12-10' } });
 
-    // 2. Earlier event "School play rehearsal" (11-28) and later exact event "School play" (12-05).
-    h.event('rehearsal', 'School play rehearsal', '2026-11-28');
-    h.event('play', 'School play', '2026-12-05');
-    const exact = await h.say({ name: 'the school play' });
+    // 2. Earlier event "Garden show rehearsal" (11-28) and later exact event "Garden show" (12-05).
+    h.event('rehearsal', 'Garden show rehearsal', '2026-11-28');
+    h.event('play', 'Garden show', '2026-12-05');
+    const exact = await h.say({ name: 'the garden show' });
     expect(exact.status).toBe(200);
-    expect(exact.body).toMatchObject({ added: true, countdown: { label: 'School play', date: '2026-12-05' } });
+    expect(exact.body).toMatchObject({ added: true, countdown: { label: 'Garden show', date: '2026-12-05' } });
 
-    // Even when "School play rehearsal" is ALREADY counting down, asking for "School play" matches the exact calendar event.
+    // Even when "Garden show rehearsal" is ALREADY counting down, asking for "Garden show" matches the exact calendar event.
     h.event('concert-reh', 'Band concert rehearsal', '2026-11-29');
     h.event('concert', 'Band concert', '2026-12-08');
     await h.say({ name: 'Band concert rehearsal' });
@@ -554,8 +553,6 @@ describe('the export round trip', () => {
   test('the restore drill compares both tables column by column: a changed, a lost or a moved row is named', async () => {
     const h = await filled();
     const fresh = house();
-    // The drill reads every family's decks, notes and people first; a made-up deck on both sides.
-    for (const db of [h.db, fresh.db]) upsertNote(db, upsertDeck(db, 'Made-up deck'), { prompt: 'Made-up prompt', text: 'Made-up answer' });
     calendar.restore!(fresh.db, calendar.exportContent(h.db, new TextNormalization()), peopleInDb(fresh.db), new TextNormalization());
     const named = () => contentDifferences(h.db, fresh.db).filter((line) => line.startsWith('calendar_countdown'));
     // The drill reads people by name, never by id.
@@ -598,12 +595,12 @@ describe('the export round trip', () => {
       ['a hide by no one', (f) => { f.hidden[0].hidden_by = 'nobody.testkin'; }],
       ['no such day', (f) => { f.countdowns[0].day = '2026-13-01'; }],
     ];
-    // A role is checked when a row is written, never on restore: a parent may change someone's role after, and the
+    // A role is checked when a row is written, never on restore: a Keeper may change someone's role after, and the
     // export the house wrote then must still restore (fix round, digest #12). Each of these was refused before.
     const renamed: [string, (file: any) => void][] = [
-      ['a phone add by someone now a child', (f) => { f.countdowns[0].added_by = 'cora.testkin'; }],
+      ['a phone add by someone now a member', (f) => { f.countdowns[0].added_by = 'cora.testkin'; }],
       ['a birthday hidden of someone now a guest', (f) => { f.hidden[0].person = 'gus.visitor'; }],
-      ['a hide by someone now a child', (f) => { f.hidden[0].hidden_by = 'dell.testkin'; }],
+      ['a hide by someone now a member', (f) => { f.hidden[0].hidden_by = 'dell.testkin'; }],
     ];
     for (const [what, change] of renamed) {
       const fresh = house();

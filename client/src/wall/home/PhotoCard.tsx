@@ -9,7 +9,7 @@ import { NO_PHOTO_FAILURES, photoCard, photoShows, PHOTO_RETRY_MS, stillWaiting,
  * (ISC-24). A photo that would not load is tried again after PHOTO_RETRY_MS.
  *
  * While it shows a photo the whole card is one control: a tap opens the
- * memories viewer on that photo (run ISA burrow-wall-memories, ISC-1). The
+ * memories viewer on that photo (run ISA wall-memories, ISC-1). The
  * fallback is not a control and opens nothing (ISC-4).
  */
 export function PhotoCard({ block, index, onOpen }: {
@@ -50,7 +50,7 @@ export function PhotoCard({ block, index, onOpen }: {
             <span className="wall-pic-seal" aria-hidden="true" />
             <p>{view.kind === 'empty' ? view.line : 'That photo would not open.'}</p>
           </div>
-          <div className="wall-cap"><b>The Burrow</b><span>on this day</span></div>
+          <div className="wall-cap"><b>The Hearth</b><span>on this day</span></div>
         </>
       )}
     </section>

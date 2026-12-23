@@ -10,7 +10,7 @@ import type { TaskItem, TasksBoard, TasksToday } from '../client/src/api.ts';
 import { KIT } from '../client/src/wall/kit/kit.ts';
 import { TaskPictureMark } from '../client/src/screens/TaskMarks.tsx';
 import { TasksBoardView } from '../client/src/screens/TasksBoard.tsx';
-import { TasksWallList, WALL_TILE_PICTURE, WALL_ROW_PICTURE } from '../client/src/screens/TasksWallList.tsx';
+import { TasksWallList, WALL_ROW_PICTURE } from '../client/src/screens/TasksWallList.tsx';
 import { TaskEditor } from '../client/src/screens/TaskEditor.tsx';
 import { TaskPin } from '../client/src/screens/TaskPin.tsx';
 import { wallListPages } from '../client/src/tasks-client.ts';
@@ -71,10 +71,10 @@ describe('the keyword pick (ISC-71, ISC-72)', () => {
     const fits: [string, string][] = [
       ['Make your bed', 'bed'], ['Brush your teeth', 'teeth'], ['Brush hair', 'hair'], ['Feed the dogs', 'dogs'], ['Bath time', 'bath'],
       ['Clean the bathroom', 'bathroom'], ['Get dressed', 'dressed'], ['Fold your clothes', 'fold'], ['Laundry to the hamper', 'laundry'],
-      ['Practice piano', 'piano'], ['Schoolwork', 'school'], ['Read a chapter', 'book'], ['Set the table', 'table'], ['Unload the dishes', 'dishes'],
+      ['Practice piano', 'piano'], ['Read a chapter', 'book'], ['Set the table', 'table'], ['Unload the dishes', 'dishes'],
       ['Kitchen counters', 'kitchen'], ['Wipe the windows', 'wipe'], ['Take out the trash', 'trash'], ['Water the plants', 'plants'],
       ['Tidy toys', 'toys'], ['Put shoes away', 'shoes'], ['Sweep the porch', 'broom'], ['Living room zone', 'broom'], ['Bedroom zone', 'bed'],
-      ['Dining room zone', 'table'], ['Pantry zone', 'kitchen'], ['Backyard zone', 'plants'], ['Study zone', 'school'],
+      ['Dining room zone', 'table'], ['Pantry zone', 'kitchen'], ['Backyard zone', 'plants'],
     ];
     for (const [name, key] of fits) expect([name, pictureFor(name)]).toEqual([name, key]);
     expect(pictureFor('Something nobody named')).toBe('any');
@@ -90,8 +90,8 @@ describe('the keyword pick (ISC-71, ISC-72)', () => {
   test('ISC-71 on the server: a new task gets its picture by keyword without being asked, and a typed glyph is never stored', async () => {
     const { app, call } = house();
     const parent = app.db.query<{ name: string }, []>("SELECT name FROM users WHERE role='admin' ORDER BY sort LIMIT 1").get()!.name;
-    const girl = app.db.query<{ id: string }, []>("SELECT id FROM users WHERE role='member' ORDER BY sort LIMIT 1").get()!.id;
-    const add = async (body: Record<string, unknown>) => (await (await call(parent, '/api/m/tasks/tasks', 'POST', { who: [girl], ...body })).json()) as { id: string; picture: string };
+    const member = app.db.query<{ id: string }, []>("SELECT id FROM users WHERE role='member' ORDER BY sort LIMIT 1").get()!.id;
+    const add = async (body: Record<string, unknown>) => (await (await call(parent, '/api/m/tasks/tasks', 'POST', { who: [member], ...body })).json()) as { id: string; picture: string };
     expect((await add({ name: 'Feed the dogs' })).picture).toBe('dogs');
     expect((await add({ name: 'Feed the dogs', picture: 'piano' })).picture).toBe('piano');
     expect((await add({ name: 'Water plants', picture: '🪴' })).picture).toBe('plants');
@@ -101,10 +101,10 @@ describe('the keyword pick (ISC-71, ISC-72)', () => {
     for (const picture of stored) expect(isTaskPicture(picture)).toBe(true);
   });
 
-  test('ISC-71 on the phone: the parent picks from the painted set only, and the name\'s pick shows chosen until she does', () => {
+  test('ISC-71 on the phone: the Keeper picks from the painted set only, and the name\'s pick shows chosen until she does', () => {
     const person = { id: 'p-alma', name: 'Alma', glyph: 'A' };
     const draw = (picture: string, name: string) => renderToStaticMarkup(createElement(TaskEditor, {
-      person, people: [person], readAloud: false, busy: false, onSave: async () => {}, onBack: noop,
+      person, people: [person], busy: false, onSave: async () => {}, onBack: noop,
       saved: { id: 't1', name, picture, parts: 0, rule: { freq: 'daily', interval: 1 }, who: [person.id], mode: 'each', steps: [], habit: false, archived_at: null } as never,
     }));
     const html = draw('', 'Feed the dogs');
@@ -118,16 +118,16 @@ describe('the keyword pick (ISC-71, ISC-72)', () => {
   });
 });
 
-describe('her open list at the wall (ISC-73, ISC-74, ISC-70)', () => {
+describe('her open list at the wall (ISC-73, ISC-70)', () => {
   const older: TaskItem[] = [
     item('m1', 'Make your bed', '🛏️', 'morning', true), item('m2', 'Brush teeth', 'teeth', 'morning'),
-    item('a1', 'Feed the dogs', 'dogs', 'afternoon', true, { pays: 2 }), item('a2', 'Practice piano', '🎹', 'afternoon', false, { pays: 5 }),
+    item('a1', 'Feed the dogs', 'dogs', 'afternoon', true), item('a2', 'Practice piano', '🎹', 'afternoon', false),
     item('a3', 'Her own thing', '🦄', 'afternoon', false, { state: 'sent_back', note: 'once more' }),
     item('e1', 'Set the table', 'table', 'evening'), item('t1', 'Read a chapter', '📖', 'anytime', false, { habit: true, streak: 3 }),
   ];
-  const today = (items: TaskItem[], read_aloud = false, current_part: TasksToday['current_part'] = 'afternoon'): TasksToday => ({ day: '2026-11-22', current_part, user_id: 'p-cora', read_aloud, items });
+  const today = (items: TaskItem[], current_part: TasksToday['current_part'] = 'afternoon'): TasksToday => ({ day: '2026-11-22', current_part, user_id: 'p-cora', items });
   const list = (t: TasksToday) => renderToStaticMarkup(createElement(TasksWallList, {
-    person: { id: 'p-cora', name: 'Cora', glyph: 'C' }, today: t, koin: { balance: 12, waiting: 0, newest: null }, saving: () => false, onMark: noop, onHear: noop, onShop: noop,
+    person: { id: 'p-cora', name: 'Cora', glyph: 'C' }, today: t, saving: () => false, onMark: noop,
   }));
 
   test('the pages: the current part first, any-time tasks on it, the other parts said now, earlier or later', () => {
@@ -161,42 +161,18 @@ describe('her open list at the wall (ISC-73, ISC-74, ISC-70)', () => {
     expect(html).toContain('3 days in a row');
   });
 
-  test('ISC-74: on the youngest girls\' lists (read to her) every picture is 96 px or more: 250 on one row of tiles, 128 on two', () => {
-    expect(WALL_TILE_PICTURE.one).toBeGreaterThanOrEqual(96);
-    expect(WALL_TILE_PICTURE.two).toBeGreaterThanOrEqual(96);
-    const sizes = (html: string) => [...html.matchAll(/<img class="tasks-kit-img"[^>]*width="(\d+)"/g)].map((m) => Number(m[1]));
-    const three = [item('y1', 'Shoes away', 'shoes', 'afternoon', true), item('y2', 'Tidy toys', 'toys', 'afternoon'), item('y3', 'Feed the dogs', 'dogs', 'afternoon')];
-    const one = list(today(three, true));
-    expect(one).toContain('data-young="true"');
-    expect(one.match(/class="twl-tile( is-done)?"/g)).toHaveLength(3);
-    expect(sizes(one)).toEqual([250, 250, 250]);
-    const five = [...three, item('y4', 'Wipe the table', 'wipe', 'afternoon'), item('y5', 'Trash out', 'trash', 'afternoon')];
-    const two = list(today(five, true));
-    expect(sizes(two)).toEqual([128, 128, 128, 128, 128]);
-    for (const size of [...sizes(one), ...sizes(two)]) expect(size).toBeGreaterThanOrEqual(96);
-    // Her picture reads the task aloud to her; the tick is its own box, its state in words.
-    expect(one).toContain('aria-label="Hear Tidy toys in Daddy’s voice"');
-    expect(one).toContain('aria-label="Tick Tidy toys · Afternoon"');
-    expect(one).toContain('aria-label="Untick Shoes away · Afternoon"');
-    // Seven or more in one part go to a second page, six to a page, never smaller.
-    const eight = [...five, item('y6', 'Bath time', 'bath', 'afternoon'), item('y7', 'Brush hair', 'hair', 'afternoon'), item('y8', 'Get dressed', 'dressed', 'afternoon')];
-    const paged = list(today(eight, true));
-    expect(sizes(paged)).toEqual([128, 128, 128, 128, 128, 128]);
-    expect(paged).toContain('data-wall-list-more=""');
-  });
-
   test('ISC-70: FAMILY\'s board and her PIN draw kit pictures and a person\'s letter in a ring, never an emoji, a tick glyph or a flame', () => {
     const board: TasksBoard = { day: '2026-11-22', current_part: 'afternoon', lists: [
       { id: 'p-cora', name: 'Cora', glyph: '🦊', items: [{ ...item('a1', 'Feed the dogs', '🐶', 'afternoon', true), flame: false }, { ...item('a2', 'Read', '📖', 'afternoon', false, { habit: true }), flame: true }] },
     ] };
     for (const compact of [false, true]) {
-      const html = renderToStaticMarkup(createElement(TasksBoardView, { board, compact, onFace: noop, onParent: noop }));
+      const html = renderToStaticMarkup(createElement(TasksBoardView, { board, compact, onFace: noop, onKeeper: noop }));
       expect(textOf(html)).not.toMatch(NOT_ON_THE_PI);
       expect(html).not.toContain('🦊');
       expect(html).toContain('<span class="tasks-person-mark" data-person="p-cora"');
       expect(html).toContain('<i>C</i>');
     }
-    const full = renderToStaticMarkup(createElement(TasksBoardView, { board, onFace: noop, onParent: noop }));
+    const full = renderToStaticMarkup(createElement(TasksBoardView, { board, onFace: noop, onKeeper: noop }));
     expect(full).toContain('<span class="tasks-box" data-tick="" aria-label="done"></span>');
     expect(full).toContain('data-task-picture="any"');
     expect(full).toContain('data-task-picture="book"');

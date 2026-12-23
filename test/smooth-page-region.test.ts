@@ -174,22 +174,20 @@ describe('no hold on re-read (ISC-102)', () => {
 });
 
 describe('excluded (ISC-57) and fixed (ISC-100)', () => {
-  test('no entry inside a session, the feed or a wall page, under reduced motion, a typing run, or a Back the app did not start', () => {
+  test('no entry on a wall page, under reduced motion, a still page, or a Back the app did not start', () => {
     const r = run('excluded');
     expect(r.pageChange).toBe('fade');                 // Alex's pick, Fade in (ISA Decisions 2026-11-12 18:40; ISC-50)
     expect(r.cases).toEqual({
       '/ → /owlery': 'slide-forward',
-      '/ → /review': null,
-      '/review → /': null,
-      '/ → /prayer/today': null,
-      '/prayer/today → /prayer': null,
-      '/ → /videos': null,
-      '/videos → /videos/shelf': null,
-      '/videos/shelf → /videos/new': 'slide-forward',
+      '/ → /tasks/list': 'slide-forward',
+      '/tasks/list → /grocery': 'slide-forward',
+      '/ → /pensieve': 'slide-forward',
+      '/pensieve → /pensieve/shelf': 'slide-forward',
+      '/pensieve/shelf → /pensieve/new': 'slide-forward',
       '/ → /panel': null,
       '/panel → /panel/tasks': null,
       'reduced motion': null,
-      'typing run': null,
+      'a still page': null,
       'browser Back': null,
       off: null,
     });
@@ -220,7 +218,7 @@ describe('earlier copy line (ISC-36)', () => {
     expect(r.failed.role).toBe('status');
     expect(r.failed.className).toBe('earlier-copy');
     expect(r.failed.text).toMatch(/can't be reached right now\. This is an earlier copy from \d{1,2}:\d{2}/);
-    expect(r.slow.text).toMatch(/Still checking with the Burrow\. This is an earlier copy from \d{1,2}:\d{2}/);
+    expect(r.slow.text).toMatch(/Still checking with the Hearth\. This is an earlier copy from \d{1,2}:\d{2}/);
     for (const text of [r.failed.text, r.slow.text]) {
       expect(text).not.toMatch(/…$|\.\.\.$|^Loading/);   // never read as a waiting line
     }

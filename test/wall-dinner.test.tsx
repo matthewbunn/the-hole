@@ -1,9 +1,9 @@
 /**
- * Dinner on the wall and on the parents' phone page (run ISA
+ * Dinner on the wall and on the Keepers' phone page (run ISA
  * wall-kit F10, ISC-91 to ISC-93; lane D10): what the home
  * board's Today card, a Week day and the front page draw, that a day with no
  * dinner draws nothing and yesterday's never shows as today's, that the line
- * fits its place, and the parents' Dinner page. Every dish and name is made up.
+ * fits its place, and the Keepers' Dinner page. Every dish and name is made up.
  */
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
@@ -50,19 +50,17 @@ const MADE_UP_NOTE = {
   updated_at: '2026-11-22T22:00:00.000Z',
   rev: 3,
 };
-/** Made-up task boards for Burrow Koin on the wall (lane G): none, nobody switched on to earn, and four kids earning, one owing. */
-const KOIN_GIRLS = ['Cora', 'Dell', 'Etta', 'Faye', 'Gwen', 'Hope'];
-const koinBoard = (koin: (index: number) => TasksBoard['lists'][number]['koin']): TasksBoard => ({
-  day: DAY, current_part: 'afternoon',
-  lists: KOIN_GIRLS.map((name, index) => ({
-    id: `u-${name.toLowerCase()}`, name, glyph: 'x', koin: koin(index),
-    items: [{ id: `t${index}`, name: 'Sweep', picture: 'broom', part: 'afternoon', day: DAY, done: index % 2 === 0, state: 'to_do', steps: [], note: null, habit: false, flame: false, your_turn: false, repeat: 'every day' } as never],
-  })),
-});
-const KOIN_BOARDS: (TasksBoard | undefined)[] = [
+/** Made-up task boards on the wall: none, and one of six lists. */
+const LISTS = ['Cora', 'Dell', 'Etta', 'Faye', 'Gwen', 'Hope'];
+const TASK_BOARDS: (TasksBoard | undefined)[] = [
   undefined,
-  koinBoard(() => null),
-  koinBoard((index) => ({ balance: index === 3 ? -4 : 10 * index, waiting: index % 2, newest: index === 1 ? { seq: 9, kind: 'earn', amount: 3 } : null })),
+  {
+    day: DAY, current_part: 'afternoon',
+    lists: LISTS.map((name, index) => ({
+      id: `u-${name.toLowerCase()}`, name, glyph: 'x',
+      items: [{ id: `t${index}`, name: 'Sweep', picture: 'broom', part: 'afternoon', day: DAY, done: index % 2 === 0, state: 'to_do', steps: [], note: null, habit: false, flame: false, your_turn: false, repeat: 'every day' } as never],
+    })),
+  },
 ];
 /** A made-up weather reading taken ten minutes before AT, with tomorrow's forecast (lane D3). */
 const FRESH_WEATHER = {
@@ -159,7 +157,7 @@ describe('ISC-93 no carry over: a day with no dinner says nothing; yesterday\'s 
         const events = [...(withAllDay ? [event(99, true)] : []), ...Array.from({ length: count }, (_, index) => event(index))];
         const calendar: CalendarDayView = {
           date: DAY, events, stale: false, feeds: [feed], synced_at: feed.last_synced_at,
-          pill: { kind: 'unknown', label: 'Dad', until: null, until_label: null, text: 'Not sure about Dad' },
+          pill: { kind: 'unknown', label: 'Alex', until: null, until_label: null, text: 'Not sure about Alex' },
         };
         // The live card: its planner called as the live card calls it, drawn with no place on it.
         const live = todayCard(calendar, AT);
@@ -178,10 +176,8 @@ describe('ISC-93 no carry over: a day with no dinner says nothing; yesterday\'s 
               // the wall's key set, `adds` on the block and every other event one the wall added (`added_by`);
               // its place is THE DAY's bar, never the Today card, so the Today card is the live card's.
               for (const wall of [false, true]) {
-              // Burrow Koin on the wall is joined too: no Tasks block, a board where nobody is switched on to earn,
-              // and one where every girl earns, one of them owing; its places are the Tasks card's, under each
-              // girl's name, never the Today card's, so the Today card is the live card's.
-              for (const tasks of KOIN_BOARDS) {
+              // The Tasks card is joined too: its places are its own, never the Today card's.
+              for (const tasks of TASK_BOARDS) {
                 const wallCalendar = wall
                   ? { ...calendar, events: calendar.events.map((one, index) => (index % 2 ? { ...one, added_by: { name: 'Made-up adder' } } : one)), adds: { allowed: true, left_this_hour: 10, not_sure: 0, why_not: null } }
                   : calendar;
@@ -190,9 +186,7 @@ describe('ISC-93 no carry over: a day with no dinner says nothing; yesterday\'s 
                 const built = html(createElement(HomeBoard, {
                   panel, now: AT, lost: null, music: { busy: false, problem: '', onMedia: () => {} }, onDoor: () => {}, onRing: () => {}, pat: null,
                 }));
-                const earning = Boolean(tasks?.lists.some((list) => list.koin));
-                const label = `${count} events${withAllDay ? ' and an all-day one' : ''}, ${JSON.stringify(grocery)}${map ? ', with the weather' : ''}${countdowns ? ', with a countdown' : ''}${owlery?.note ? ', with a note' : owlery ? ', with no note' : ''}${wall ? ', with the wall adding' : ''}${tasks ? (earning ? ', with the girls earning Koin' : ', with nobody earning Koin') : ''}`;
-                expect(built.match(/data-place="koin"/g)?.length ?? 0, label).toBe(earning ? tasks!.lists.length : 0);
+                const label = `${count} events${withAllDay ? ' and an all-day one' : ''}, ${JSON.stringify(grocery)}${map ? ', with the weather' : ''}${countdowns ? ', with a countdown' : ''}${owlery?.note ? ', with a note' : owlery ? ', with no note' : ''}${wall ? ', with the wall adding' : ''}${tasks ? ', with six task lists' : ''}`;
                 expect(built.includes('data-place="weather"'), label).toBe(map !== undefined);
                 expect(built.includes('data-place="countdown"'), label).toBe(countdowns !== undefined);
                 expect(built.includes('data-place="note"'), label).toBe(true);
@@ -211,9 +205,9 @@ describe('ISC-93 no carry over: a day with no dinner says nothing; yesterday\'s 
       }
     }
     // Audit the audit: every case ran, and the full days really did leave rows off the card.
-    expect(compared).toBe(15 * 2 * 3 * 2 * 2 * 3 * 2 * KOIN_BOARDS.length);
-    expect(KOIN_BOARDS.length).toBe(3);
-    expect(todayCard({ date: DAY, events: Array.from({ length: 14 }, (_, index) => event(index)), stale: false, feeds: [feed], synced_at: null, pill: { kind: 'unknown', label: 'Dad', until: null, until_label: null, text: '' } }, AT).hidden).toBeGreaterThan(0);
+    expect(compared).toBe(15 * 2 * 3 * 2 * 2 * 3 * 2 * TASK_BOARDS.length);
+    expect(TASK_BOARDS.length).toBe(2);
+    expect(todayCard({ date: DAY, events: Array.from({ length: 14 }, (_, index) => event(index)), stale: false, feeds: [feed], synced_at: null, pill: { kind: 'unknown', label: 'Alex', until: null, until_label: null, text: '' } }, AT).hidden).toBeGreaterThan(0);
   });
 
   test('no carry over: a panel held from yesterday, after the wall lost the house overnight, shows no dinner', () => {
@@ -308,7 +302,7 @@ describe('the dinner line keeps the wall\'s rules and fits its place', () => {
     }
   });
 
-  test('every control on the parents\' page is at least 64 px', () => {
+  test('every control on the Keepers\' page is at least 64 px', () => {
     for (const selector of ['.dinner-back', '.dinner-chip']) {
       const body = rule(phoneCss, selector);
       expect(px(body, 'min-height'), selector).toBeGreaterThanOrEqual(64);
@@ -318,7 +312,7 @@ describe('the dinner line keeps the wall\'s rules and fits its place', () => {
   });
 });
 
-describe('ISC-91: the parents\' Dinner page on a signed-in phone', () => {
+describe('ISC-91: the Keepers\' Dinner page on a signed-in phone', () => {
   const PAGE: DinnerPage = {
     today: DAY,
     days: ([
@@ -334,7 +328,7 @@ describe('ISC-91: the parents\' Dinner page on a signed-in phone', () => {
     onOpen: () => {}, onDraft: () => {}, onSave: () => {}, onClear: () => {}, onCancel: () => {}, onBack: () => {}, ...over,
   }));
 
-  test('set: the page is a parent\'s, at /wall-settings/dinner, and listed on the hub', () => {
+  test('set: the page is a Keeper\'s, at /wall-settings/dinner, and listed on the hub', () => {
     expect(WALL_SETTINGS_SECTIONS.find(({ id }) => id === 'dinner')?.ready).toBe(true);
     expect(wallSettingsPage('/wall-settings/dinner', 'admin')).toBe('dinner');
     expect(wallSettingsPage('/wall-settings', 'admin')).toBe('hub');
@@ -372,7 +366,7 @@ describe('ISC-91: the parents\' Dinner page on a signed-in phone', () => {
   test('set: a refusal reads in words; before the first answer the page says it is reading', () => {
     expect(view({ problem: 'that day has gone by' })).toContain('<p class="dinner-problem" role="alert">that day has gone by</p>');
     expect(view({ page: null })).toContain('Reading the days ahead…');
-    expect(view({ page: null, problem: 'The Burrow did not answer. Try again.' })).not.toContain('Reading');
+    expect(view({ page: null, problem: 'The Hearth did not answer. Try again.' })).not.toContain('Reading');
   });
 
   test('set: the small rules the page reads days and lines by', () => {

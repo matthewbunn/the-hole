@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Connect Hearth",
-        "description": "Sign in once with a parent's account in Hearth. Home Assistant asks Hearth for a key of its own and does not keep the password.",
+        "description": "Sign in once with a Keeper's account in Hearth. Home Assistant asks Hearth for a key of its own and does not keep the password.",
         "data": {
           "url": "Address of Hearth",
           "username": "Your name in Hearth",
@@ -15,7 +15,7 @@
       },
       "reconfigure": {
         "title": "Connect Hearth again",
-        "description": "For a new address, or another parent's account.",
+        "description": "For a new address, or another Keeper's account.",
         "data": {
           "url": "Address of Hearth",
           "username": "Your name in Hearth",
@@ -24,7 +24,7 @@
       },
       "reauth_confirm": {
         "title": "Connect Hearth again",
-        "description": "Hearth no longer accepts the key of Home Assistant. Sign in with a parent's account to get a new one.",
+        "description": "Hearth no longer accepts the key of Home Assistant. Sign in with a Keeper's account to get a new one.",
         "data": {
           "url": "Address of Hearth",
           "username": "Your name in Hearth",
@@ -37,7 +37,7 @@
       "host_refused": "Hearth does not answer to that address. Add it to BURROW_ALLOWED_HOSTS in Hearth's settings file.",
       "invalid_auth": "That name and password did not work.",
       "invalid_url": "That is not an address. It looks like http://192.168.1.20:7780",
-      "not_a_parent": "That account is not a parent's in Hearth. Only a parent can connect Home Assistant.",
+      "not_a_keeper": "That account is not a Keeper's in Hearth. Only a Keeper can connect Home Assistant.",
       "too_many_tries": "Too many tries. Wait a few minutes.",
       "too_old": "This Hearth is too old for Home Assistant. Update it first."
     },

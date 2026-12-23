@@ -35,7 +35,7 @@ async function waitForHealthz(url: string, timeoutMs = 30_000): Promise<void> {
 async function main() {
   process.env.BURROW_DEMO_MODE = 'on';
   mkdirSync(EVIDENCE_DIR, { recursive: true });
-  const tmp = mkdtempSync(join(tmpdir(), 'burrow-harness-db-'));
+  const tmp = mkdtempSync(join(tmpdir(), 'hearth-harness-db-'));
   const dbPath = join(tmp, 'burrow.sqlite');
 
   const env = {
@@ -101,7 +101,7 @@ async function main() {
       files: [
         'wall-home-1920x1080.png',
         'wall-map-1920x1080.png',
-        'daily-burrow-1920x1080.png',
+        'daily-hearth-1920x1080.png',
         'portal-390x844.png',
       ],
     };

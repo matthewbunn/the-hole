@@ -18,7 +18,7 @@ import { seedUsers, userId } from '../server/seed.ts';
 let tmp: string;
 
 beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-agent-person-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-agent-person-'));
 });
 
 afterAll(() => {
@@ -57,7 +57,7 @@ function plantToken(app: App, name: string, boundTo: string | null): string {
       name,
       sha256(raw),
       'core:read core:write owlery:read owlery:write ' +
-        'map:read map:write scriptorium:read scriptorium:write',
+        'map:read map:write tasks:read tasks:write tasks:keeper',
       boundTo,
       new Date().toISOString(),
     );
@@ -71,15 +71,15 @@ function call(
   method = 'GET',
   body?: unknown,
 ): Promise<Response> {
-  const headers: Record<string, string> = { host: 'burrow.local' };
+  const headers: Record<string, string> = { host: 'hearth.local' };
   if (auth.cookie) {
     headers.cookie = auth.cookie;
-    headers.origin = 'http://burrow.local';
+    headers.origin = 'http://hearth.local';
   }
   if (auth.bearer) headers.authorization = `Bearer ${auth.bearer}`;
   if (body !== undefined) headers['content-type'] = 'application/json';
   return app.fetch(
-    new Request(`http://burrow.local${path}`, {
+    new Request(`http://hearth.local${path}`, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -110,8 +110,8 @@ const SITES = [
     keeperMayName: false,
   },
   {
-    site: 'scriptorium /ladder',
-    path: '/api/m/scriptorium/ladder',
+    site: 'tasks /today',
+    path: '/api/m/tasks/today',
     method: 'GET',
     body: undefined as unknown,
     keeperMayName: true,
@@ -164,8 +164,8 @@ describe('An agent acts only as the person it is bound to (ISC-532)', () => {
         want.push(`${site} ${why} → 200`);
       }
       const forged = await call(app, `${path}${join}user=${maya}`, { bearer: hers }, method, body);
-      seen.push(`${site} as a sibling → ${forged.status}`);
-      want.push(`${site} as a sibling → 403`);
+      seen.push(`${site} as somebody else → ${forged.status}`);
+      want.push(`${site} as somebody else → 403`);
       const nobody = await call(app, `${path}${join}user=${nora}`, { bearer: unbound }, method, body);
       seen.push(`${site} unbound → ${nobody.status}`);
       want.push(`${site} unbound → 403`);
@@ -202,24 +202,6 @@ describe('An agent acts only as the person it is bound to (ISC-532)', () => {
       const after = await call(app, `${path}${join}user=${maya}`, { bearer: keeper }, method, body);
       expect(`${site} demoted → ${after.status}`).toBe(`${site} demoted → 403`);
     }
-    app.db.close();
-  });
-
-  test('ISC-534 the EIGHTH site: scriptorium /decks names only its own person', async () => {
-    const app = freshApp();
-    const nora = userId('Nora');
-    const hers = plantToken(app, 'nora decks', nora);
-    const unbound = plantToken(app, 'unbound decks', null);
-    const path = '/api/m/scriptorium/decks';
-
-    expect((await call(app, path, { bearer: hers })).status).toBe(200);
-    expect((await call(app, `${path}?user=${nora}`, { bearer: hers })).status).toBe(200);
-    const forged = await call(app, `${path}?user=${userId('Maya')}`, { bearer: hers });
-    expect(forged.status).toBe(403);
-    expect(((await forged.json()) as { message: string }).message).toBe(
-      'a bound token acts only as its own person',
-    );
-    expect((await call(app, `${path}?user=${nora}`, { bearer: unbound })).status).toBe(403);
     app.db.close();
   });
 

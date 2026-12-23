@@ -263,7 +263,7 @@ export function slidesView(db: DB): { asOf: string | null; slides: PensieveSlide
 }
 
 /**
- * The Daily Burrow's Live Photo pool: Live Photos only, across every year of
+ * The Daily Hearth's Live Photo pool: Live Photos only, across every year of
  * today's stored set, dealt round-robin newest year first up to MAX_SLIDES.
  */
 export function liveSlidesView(db: DB): { asOf: string | null; slides: PensieveSlide[]; ids: Set<string> } {
@@ -593,7 +593,7 @@ export async function personView(db: DB, id: unknown, viewerId: string | null, s
 
 /**
  * Find a photo (C16): a query that IS a person's name (Immich's or the
- * Burrow's, any case) brings that person's photos first; Immich's smart
+ * Hearth's, any case) brings that person's photos first; Immich's smart
  * search follows. Archived and trashed never come back; videos do.
  */
 export async function searchView(db: DB, raw: string | null, viewerId: string | null, signal?: AbortSignal): Promise<{ query: string; status: PensieveStatus; items: PensieveItem[] }> {
@@ -617,7 +617,7 @@ export async function searchView(db: DB, raw: string | null, viewerId: string | 
 
 /** The Keeper's view: everyone Immich named, every mapping, and who they can map to. */
 export function mappingView(db: DB) {
-  // The Keeper's view: a parent reads real names, so no viewer words apply.
+  // The Keeper's view: a Keeper reads real names, so no viewer words apply.
   const people = peopleList(db, null);
   const listed = new Set(people.map((person) => person.id));
   const names = mappedNames(db, null);
@@ -633,7 +633,7 @@ export function mappingView(db: DB) {
     });
   }
   const users = db.query<{ id: string; name: string }, []>(
-    // guests: Keeper-only route: mappingView serves only the admin /mapping route, so a parent reads real names
+    // guests: Keeper-only route: mappingView serves only the admin /mapping route, so a Keeper reads real names
     "SELECT id, name FROM users WHERE disabled_at IS NULL AND role <> 'guest' ORDER BY sort, name",
   ).all();
   return { people, users };

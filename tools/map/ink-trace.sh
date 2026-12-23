@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Traces the painted floor plans into flat etched ink for the kitchen wall's Map (run ISA burrow-wall-map ISC-17).
+# Traces the painted floor plans into flat etched ink for the kitchen wall's Map (run ISA wall-map ISC-17).
 # Every wall stays where the painting has it; outside the house stays clear (the painting's own alpha).
 # usage: tools/map/ink-trace.sh   (needs ImageMagick 7 `magick`; writes client/public/map/ink-f1.webp, ink-f2.webp)
 set -euo pipefail

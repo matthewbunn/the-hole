@@ -8,7 +8,7 @@
  * is the rule as it was written for the tall screen that wall replaced.
  *
  * The kitchen wall was a 1200×1920 screen nobody scrolls. How tall its blocks
- * are depends on the day (a long verse, five Telly rows, six task cards), so
+ * are depends on the day (a full day, six task cards), so
  * a layout that fit on 10/28's data ran 170 px past the bottom on 10/31's.
  * Instead of trimming blocks every time the content grows, the wall measures
  * itself and zooms its inner page down just enough to fit. On a day that

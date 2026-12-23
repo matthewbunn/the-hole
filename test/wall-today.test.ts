@@ -1,5 +1,5 @@
 /**
- * The wall's Today card (run ISA burrow-wall-command-center, F1: ISC-14, ISC-15,
+ * The wall's Today card (run ISA wall-command-center, F1: ISC-14, ISC-15,
  * ISC-16, ISC-90, ISC-91). The card's choice of rows is a pure function of the
  * calendar block and the clock; the markup is checked through the real
  * component. Fit inside the card is a layout claim and is measured in a real
@@ -37,7 +37,7 @@ function view(events: CalendarEvent[], feeds: CalendarFeed[] = [FRESH], stale = 
   return {
     date: '2026-11-21', events, stale, feeds,
     synced_at: feeds[0]?.last_synced_at ?? null,
-    pill: { kind: 'unknown', label: 'Dad', until: null, until_label: null, text: 'Not sure about Dad' },
+    pill: { kind: 'unknown', label: 'Alex', until: null, until_label: null, text: 'Not sure about Alex' },
   };
 }
 
@@ -181,20 +181,20 @@ describe('wall Today · stale', () => {
 
   test('a disconnected or stale feed is named in words, and an empty day is not claimed for it', () => {
     const work: CalendarFeed = {
-      ...FRESH, id: 'work', label: 'Dad · work', state: 'disconnected',
+      ...FRESH, id: 'work', label: 'Alex · work', state: 'disconnected',
       last_synced_at: '2026-11-21T10:00:00Z', stale: true,
     };
     const staleFamily: CalendarFeed = { ...FRESH, last_synced_at: '2026-11-21T15:40:00Z', stale: true };
     const both = todayCard(view([], [staleFamily, work], true), NOW);
     expect(both.notices).toEqual([
       'Family calendar last checked 9:40 AM',
-      'Dad · work calendar is not connected',
+      'Alex · work calendar is not connected',
     ]);
     expect(both.empty).toBe('Not sure what is on today');
     // A fresh family feed beside a broken work feed: the family's empty day is true and says whose.
     const half = todayCard(view([], [FRESH, work], true), NOW);
     expect(half.empty).toBe('Nothing on the Family calendar today');
-    expect(half.notices).toEqual(['Dad · work calendar is not connected']);
+    expect(half.notices).toEqual(['Alex · work calendar is not connected']);
     // Notices take room on the card; rows give way to them, counted on the more line.
     const crowded = todayCard(view([MORNING, LUNCH, DINNER], [staleFamily, work], true), NOW);
     expect(crowded.usedPx).toBeLessThanOrEqual(TODAY_BUDGET);

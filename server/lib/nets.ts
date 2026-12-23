@@ -2,7 +2,7 @@
  * A list of IPv4 networks from one setting, and whether an address is in it.
  *
  * Used where a login-free route must answer some networks and not others (the
- * kitchen wall's wider photo reads, run ISA burrow-wall-memories ISC-30). The
+ * kitchen wall's wider photo reads, run ISA wall-memories ISC-30). The
  * setting is a comma-separated list of addresses and CIDR blocks, such as
  * `192.168.1.1`. It fails closed: an unset or empty setting, an
  * entry that is not an IPv4 address or block, and an address that is not IPv4

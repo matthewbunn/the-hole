@@ -28,7 +28,7 @@ const M = '/api/m/grocery';
 let tmp: string;
 
 beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-grocery-intake-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-grocery-intake-'));
 });
 
 afterAll(() => {
@@ -76,15 +76,15 @@ function call(
   path: string,
   init: { method?: string; body?: unknown; cookie?: string; bearer?: string } = {},
 ): Promise<Response> {
-  const headers: Record<string, string> = { host: 'burrow.local' };
+  const headers: Record<string, string> = { host: 'hearth.local' };
   if (init.cookie) {
     headers.cookie = init.cookie;
-    headers.origin = 'http://burrow.local';
+    headers.origin = 'http://hearth.local';
   }
   if (init.bearer) headers.authorization = `Bearer ${init.bearer}`;
   if (init.body !== undefined) headers['content-type'] = 'application/json';
   return app.fetch(
-    new Request(`http://burrow.local${path}`, {
+    new Request(`http://hearth.local${path}`, {
       method: init.method ?? 'GET',
       headers,
       body: init.body === undefined ? undefined : JSON.stringify(init.body),

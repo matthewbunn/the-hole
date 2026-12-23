@@ -1,6 +1,6 @@
 /**
- * The parents' Countdowns page (run ISA wall-kit F4,
- * ISC-35; approved mockup beats-9-parents.html, screens 9 and 10): every
+ * The Keeper's Countdowns page (run ISA wall-kit F4,
+ * ISC-35; approved mockup beats-9-keeper.html, screens 9 and 10): every
  * countdown coming with where it came from in words, Remove, Hide and Show,
  * and the add screen. Mounted in the hook harness against a stubbed
  * `countdownsApi`. Every name, title and id is made up.
@@ -14,7 +14,7 @@ import { AddCountdown, CountdownRow, CountdownsSection, READY as SECTION } from 
 import { countdownsApi, dayTile, dayWords, fromWords, lastDay, type CountdownsPage } from '../client/src/screens/wall-settings/countdowns-api.ts';
 import { WALL_SETTINGS_SECTIONS, wallSettingsPage } from '../client/src/screens/wall-settings/sections.ts';
 import type { CountdownsPage as ServerCountdownsPage } from '../server/modules/calendar/countdowns.ts';
-import { element, mounted } from './fixtures/prayer-session-harness.ts';
+import { element, mounted } from './fixtures/mounted.ts';
 
 const ROOT = join(import.meta.dir, '..');
 const source = (path: string) => readFileSync(join(ROOT, path), 'utf8');
@@ -47,8 +47,8 @@ function harness() {
   return { sent, went, ui, restore: () => Object.assign(countdownsApi, real) };
 }
 
-describe('the section is on, for a parent only', () => {
-  test('the hub lists Countdowns and its address is a page for a parent alone', () => {
+describe('the section is on, for a Keeper only', () => {
+  test('the hub lists Countdowns and its address is a page for a Keeper alone', () => {
     expect(SECTION).toBe(true);
     expect(SAME).toBe(true);
     expect(WALL_SETTINGS_SECTIONS.find((section) => section.id === 'countdowns')?.ready).toBe(true);
@@ -57,7 +57,7 @@ describe('the section is on, for a parent only', () => {
   });
 });
 
-describe('a parent picks on a phone (ISC-35)', () => {
+describe('a Keeper picks on a phone (ISC-35)', () => {
   test('every countdown coming, with its day, the time left, where it came from, and its one action', async () => {
     const h = harness();
     try {

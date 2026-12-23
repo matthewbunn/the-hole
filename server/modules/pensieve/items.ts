@@ -1,10 +1,10 @@
 /**
- * What an Immich asset becomes in the Burrow.
+ * What an Immich asset becomes in the Hearth.
  *
  * Immich's own JSON never leaves the server: a sync keeps a `StoredItem`
- * (person ids and Immich names, no Burrow names), and every read renders it
+ * (person ids and Immich names, no Hearth names), and every read renders it
  * into the contract's `PensieveItem` with the people mapping applied at that
- * moment, so a parent's mapping shows on the next page load, not the next poll.
+ * moment, so a Keeper's mapping shows on the next page load, not the next poll.
  */
 
 export type PensieveStatus = 'ok' | 'stale' | 'not_connected' | 'offline';
@@ -146,7 +146,7 @@ export function storedItems(values: readonly unknown[]): StoredItem[] {
 export const YEAR_ITEMS = 12;
 
 /**
- * A year's photos in the order the Burrow shows them: the ones with the most
+ * A year's photos in the order the Hearth shows them: the ones with the most
  * named people first, then landscape ones, then as Immich gave them. The
  * stored twelve are the head of this list, so a longer read of the same day
  * begins with the photos already on screen.

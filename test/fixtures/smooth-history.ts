@@ -137,7 +137,7 @@ export async function settle(rounds = 6): Promise<void> {
   for (let i = 0; i < rounds; i += 1) await new Promise((resolve) => setTimeout(resolve, 1));
 }
 
-/** The hand-rolled hook dispatcher the repo's harnesses use (test/fixtures/prayer-session-harness.ts): useState,
+/** The hand-rolled hook dispatcher the repo's harnesses use (test/fixtures/mounted.ts): useState,
  *  useRef and useEffect only, effects run on flush(). */
 export function hooks<T>(component: () => T) {
   // eslint-disable-next-line @typescript-eslint/no-require-imports

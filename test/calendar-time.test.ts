@@ -14,7 +14,7 @@ import { toEvent } from '../server/modules/calendar/view.ts';
 
 /**
  * The two days a year the arithmetic can be wrong without anybody noticing
- * until a child is at the wrong place at the wrong time.
+ * until somebody is at the wrong place at the wrong time.
  *
  * America/Chicago 2026: DST ENDS 2026-11-01 (2:00 CDT → 1:00 CST, the day is
  * 25 hours long) and BEGINS 2026-03-08 (2:00 CST → 3:00 CDT, 23 hours).

@@ -1,12 +1,6 @@
 import type { SavedTask, TaskInput, TaskItem, TaskPart, TasksToday } from './api.ts';
 import { pictureFor } from '../../shared/tasks-pictures.ts';
 import { validateRule, type TaskRule } from '../../shared/tasks-words.ts';
-import { documentRetired, onRetired } from './kept.ts';
-
-/** Smooth pass round 3 (A5): the voice a task speaker owns is released the moment the document retires, so nothing
- *  keeps playing behind the neutral screen. A speaker is listed only while it holds a player or a fetch. */
-const speaking = new Set<() => void>();
-onRetired(() => { for (const stop of [...speaking]) stop(); });
 
 export type TaskTransport = <T>(path: string, method?: string, body?: unknown) => Promise<T>;
 export type TaskPerson = {id: string; name: string; glyph: string};
@@ -63,8 +57,7 @@ export function taskDraft(user: string, saved?: SavedTask) {
     steps:saved?.steps.map(step=>({...step,persisted:true}))??[] as {id:string;name:string;persisted:boolean}[],habit:saved?.habit??false};
 }
 export type TaskDraft = ReturnType<typeof taskDraft>;
-/** A successful task write gives new draft steps durable IDs, even if its
- * separate preference write fails. Preserve anything typed while awaiting it. */
+/** A successful task write gives new draft steps durable IDs. Preserve anything typed while awaiting it. */
 export function acknowledgeTaskSteps(draft:TaskDraft,submitted:TaskDraft['steps'],saved:Pick<SavedTask,'steps'>):TaskDraft {
   const ids=new Map(submitted.filter(step=>step.name.trim()).map((step,i)=>[step.id,saved.steps[i]?.id]));
   const submittedIds=new Set(submitted.map(step=>step.id));
@@ -79,12 +72,10 @@ export function taskInput(draft: TaskDraft): TaskInput {
     ...(draft.mode==='turns'&&draft.who.length&&draft.start_person?{start_person:draft.who.includes(draft.start_person)?draft.start_person:draft.who[0]}:{start_person:undefined})};
 }
 
-/** Remember a successful task write before the independent person preference,
-    so retrying a failed preference edits the same task. The editor stays mounted. */
-export async function saveTaskWithPreference(request:TaskTransport,input:{id?:string;task:TaskInput;user:string;read:boolean;previousRead:boolean;onSaved:(saved:SavedTask)=>void}) {
+/** Saves a task: a new one, or a change to the one its editor was opened on. */
+export async function saveTask(request:TaskTransport,input:{id?:string;task:TaskInput;onSaved:(saved:SavedTask)=>void}) {
   const saved=await request<SavedTask>(input.id?`/tasks/${encodeURIComponent(input.id)}`:'/tasks',input.id?'PATCH':'POST',input.task);
   input.onSaved(saved);
-  if(input.read!==input.previousRead)await request(`/people/${encodeURIComponent(input.user)}`,'PATCH',{read_aloud:input.read});
   return saved;
 }
 
@@ -110,42 +101,14 @@ export function createWallIdleLock(options: IdleOptions) {
   return {touch,left,stop,check};
 }
 
-/** Owns one private audio URL; locking discards late generation results and aborts an audio fetch. */
-export function createTaskSpeaker(request: TaskTransport, audio: (path:string,signal:AbortSignal)=>Promise<Blob>,
-  player: (url:string)=>Pick<HTMLAudioElement,'play'|'pause'|'onended'> = url=>new Audio(url),
-  urls: Pick<typeof URL,'createObjectURL'|'revokeObjectURL'> = URL) {
-  let controller:AbortController|null=null,playing:ReturnType<typeof player>|null=null,url:string|null=null,readyId:string|null=null;
-  const stop=()=>{speaking.delete(stop);controller?.abort();controller=null;playing?.pause();playing=null;if(url)urls.revokeObjectURL(url);url=null;readyId=null;};
-  const play=async()=>{try{await playing!.play();}catch{throw new Error('Daddy’s voice is ready. Tap the picture again.');}};
-  return {stop,async speak(id:string) {
-    if(documentRetired())return;
-    // A phone can forget the original gesture during generation/fetch. Keep the
-    // ready player so the next tap calls play synchronously, before any await.
-    if(readyId===id&&playing&&url){await play();return;}
-    stop();const current=new AbortController();controller=current;speaking.add(stop);
-    const state=await request<{state:string;audio?:string;message?:string}>(`/tasks/${encodeURIComponent(id)}/narration`,'POST');
-    if(current.signal.aborted)return;
-    if(state.state!=='ready'||!state.audio)throw new Error(state.message??'Daddy’s voice is not ready right now.');
-    const blob=await audio(state.audio,current.signal);if(current.signal.aborted)return;
-    url=urls.createObjectURL(blob);playing=player(url);readyId=id;playing.onended=stop;
-    await play();
-  }};
-}
-/** What a tick of this item pays her now in whole Burrow Koin, or null (wall beats F9, ISC-121). Her own list carries
- *  `pays`; the login-free board does not. Read here, beside the type, until the shared item type names the field. */
-export function taskPays(item: TaskItem): number | null {
-  const pays = (item as TaskItem & { pays?: unknown }).pays;
-  return typeof pays === 'number' && Number.isInteger(pays) && pays > 0 ? pays : null;
-}
-
-/** One part of the day on her open list at the wall (wall beats ISC-73), and how it stands. */
+/** One part of the day on an open list at the wall (wall beats ISC-73), and how it stands. */
 export type WallListPage = { part: TaskPart; items: TaskItem[]; done: number; total: number; when: 'now' | 'earlier' | 'later' };
 const DAY_PARTS: TaskPart[] = ['morning', 'afternoon', 'evening'];
 /**
- * Her open list at the wall, one part of the day at a time (wall beats F8, ISC-73): the parts that
- * hold her tasks, in the day's order, each saying whether it is now, earlier or later, and `first`,
+ * An open list at the wall, one part of the day at a time (wall beats F8, ISC-73): the parts that
+ * hold tasks, in the day's order, each saying whether it is now, earlier or later, and `first`,
  * the part shown when the list opens: the current part, under its word. Tasks for any time of the day
- * stand on the current part's page, after its own. When the current part holds nothing for her, the
+ * stand on the current part's page, after its own. When the current part holds nothing, the
  * list opens on the next part with something still to do, else the first part.
  */
 export function wallListPages(today: Pick<TasksToday, 'current_part' | 'items'>): { first: TaskPart | null; pages: WallListPage[] } {

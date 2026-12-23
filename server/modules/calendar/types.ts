@@ -19,7 +19,7 @@ export type CalendarFeedState =
 
 export type CalendarFeed = {
   id: CalendarFeedId;
-  /** 'Family' for the family feed; the bound person's label for work, e.g. 'Dad · work'. */
+  /** 'Family' for the family feed; the bound person's label for work, e.g. 'Alex · work'. */
   label: string;
   /** The work feed is bound to a person; the family feed belongs to the house. */
   person: { id: string; name: string } | null;
@@ -73,7 +73,7 @@ export type CalendarCountdown = {
   days_left: number;
   /** The time left in words: "4 days", "Tomorrow", "Today!" (ISC-37). */
   words: string;
-  /** Found by itself (a birthday, Christmas Day) rather than added by a parent or Pat (ISC-34, ISC-35). */
+  /** Found by itself (a birthday, Christmas Day) rather than added by a Keeper or Pat (ISC-34, ISC-35). */
   auto: boolean;
 };
 
@@ -83,9 +83,9 @@ export type CalendarCountdown = {
  */
 export type CalendarWallAdds = { allowed: boolean; left_this_hour: number; not_sure: number; why_not: string | null };
 
-/** The parents' view (the calendar's `/wall` route): the adding, and the wall's Google account in words. */
+/** The Keeper's view (the calendar's `/wall` route): the adding, and the wall's Google account in words. */
 export type CalendarWallState = CalendarWallAdds & {
-  /** The parents' switch itself, "the wall may add events", whatever else stops an add (H2). */
+  /** The Keeper's switch itself, "the wall may add events", whatever else stops an add (H2). */
   switch_on: boolean;
   writer: { state: 'not_set_up' | 'unchecked' | 'ready' | 'refused' | 'busy'; reason: string | null; role: string | null };
 };
@@ -95,12 +95,12 @@ export type CalendarVoiceAdd = { id: string; until: string; event: Omit<Calendar
 
 export type CalendarPill = {
   kind: 'busy' | 'free' | 'unknown';
-  /** The work feed's person label, e.g. 'Dad'. */
+  /** The work feed's person label, e.g. 'Alex'. */
   label: string;
   /** ISO end of the current busy stretch (latest end across overlapping timed events). */
   until: string | null;
   until_label: string | null;
-  /** 'Dad is busy until 3:00 PM' · 'Dad is free' · 'Not sure about Dad — last checked 9:40 AM' */
+  /** 'Alex is busy until 3:00 PM' · 'Alex is free' · 'Not sure about Alex — last checked 9:40 AM' */
   text: string;
 };
 
@@ -147,7 +147,7 @@ export const FEED_IDS = ['family', 'work'] as const satisfies readonly CalendarF
 /**
  * One event as the kitchen wall's month draws it: the Today block's event with
  * its location left out, because a grid cell never prints one (run ISA
- * burrow-wall-command-center, ISC-107: nothing beyond what the wall already gets).
+ * wall-command-center, ISC-107: nothing beyond what the wall already gets).
  */
 export type WallMonthEvent = Omit<CalendarEvent, 'location'>;
 
@@ -161,10 +161,10 @@ export type WallCalendarMonth = {
   tz: string;
   /** Sunday before the 1st to Saturday after the last: the grid's days, inclusive. */
   grid: { from: string; to: string };
-  /** The days the Burrow mirrors (30 back, 60 forward): no event outside them is served. */
+  /** The days the Hearth mirrors (30 back, 60 forward): no event outside them is served. */
   kept: { from: string; to: string };
   events: WallMonthEvent[];
-  /** The Today block's own words for the work feed's person, e.g. 'Dad'. */
+  /** The Today block's own words for the work feed's person, e.g. 'Alex'. */
   work_label: string;
   synced_at: string | null;
   stale: boolean;

@@ -27,7 +27,7 @@ export const countdownsApi = {
   addEvent: (event: string) => send(BASE, 'POST', { event }),
   /** Count down to a name and a day, YYYY-MM-DD. */
   addDate: (name: string, day: string) => send(BASE, 'POST', { name, day }),
-  /** Remove one a parent or Pat added. */
+  /** Remove one a Keeper or Pat added. */
   remove: (id: string) => send(`${BASE}/${encodeURIComponent(id)}`, 'DELETE'),
   /** Hide one that came by itself, or show it on the wall again. */
   hide: (id: string) => send(`${BASE}/hidden/${encodeURIComponent(id)}`, 'PUT'),

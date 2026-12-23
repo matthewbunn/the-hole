@@ -33,7 +33,7 @@ test('the key is read hidden, written 0600 through a drop-in of its own, and nev
   expect(key).toContain('EnvironmentFile=%s');
   expect(key).not.toMatch(/burrow\.service\.d\/calendar\.conf/);
   expect(key).not.toMatch(/^\s*systemctl /m);
-  expect(key).toContain("if the parents' switch is off, or resumes if a parent already turned it on");
+  expect(key).toContain("if the Keepers' switch is off, or resumes if a Keeper already turned it on");
 });
 
 test('going back to read-only removes only the wall\'s drop-in and key, then restarts', () => {

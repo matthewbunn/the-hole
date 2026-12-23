@@ -56,6 +56,7 @@ const DOOR_CLASSES = new Set([
 ]);
 const MOTION_CLASSES = new Set(['motion', 'occupancy']);
 
+/** Home Assistant area names to Map rooms. A room keeps its first id, so placements an older Hearth saved still fit. */
 const AREA_ROOMS: Readonly<Record<string, string>> = {
   kitchen: 'kitchen',
   living_room: 'living',
@@ -74,11 +75,15 @@ const AREA_ROOMS: Readonly<Record<string, string>> = {
   primary_bedroom: 'master',
   master_bathroom: 'master-bath',
   primary_bath: 'master-bath',
+  bedroom_2: 'kids-1',
+  bedroom_3: 'kids-2',
   kids_room_1: 'kids-1',
   kids_room_2: 'kids-2',
+  upstairs_bath: 'bath',
   family_bath: 'bath',
   kid_bathroom: 'bath',
   laundry: 'laundry',
+  den: 'playroom',
   playroom: 'playroom',
   g: 'master',
 };

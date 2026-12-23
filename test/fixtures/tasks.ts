@@ -13,7 +13,7 @@ export function house() {
   const call=async(name:string,path:string,method='GET',body?:unknown,headers:Record<string,string>={})=>{
     let cookie=cookies.get(name);
     if(!cookie){const raw=crypto.randomUUID();app.db.query("INSERT INTO sessions(id,user_id,created_at,expires_at) VALUES (?,?,?,'2099-01-01')").run(sha256(raw),userId(name),new Date().toISOString());cookie=`${COOKIE}=${raw}`;cookies.set(name,cookie);}
-    return app.fetch(new Request(`http://burrow.local${path}`,{method,headers:{host:'burrow.local',cookie,'content-type':'application/json',...headers},...(body===undefined?{}:{body:JSON.stringify(body)})}));
+    return app.fetch(new Request(`http://hearth.local${path}`,{method,headers:{host:'hearth.local',cookie,'content-type':'application/json',...headers},...(body===undefined?{}:{body:JSON.stringify(body)})}));
   };
   return {app,call};
 }

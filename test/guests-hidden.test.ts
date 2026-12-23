@@ -27,9 +27,9 @@ function household() {
         .run(sha256(raw), who, new Date().toISOString(), '2099-01-01T00:00:00Z');
       cookies.set(who, `${COOKIE}=${raw}`);
     }
-    const response = await app.fetch(new Request(`http://burrow.local/api${path}`, {
+    const response = await app.fetch(new Request(`http://hearth.local/api${path}`, {
       method: body === undefined ? 'GET' : 'POST',
-      headers: { host: 'burrow.local', origin: 'http://burrow.local', cookie: cookies.get(who)!, 'content-type': 'application/json' },
+      headers: { host: 'hearth.local', origin: 'http://hearth.local', cookie: cookies.get(who)!, 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     }));
     const value = await response.json();
@@ -102,7 +102,7 @@ test('ISC-6: Owlery masks guest senders and retained recipients, retaining self 
   expect((await call(guest.id, '/m/owlery/mailbox')).broadcasts[0].sender).toBe(guest.id);
   expect((await call(guest.id, '/m/owlery/letters/fixture-broadcast')).sender).toBe(guest.id);
   expect((await call(guest.id, '/m/owlery/chest')).letters.find((letter: any) => letter.id === 'fixture-broadcast').sender).toBe(guest.id);
-  const panel = await app.fetch(new Request('http://burrow.local/api/panel', { headers: { host: 'burrow.local' } }));
+  const panel = await app.fetch(new Request('http://hearth.local/api/panel', { headers: { host: 'hearth.local' } }));
   expect(panel.status).toBe(200);
   const payload = await panel.json() as any;
   anonymous(payload, guest);
@@ -174,7 +174,6 @@ test('ISC-377: guest helper documents the named-person Keeper carve-out', () => 
   const header = source.match(/\/\*\*([\s\S]*?)\*\//)?.[1];
   expect(header).toBeDefined();
   expect(header).not.toContain('including on Keeper views');
-  expect(header).toContain('Named-person Keeper views (copywork ?user= and /ladder?user=)');
 });
 
 test('ISC-6: calendar family feed labels and pills hide a guest binding while self and Keeper settings retain it', async () => {
@@ -187,7 +186,7 @@ test('ISC-6: calendar family feed labels and pills hide a guest binding while se
     const paths = ['/m/calendar/state','/m/calendar/today','/m/calendar/events?from=2026-09-29&to=2026-09-30','/home'];
     for (const viewer of viewers.slice(0,2)) for (const path of paths) anonymous(await call(viewer,path),guest);
     for (const path of paths) expect(JSON.stringify(await call(guest.id,path))).toContain(guest.name);
-    const panel = await app.fetch(new Request('http://burrow.local/api/panel',{headers:{host:'burrow.local'}}));
+    const panel = await app.fetch(new Request('http://hearth.local/api/panel',{headers:{host:'hearth.local'}}));
     expect(panel.status).toBe(200); anonymous(await panel.json(),guest);
     expect(JSON.stringify(await call(userId('Alex'),'/m/calendar/keeper'))).toContain(guest.name);
   } finally {

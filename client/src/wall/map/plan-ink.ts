@@ -1,6 +1,6 @@
 /**
  * The plan ink for the wall's Map: every visible stroke of client/public/map/plan/f1.svg and
- * f2.svg, so the floor can draw them one by one (run ISA burrow-wall-map, ISC-2).
+ * f2.svg, so the floor can draw them one by one (run ISA wall-map, ISC-2).
  */
 export type PlanInkTone = 'wall' | 'rail' | 'window' | 'furniture' | 'faint';
 export type PlanInkShape = {

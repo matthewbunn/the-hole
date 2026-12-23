@@ -48,9 +48,9 @@ describe('the grant must be exactly calendar.events (ISC-67)', () => {
     expect((await h.add(picnic(), { session: h.pin('Nora') })).status).toBe(200);
     expect(h.google.calls.map((c) => c.url)).toEqual([TOKEN_URL]);
     expect(writerStatus(h.app.db).state).toBe('refused');
-    const panel = await (await h.app.fetch(new Request('http://burrow.local/api/panel'), '192.0.2.42')).json();
+    const panel = await (await h.app.fetch(new Request('http://hearth.local/api/panel'), '192.0.2.42')).json();
     expect(panel.blocks.calendar.adds.allowed).toBe(false);
-    // A refused key is not asked again until a parent's check.
+    // A refused key is not asked again until a Keeper's check.
     await h.add(picnic(2), { session: h.pin('Nora') });
     expect(h.google.calls).toHaveLength(1);
     // The family feed still syncs with its read-only key.
@@ -167,7 +167,7 @@ describe('where the wall may send (ISC-66, ISC-143)', () => {
 
 describe('an event is the wall\'s own only when its mark reads back (plan v3 section 6)', () => {
   const id = wallIdFor('sheet-key-00000001');
-  const mine = { id, source: { title: 'The Burrow wall', url: `https://burrow.invalid/wall/${id}` }, creator: { email: WALL_ACCOUNT } };
+  const mine = { id, source: { title: 'The Hearth wall', url: `https://burrow.invalid/wall/${id}` }, creator: { email: WALL_ACCOUNT } };
   // Restated 2026-11-22 for review finding 2: the mark alone proves the key made the event; another
   // creator is the wrong account, said by `wrongAccount`, and no longer makes the event someone else's.
   test('the same id and the source url; another creator is the wrong account, not another event', () => {

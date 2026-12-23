@@ -4,15 +4,10 @@ import { api, type PetCareBlock, type PetCareItem, type TonightBlock, type Tonig
 import { houseClock } from './header.ts';
 
 /**
- * The verse slot, for a house that set up pets or Sonarr/Radarr: the pet's
- * care buttons (tap = done now; tap again within ten minutes = take it back)
- * and "New tonight". Shown instead of the verse card only while one of the two
- * has something to say (`houseCardOn`).
+ * The house card: the pet's care buttons (tap = done now; tap again within ten
+ * minutes = take it back) and "New tonight" from Sonarr/Radarr. A house that set
+ * up neither reads one line saying where to do so.
  */
-export function houseCardOn(care: PetCareBlock | undefined, tonight: TonightBlock | undefined): boolean {
-  return Boolean(care?.pets.length) || tonight !== undefined;
-}
-
 const clock = (iso: string) => { const c = houseClock(new Date(iso)); return `${c.time} ${c.half}`; };
 
 export type CareState = { state: 'done' | 'due' | 'never'; line: string };
@@ -57,7 +52,7 @@ export function HouseCard({ care, tonight, now, reload }: {
     reload?.();
   };
   return (
-    <section className="wall-card wall-house-card" data-wall-card="verse" data-pet={pet ? 'true' : 'false'} aria-label={pet ? pet.name : 'New tonight'}>
+    <section className="wall-card wall-house-card" data-wall-card="house" data-pet={pet ? 'true' : 'false'} aria-label={pet ? pet.name : tonight ? 'New tonight' : 'The house'}>
       {pet ? (
         <>
           <h2 className="wall-label">{pet.name} <em>today</em></h2>
@@ -88,6 +83,12 @@ export function HouseCard({ care, tonight, now, reload }: {
             ))
             : <p className="wall-tonight-row wall-tonight-none"><span>Nothing new today</span></p>}
         </div>
+      ) : null}
+      {!pet && !tonight ? (
+        <>
+          <h2 className="wall-label">The house</h2>
+          <p className="wall-house-none">Add a pet or your TV shows, and they show here.</p>
+        </>
       ) : null}
     </section>
   );

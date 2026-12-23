@@ -43,7 +43,7 @@ import '../pensieve.css';
  * and one line saying when the house photo server was last read. Any photo
  * opens the viewer, full screen.
  *
- * Read-only: nothing on this page writes. Every picture is a Burrow URL from
+ * Read-only: nothing on this page writes. Every picture is a Hearth URL from
  * the contract, checked by `pensieveSrc` before it is drawn.
  *
  * Ink: the page head, section labels, hint and foot sit on the ground and take
@@ -661,7 +661,7 @@ export function PensieveFaces({ people, onOpen }: { people: PensievePerson[]; on
             </li>
           ))}
         </ul>
-        <p className="pv-faces-cap">Tap a face for every photo of that person. Names come from <b>the Keeper</b>; a new face waits until a parent names it.</p>
+        <p className="pv-faces-cap">Tap a face for every photo of that person. Names come from <b>the Keeper</b>; a new face waits until they name it.</p>
       </div>
     </section>
   );
@@ -889,7 +889,7 @@ export function viewerKey(key: string, at: number, length: number): 'close' | nu
 
 /**
  * The open photo (C32): the preview fills the screen; a video plays inline from
- * its Burrow video route. Year, how long ago, who and where underneath, a chip
+ * its Hearth video route. Year, how long ago, who and where underneath, a chip
  * per person (with their face when the family list has one). Previous and Next
  * step through the list it was opened from; the arrow keys do the same, Escape
  * and the Close button close it, and focus goes back where it came from.

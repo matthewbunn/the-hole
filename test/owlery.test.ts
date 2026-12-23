@@ -31,7 +31,7 @@ import {
   voiceCountdown,
   voiceLength,
 } from '../client/src/screens/Owlery.tsx';
-import type { BurrowModule } from '../server/module.ts';
+import type { HearthModule } from '../server/module.ts';
 import {
   allOwls,
   claimOwl,
@@ -65,13 +65,13 @@ function req(
   init: { method?: string; body?: unknown; cookie?: string; bearer?: string } = {},
 ): Request {
   const headers: Record<string, string> = {
-    origin: 'http://burrow.local',
-    host: 'burrow.local',
+    origin: 'http://hearth.local',
+    host: 'hearth.local',
   };
   if (init.body !== undefined) headers['content-type'] = 'application/json';
   if (init.cookie) headers.cookie = init.cookie;
   if (init.bearer) headers.authorization = `Bearer ${init.bearer}`;
-  return new Request(`http://burrow.local${path}`, {
+  return new Request(`http://hearth.local${path}`, {
     method: init.method ?? 'GET',
     headers,
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
@@ -148,7 +148,7 @@ function rowCount(db: DB, table: string): number {
 }
 
 beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-owlery-test-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-owlery-test-'));
 });
 
 afterAll(() => {
@@ -191,7 +191,7 @@ describe('owlery registry and schema', () => {
       { method: 'POST', path: '/owl/feed', scope: 'owlery:write', admin: undefined },
       { method: 'POST', path: '/owl/preen', scope: 'owlery:write', admin: undefined },
       { method: 'GET', path: '/owls', scope: 'owlery:read', admin: undefined },
-      // The note board's last cleared note, for a parent's phone (run ISA wall-kit F6, ISC-55).
+      // The note board's last cleared note, for a Keeper's phone (run ISA wall-kit F6, ISC-55).
       { method: 'GET', path: '/note', scope: 'owlery:read', admin: true },
       { method: 'POST', path: '/note/restore', scope: 'owlery:write', admin: true },
     ]);
@@ -318,7 +318,7 @@ describe('owlery registry and schema', () => {
   test('an agent carries only its OWN person\'s mailbox (ISC-532)', async () => {
     // This used to assert the opposite in its own title — "agent actors must
     // NAME the person whose mailbox they are carrying" — and an unbound token
-    // naming any child got her post. The letters are per-recipient and this
+    // naming anybody got their post. The letters are per-recipient and this
     // module has no isAdmin branch anywhere: nobody reads somebody else's mail.
     const app = freshApp();
     seedUsers(app.db);
@@ -583,7 +583,7 @@ describe('owlery mailbox and privacy gate', () => {
     }
   });
 
-  test('one aliased gate hides a personal letter from a sister but not its sender or an admin', async () => {
+  test('one aliased gate hides a personal letter from somebody else but not its sender or an admin', async () => {
     const { app, cookies } = household();
     const sender = userId('Maya');
     const recipient = userId('Leo');
@@ -1272,7 +1272,7 @@ describe('owlery export and restore', () => {
 
 // Keep the import live: the registry contract must expose this exact type, not
 // a test-only lookalike with a narrower surface.
-const _moduleContract: BurrowModule = owlery;
+const _moduleContract: HearthModule = owlery;
 void _moduleContract;
 
 describe('owlery client surface contract', () => {
@@ -1575,16 +1575,16 @@ describe('owlery client surface contract', () => {
       "The button waits with you. That's the whole rate limit.",
       'Sent letters ·',
       'Flying to everyone…',
-      'has her ways',
+      'has ways',
       'Landed ',
       'still sealed',
       'Opened ',
       'Sent to everyone',
       'Choose your owl',
-      'And her name?',
-      'She will carry every letter you ever send. Choose well.',
+      'And a name?',
+      'This owl will carry every letter you ever send. Choose well.',
       "She's mine ❧",
-      'You can visit her whenever you like. She likes that.',
+      'You can visit whenever you like. Owls like that.',
     ]) {
       expect(source).toContain(copy);
     }
@@ -1681,10 +1681,8 @@ describe('owlery client surface contract', () => {
       '✪ Stamp',
       '🎙 Voice',
       '🎙 Your voice rides along ·',
-      'Mommy and Daddy can read the post.',
-      'That is the house rule, said out loud — the owls keep everything else to themselves.',
       'Give it to',
-      'takes somewhere between two and ten minutes. She has her ways.',
+      'takes somewhere between two and ten minutes. She has ways.',
     ]) {
       expect(source).toContain(copy);
     }
@@ -1761,7 +1759,7 @@ describe('owlery client surface contract', () => {
     expect(source).toContain('The parchment is full — this letter is ready to fly.');
     expect(source).toContain('requestingVoice');
     expect(source).toContain('Asking for the microphone…');
-    expect(source).toContain('your microphone did not open — please ask a grown-up to check it');
+    expect(source).toContain('your microphone did not open — please ask a Keeper to check it');
     expect(source).toContain('const draftLocked = pending || sentAwaitingMailbox;');
     expect(source).toContain("tabIndex={tool === 'write' && !draftLocked ? 0 : -1}");
     expect(source).toContain("tabIndex={tool === 'draw' && !draftLocked ? 0 : -1}");
@@ -1859,7 +1857,6 @@ describe('owlery client surface contract', () => {
       'It settles into your keepsake chest on its own.',
       'The keepsake chest',
       'All',
-      'From Mommy & Daddy',
       'You sent',
       'This chest only grows.',
     ]) {
@@ -1884,7 +1881,7 @@ describe('owlery client surface contract', () => {
   test('Home and the public panel render only truthful Owlery state in their approved positions', () => {
     const apiSource = client('api.ts');
     const home = client('screens/Home.tsx');
-    // The 1920x1080 wall (run ISA burrow-wall-command-center) draws the post
+    // The 1920x1080 wall (run ISA wall-command-center) draws the post
     // behind THE DAY: WallDay.tsx is where the old Panel's post section lives.
     const panel = client('wall/views/WallDay.tsx');
     const contract = client('wall/contract.ts');
@@ -1896,7 +1893,7 @@ describe('owlery client surface contract', () => {
     // plan: present only while a letter is sealed for this person, and never
     // "done", because reading is private and no payload says a letter was opened.
     const plan = client('home-plan.ts');
-    expect(home).toContain('planDay({ role: me.role, userId: me.id, widgets');
+    expect(home).toContain('planDay({ role: me.role, widgets');
     expect(plan).toContain('lettersLine(widgets.owlery)');
     expect(plan).toContain('if (!widget || widget.sealed <= 0) return {};');
     expect(plan).toContain("one ? 'A letter is waiting for you' : `${widget.sealed} letters are waiting for you`");

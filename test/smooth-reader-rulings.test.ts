@@ -224,16 +224,16 @@ describe('ruling (iii), odd spellings', () => {
     openAs(STAMP.a);
     const v = beginVisit('/');
     ticket('/api//perch');
-    ticket('/api/m//christmas/spots/today');
-    ticket('/api/m/tasks/zone-mode/');
+    ticket('/api//perch');
+    ticket('/api/m/music/rooms/');
     expect(visitWarm(v)).toBe(false);                                        // nothing counted: no keepable read yet
-    expect(keptRecordSizes().largestVisitRecord).toBe(3);                    // sent, but none counted as the page's
+    expect(keptRecordSizes().largestVisitRecord).toBe(2);                    // sent, but none counted as the page's
   });
 
   test('whatever the server would route to a never-kept address is refused, over 20,000 random spellings', () => {
-    const concretes = ['/api/session', '/api/perch', '/api/panel', '/api/m/telly/state', '/api/m/telly/keeper', '/api/m/tasks/zone-mode',
-      '/api/m/prayer/session/today', '/api/m/prayer/gc', '/api/m/map/state', '/api/m/music/rooms', '/api/m/school/draft', '/api/media',
-      '/api/m/calendar/today', '/api/m/scriptorium/queue'];
+    const concretes = ['/api/session', '/api/perch', '/api/panel', '/api/m/map/state', '/api/m/map/controls',
+      '/api/m/map/outside', '/api/m/map/together/notes', '/api/m/music/rooms', '/api/m/map/snapshot/x', '/api/media',
+      '/api/m/calendar/today', '/api/m/map/together'];
     const segments = ['', '.', '..', '%2e', '%2E', '%2e%2e', 'x', '\\', '%2F', '%5C', '%252e'];
     let seed = 12345;
     const random = (k: number) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % k; };
@@ -250,15 +250,15 @@ describe('ruling (iii), odd spellings', () => {
       let address = '/' + out.join(random(5) === 0 ? '//' : '/') + ['', '/', '?q=1', '#h', '/?a=/b'][random(5)];
       if (random(10) === 0) address = address.replace(/\//g, '\\');
       let pathname: string;
-      try { pathname = new URL(address, 'http://burrow.invalid/').pathname; } catch { continue; }
+      try { pathname = new URL(address, 'http://hearth.invalid/').pathname; } catch { continue; }
       const serverView = '/' + pathname.split('/').filter(Boolean).join('/');   // matchPath drops empty segments
       checked += 1;
       if ((concretes.includes(serverView) || concretes.some((c) => serverView.startsWith(c + '/'))) && keepable(address)) leaks.push(address);
     }
     expect(checked).toBeGreaterThan(15000);
     expect(leaks).toEqual([]);
-    expect(routedPath('/api//m/telly/state/')).toBe('/api/m/telly/state');
-    expect(routedPath('/api/m/telly%2Fstate')).toBe('/api/m/telly/state');   // decoding more than the server: the safe side
+    expect(routedPath('/api//m/map/state/')).toBe('/api/m/map/state');
+    expect(routedPath('/api/m/map%2Fstate')).toBe('/api/m/map/state');   // decoding more than the server: the safe side
   });
 });
 
@@ -297,16 +297,16 @@ describe('round 3: the guards the mutant pass found unproven', () => {
   });
 
   test('an escaped slash at the start of a segment is classified on the safe side, as the segment after it', () => {
-    expect(routedPath('/api/m/telly/%2Fstate')).toBe('/api/m/telly/state');
-    expect(keepable('/api/m/telly/%2Fstate')).toBe(false);
+    expect(routedPath('/api/m/map/%2Fstate')).toBe('/api/m/map/state');
+    expect(keepable('/api/m/map/%2Fstate')).toBe(false);
   });
 
   test('the shell\'s own reads spelled oddly are not the page\'s: none counted, none outstanding', () => {
     openAs(STAMP.a);
     const v = beginVisit('/');
     ticket('/api//perch');
-    ticket('/api/m//christmas/spots/today');
-    ticket('/api/m/tasks/zone-mode/');
+    ticket('/api//perch');
+    ticket('/api/m/music/rooms/');
     expect(visitReads(v)).toMatchObject({ outstanding: 0 });
     expect(visitReads(v).neverKept.size + visitReads(v).keepable.size).toBe(0);
   });

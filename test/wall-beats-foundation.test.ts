@@ -45,7 +45,7 @@ import type {
 
 let tmp: string;
 beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-wall-beats-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-wall-beats-'));
 });
 afterAll(() => {
   rmSync(tmp, { recursive: true, force: true });
@@ -83,7 +83,7 @@ describe('a module route sees the address the request came from', () => {
     calendar.routes.push(probe);
     try {
       const ask = (ip?: string) =>
-        app.fetch(new Request('http://burrow.local/api/m/calendar/address-probe', { headers: { cookie } }), ip);
+        app.fetch(new Request('http://hearth.local/api/m/calendar/address-probe', { headers: { cookie } }), ip);
       expect((await ask('192.0.2.42')).status).toBe(200);
       expect((await ask('198.51.100.204')).status).toBe(200);
       expect((await ask()).status).toBe(200);
@@ -99,7 +99,7 @@ describe('a module route sees the address the request came from', () => {
 const ON = { READY: true } as const;
 const OFF = { READY: false } as const;
 const panelCtx = (subPath: string, method = 'GET'): PanelApiCtx =>
-  ({ db: null as never, req: new Request(`http://burrow.local/api/panel/m/x${subPath}`, { method }), ip: '192.0.2.42', method, subPath, body: async () => ({}) as never });
+  ({ db: null as never, req: new Request(`http://hearth.local/api/panel/m/x${subPath}`, { method }), ip: '192.0.2.42', method, subPath, body: async () => ({}) as never });
 
 describe('the seams take a lane\'s parts only while it is on', () => {
   test('lists and panel fields: an off lane is never asked, and undefined adds no key', () => {
@@ -155,13 +155,13 @@ describe('the calendar seams, while their lanes are off', () => {
     expect(await week.weekPanelApi(panelCtx('/month'))).toBeNull();
   });
 
-  test('lane H is on (beats/calendar, joined): its migration, its one file, the parents\' three routes and Pat\'s voice door, and dormant with no wall key', () => {
+  test('lane H is on (beats/calendar, joined): its migration, its one file, the Keepers\' three routes and Pat\'s voice door, and dormant with no wall key', () => {
     // test/calendar-wall-*.test.ts and test/wall-write-nets.test.ts hold the lane whole; this holds what it adds to the seams.
     expect(wallEvents.MIGRATIONS.map(({ name }) => name)).toEqual(['calendar/002_wall_events.sql']);
     expect(wallEvents.FILES).toEqual(['calendar/wall-events.json']);
     expect(wallWrite.ROUTES.map(({ method, path, admin }) => `${method} ${path} ${admin === true}`)).toEqual([
       'GET /wall true', 'POST /wall/switch true', 'POST /wall/check true',
-      // H3 (beats/voice): Pat's voice add, behind her one gate rather than a parent's.
+      // H3 (beats/voice): Pat's voice add, behind her one gate rather than a Keeper's.
       'POST /events/voice false',
     ]);
     const app = freshApp();
@@ -187,7 +187,7 @@ describe('the calendar seams, while their lanes are off', () => {
     // Christmas Day comes by itself within 60 days of a late-November house day.
     const list = countdowns.panelCountdowns({ db: app.db, userId: '', today: new Date('2026-11-22T18:00:00Z') });
     expect(list?.map(({ id }) => id)).toContain('christmas:2026-12-25');
-    // A house where no parent or Pat has added or hidden one exports no countdowns file.
+    // A house where no Keeper or Pat has added or hidden one exports no countdowns file.
     expect(countdowns.exportCountdowns(app.db)).toEqual([]);
     app.db.close();
   });
@@ -195,7 +195,7 @@ describe('the calendar seams, while their lanes are off', () => {
   test('the wall panel carries no field of a lane that is off, and the wall answers no route of one', async () => {
     const app = freshApp();
     seedFeeds(app.db, Date.now());
-    const blocks = (await (await app.fetch(new Request('http://burrow.local/api/panel'), '192.0.2.42')).json()).blocks;
+    const blocks = (await (await app.fetch(new Request('http://hearth.local/api/panel'), '192.0.2.42')).json()).blocks;
     const allowed = new Set([
       'date', 'events', 'pill', 'synced_at', 'stale', 'feeds',
       ...(countdowns.READY ? ['countdowns'] : []),
@@ -204,7 +204,7 @@ describe('the calendar seams, while their lanes are off', () => {
     expect(Object.keys(blocks.calendar).length).toBeGreaterThanOrEqual(6);
     expect(Object.keys(blocks.calendar).filter((key) => !allowed.has(key))).toEqual([]);
     const wall = (path: string, method = 'GET') =>
-      app.fetch(new Request(`http://burrow.local/api/panel/m/calendar${path}`, { method }), '192.0.2.42').then((res) => res.status);
+      app.fetch(new Request(`http://hearth.local/api/panel/m/calendar${path}`, { method }), '192.0.2.42').then((res) => res.status);
     expect(await wall('/month')).toBe(200);
     if (!week.READY) expect(await wall('/week?from=2026-11-22')).toBe(404);
     if (!wallWrite.READY) expect(await wall('/events', 'POST')).toBe(404);
@@ -253,7 +253,7 @@ describe('the Pensieve and Map seams, while their lanes are off', () => {
     for (const api of [motion.motionPanelApi, timerStart.timerStartPanelApi]) expect(await api(panelCtx('/x'))).toBeNull();
   });
 
-  test('lane F (release Fa) is on: the night hours\' table, the parents\' two routes, its one file, and the panel\'s front with no moving photograph', () => {
+  test('lane F (release Fa) is on: the night hours\' table, the Keepers\' two routes, its one file, and the panel\'s front with no moving photograph', () => {
     // test/wall-front-server.test.ts holds the lane whole; this holds what it adds to the seams.
     expect(front.READY).toBe(true);
     expect(front.MIGRATIONS.map(({ name }) => name)).toEqual(['pensieve/003_front.sql']);
@@ -261,7 +261,7 @@ describe('the Pensieve and Map seams, while their lanes are off', () => {
     expect(front.FILES).toEqual(['pensieve/front.json']);
     const app = freshApp();
     expect(front.panelFront({ db: app.db, userId: '', today: new Date() })).toEqual({ rest: { from: '21:00', to: '06:00' }, live: [] });
-    // A house where no parent has set the night hours exports no front file.
+    // A house where no Keeper has set the night hours exports no front file.
     expect(front.exportFront(app.db)).toEqual([]);
     app.db.close();
   });
@@ -280,7 +280,7 @@ describe('the Pensieve and Map seams, while their lanes are off', () => {
     } finally {
       if (nets !== undefined) process.env.BURROW_WALL_NETS = nets;
     }
-    // A house where no parent has set anything exports no faces file.
+    // A house where no Keeper has set anything exports no faces file.
     const app = freshApp();
     expect(faces.exportFaces(app.db)).toEqual([]);
     app.db.close();
@@ -288,14 +288,14 @@ describe('the Pensieve and Map seams, while their lanes are off', () => {
 
   test('the wall panel carries no field of a lane that is off, and the wall answers no route of one', async () => {
     const app = freshApp();
-    const blocks = (await (await app.fetch(new Request('http://burrow.local/api/panel'), '192.0.2.42')).json()).blocks;
+    const blocks = (await (await app.fetch(new Request('http://hearth.local/api/panel'), '192.0.2.42')).json()).blocks;
     expect(Object.keys(blocks.pensieve).sort()).toEqual(['asOf', 'slides', 'status', ...(faces.READY ? ['people'] : []), ...(front.READY ? ['front'] : [])].sort());
     expect(Object.keys(blocks.map).length).toBeGreaterThan(3);
     // Lane D3 is on, and dormant here: no house client and no BURROW_WEATHER_ENTITY, so the Map block still carries no weather key.
     expect(weather.READY).toBe(true);
     expect(Object.keys(blocks.map)).not.toContain('weather');
     const wall = (path: string, method = 'GET') =>
-      app.fetch(new Request(`http://burrow.local/api/panel/m${path}`, { method }), '192.0.2.42').then((res) => res.status);
+      app.fetch(new Request(`http://hearth.local/api/panel/m${path}`, { method }), '192.0.2.42').then((res) => res.status);
     if (!timerStart.READY) expect(await wall('/map/timer-start', 'POST')).toBe(404);
     if (!faces.READY) expect(await wall(`/pensieve/face/${userId('Nora')}`)).toBe(404);
     // On or off, a motion id that is no slide of today's answers 404.
@@ -346,7 +346,7 @@ describe('migration names held for the lanes', () => {
     expect(held.length).toBeGreaterThanOrEqual(9);
     for (const name of held) expect(name, name).toMatch(/^[a-z]+\/\d{3}_[a-z_]+\.sql$/);
     expect(new Set(held.map(slot)).size).toBe(held.length);
-    expect(held).toEqual(expect.arrayContaining(['tasks/004_pin_wait.sql', 'tasks/005_koin.sql']));
+    expect(held).toEqual(expect.arrayContaining(['tasks/004_pin_wait.sql']));
   });
 
   test('no registered migration takes a held number under another name', () => {

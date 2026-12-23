@@ -1,7 +1,7 @@
 /**
- * An export the Burrow itself wrote must restore (fix round before the beats
+ * An export the Hearth itself wrote must restore (fix round before the beats
  * release, digest #7, #9, #12, #15). The beats' new rows name a person who was a
- * parent or a family member when they were written; a parent may later change
+ * parent or a family member when they were written; a Keeper may later change
  * that person's role. The export keeps every such row, so each module's restore
  * must take it back as written, whatever the person's role is now. And a dinner
  * line typed to look like the export's own marker is refused when it is typed,
@@ -19,7 +19,7 @@ import { allMigrations } from '../server/modules/index.ts';
 import { contentDifferences, restore as drillRestore } from '../server/restore-drill.ts';
 import { dishText, exportDinners, readDinners } from '../server/modules/grocery/dinner.ts';
 import { peopleInDb } from '../server/lib/restore.ts';
-import { seedContent, seedUsers } from '../server/seed.ts';
+import { seedUsers } from '../server/seed.ts';
 
 const cleanups: Array<() => void> = [];
 afterEach(() => {
@@ -32,7 +32,6 @@ function house(): { db: DB; dir: string; parents: string[]; members: string[] } 
   const db = openDb(join(dir, 'live.sqlite'), allMigrations());
   cleanups.push(() => db.close());
   seedUsers(db);
-  seedContent(db);
   const ids = (role: string) => (db.query('SELECT id FROM users WHERE role = ? AND disabled_at IS NULL ORDER BY id').all(role) as { id: string }[]).map((row) => row.id);
   return { db, dir, parents: ids('admin'), members: ids('member') };
 }
@@ -57,7 +56,7 @@ describe('a beats row whose person changed role since it was written restores as
     expect(drill(h.db, h.dir)).toEqual([]);
   });
 
-  test('countdowns and hides by a parent later made a member, and a hidden birthday of a member later made a guest (#12)', () => {
+  test('countdowns and hides by a Keeper later made a member, and a hidden birthday of a member later made a guest (#12)', () => {
     const h = house();
     const [parent, other] = h.parents as [string, string];
     const member = h.members[0]!;
@@ -73,7 +72,7 @@ describe('a beats row whose person changed role since it was written restores as
     expect(drill(h.db, h.dir)).toEqual([]);
   });
 
-  test('night hours set by a parent later made a member (#15)', () => {
+  test('night hours set by a Keeper later made a member (#15)', () => {
     const h = house();
     const parent = h.parents[0]!;
     h.db.query("INSERT INTO pensieve_front (id, rest_from, wake_at, set_by, set_at) VALUES (1, '22:00', '05:45', ?, '2026-11-22T03:00:00.000Z')").run(parent);

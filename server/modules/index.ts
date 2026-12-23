@@ -1,7 +1,7 @@
 import type { DB } from '../db.ts';
-import type { BurrowModule } from '../module.ts';
+import type { HearthModule } from '../module.ts';
 import { habitsFrom } from '../daily-habits.ts';
-import { scriptorium } from './scriptorium/index.ts';
+import { schemaFrom } from '../lib/retired.ts';
 import { owlery } from './owlery/index.ts';
 import { grocery } from './grocery/index.ts';
 import { calendar } from './calendar/index.ts';
@@ -18,12 +18,14 @@ import { map } from './map/index.ts';
  * navigation, the home screen, the wall panel and the export — with no other
  * edit anywhere in the codebase. (ISC-42)
  */
-export const MODULES: BurrowModule[] = [scriptorium, owlery, grocery, calendar, music, pensieve, tasks, map];
+export const MODULES: HearthModule[] = [owlery, grocery, calendar, music, pensieve, tasks, map];
 
 // Tasks asks the registered modules for the daily habits they keep (the contract's `dailyHabits`).
 habitsFrom(() => MODULES);
+// The export and the media sweep ask which tables this schema no longer has.
+schemaFrom(() => allMigrations());
 
-export function moduleById(id: string): BurrowModule | undefined {
+export function moduleById(id: string): HearthModule | undefined {
   return MODULES.find((m) => m.id === id);
 }
 
@@ -32,18 +34,18 @@ export function moduleById(id: string): BurrowModule | undefined {
  * deliberately does not, so building the app in a test or a script never
  * acquires a timer (`server/module.ts` § start).
  */
-export function startModules(db: DB, mods: BurrowModule[] = MODULES): void {
+export function startModules(db: DB, mods: HearthModule[] = MODULES): void {
   for (const m of mods) m.start?.(db);
 }
 
 // These take the module list as an argument so a test can pass a filtered one
 // and watch the whole surface disappear — which is the actual claim.
-export function allMigrations(mods: BurrowModule[] = MODULES) {
+export function allMigrations(mods: HearthModule[] = MODULES) {
   return mods.flatMap((m) => m.migrations);
 }
 
 export function navigation(
-  mods: BurrowModule[] = MODULES,
+  mods: HearthModule[] = MODULES,
   viewer?: { admin?: boolean; family?: boolean; scopes?: string[] },
 ) {
   const scopes = viewer?.scopes;
@@ -55,7 +57,7 @@ export function navigation(
     : mods;
   return [
     { label: 'Home', glyph: '🏠', href: '/', order: 10 },
-    ...visibleModules.filter(m => !m.parentsOnly || viewer?.admin === true).map((m) => m.nav),
+    ...visibleModules.filter(m => !m.keepersOnly || viewer?.admin === true).map((m) => m.nav),
     ...(viewer?.family === false
       ? []
       : [{ label: 'Family', glyph: '🃏', href: '/family', order: 90 }]),

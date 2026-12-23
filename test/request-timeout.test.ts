@@ -1,21 +1,10 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { requestTimeoutSeconds, TTS_PROVIDER_TIMEOUT_MS } from '../server/lib/request-timeout.ts';
-
-// Found live on 2026-09-30: the first Play of Proverbs 31 took longer than Bun's 10 second
-// quiet-request limit, so the family's phone got an empty reply for a clip that was still made.
-test('making Dad\'s voice may stay quiet for longer than the provider is allowed to take', () => {
-  const seconds = requestTimeoutSeconds('POST', '/api/m/devotions/narration/today');
-  expect(seconds).not.toBeNull();
-  expect(seconds! * 1000).toBeGreaterThan(TTS_PROVIDER_TIMEOUT_MS);
-  // Bun.serve accepts at most 255 seconds.
-  expect(seconds!).toBeLessThanOrEqual(255);
-});
+import { requestTimeoutSeconds } from '../server/lib/request-timeout.ts';
 
 test('no other request gets a longer quiet limit', () => {
-  expect(requestTimeoutSeconds('GET', '/api/m/devotions/narration/today')).toBeNull();
-  expect(requestTimeoutSeconds('POST', '/api/m/devotions/read')).toBeNull();
-  expect(requestTimeoutSeconds('POST', '/api/m/devotions/narration/today/')).toBeNull();
+  expect(requestTimeoutSeconds('GET', '/api/m/tasks/today')).toBeNull();
+  expect(requestTimeoutSeconds('POST', '/api/m/tasks/marks')).toBeNull();
   expect(requestTimeoutSeconds('GET', '/')).toBeNull();
 });
 
@@ -26,7 +15,7 @@ test('the server entry point applies the limit to the live request', () => {
 });
 
 // Wall beats F7: the wall's add may wait on four Google calls of 6 s each; Bun's quiet limit is 10 s.
-test('the wall\'s add and a parent\'s writer check may stay quiet longer than their Google calls take', async () => {
+test('the wall\'s add and a Keeper\'s writer check may stay quiet longer than their Google calls take', async () => {
   const { WRITER_TIMEOUT_MS } = await import('../server/modules/calendar/write/writer.ts');
   for (const path of ['/api/panel/m/calendar/wall/events', '/api/m/calendar/wall/check']) {
     expect(requestTimeoutSeconds('POST', path)! * 1000).toBeGreaterThan(4 * WRITER_TIMEOUT_MS);

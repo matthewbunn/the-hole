@@ -1,7 +1,7 @@
 /**
  * Faces on the wall (run ISA wall-kit F1, ISC-10 to ISC-16,
  * ISC-103): the rings each event wears inside the Today row's fixed place, and
- * the person mark in a girl's progress ring and in FAMILY's rows. The parents'
+ * the person mark in a member's progress ring and in FAMILY's rows. The Keeper's
  * page is test/wall-faces-page.test.tsx. Every name, id and title is made up.
  */
 import { describe, expect, test } from 'bun:test';
@@ -18,7 +18,6 @@ import { READY as FACES, usePersonFace, WallFacesProvider } from '../client/src/
 import { PersonMark } from '../client/src/wall/people/PersonMark.tsx';
 import { TodayCard } from '../client/src/wall/home/TodayCard.tsx';
 import { WALL_PLACES, wallPlacesToday } from '../client/src/wall/home/places.ts';
-import { WallRemembrall } from '../client/src/wall/views/WallFamily.tsx';
 import { installTinyDom } from './fixtures/tiny-dom.ts';
 
 const ROOT = join(import.meta.dir, '..');
@@ -67,8 +66,8 @@ describe('an event wears the faces its title names (ISC-12 to ISC-16)', () => {
     expect(faces('Church', { past: true })).toContain('data-size="past"');
   });
 
-  test('no family member named, or only Mom or Dad: the whole family\'s mark, never one person\'s face', () => {
-    for (const title of ['Church', 'Pick up mom and Annie', "Dad's dentist", 'Rosemary chicken']) {
+  test('no family member named, or only Sam or Alex: the whole family\'s mark, never one person\'s face', () => {
+    for (const title of ['Church', 'Pick up mom and Annie', "Alex's dentist", 'Rosemary chicken']) {
       const html = faces(title);
       expect(html, title).toContain('data-event-faces="family"');
       expect(html, title).toContain('aria-label="The whole family"');
@@ -128,24 +127,12 @@ describe('the rings fit the Today row\'s place the foundation cut (ISC-102)', ()
 });
 
 describe('the person mark everywhere else the wall shows a person (ISC-10)', () => {
-  test('in a girl\'s progress ring: her letter until a face is chosen, then her face in its box', () => {
+  test('in a progress ring: a letter until a face is chosen, then the face in its box', () => {
     const ring = createElement(PersonMark, { shape: 'ring', id: 'u-cora', initial: 'C' });
     expect(withFaces([CORA], ring)).toBe('<i>C</i>');
     expect(withFaces([{ ...CORA, face: '/x?v=1' }], ring).replace(/^<link rel="preload"[^>]*\/>/, '')).toMatch(/^<span class="wall-ring-pic" role="img" aria-label="Cora"><img class="wall-person-face" data-person-face="" src="\/x\?v=1" alt="" draggable="false"[^>]*\/><\/span>$/);
     // Not in the panel's people (an older server): exactly as before.
     expect(renderToStaticMarkup(ring)).toBe('<i>C</i>');
-  });
-
-  test('in FAMILY\'s rows: a gold ring with their letter in place of the avatar\'s glyph', () => {
-    const row = { id: 'u-cora', name: 'Cora', glyph: 'x', due: 2, studied_today: 0, mastered: 1 } as never;
-    const html = withFaces([CORA], createElement(WallRemembrall, { people: [row] }));
-    expect(html).toContain('<div class="wall-remembrall-who"><span class="wall-kring" data-size="avatar" data-face="letter" role="img" aria-label="Cora"><b aria-hidden="true">C</b></span><span class="name">Cora</span></div>');
-    expect(html).not.toContain('class="avatar"');
-    expect(renderToStaticMarkup(createElement(WallRemembrall, { people: [row] }))).toContain('<div class="avatar" aria-hidden="true">x</div>');
-    // With a face chosen: the same gold ring, her face drawn in it.
-    const face = withFaces([{ ...CORA, face: '/x?v=2' }], createElement(WallRemembrall, { people: [row] }));
-    expect(face).toContain('<span class="wall-kring" data-size="avatar" data-face="photo"><span class="wall-kring-pic" role="img" aria-label="Cora"><img class="wall-person-face" data-person-face="" src="/x?v=2"');
-    expect(face).not.toContain('class="avatar"');
   });
 
   test('a face that will not load is put away: the mark draws the letter it drew before a face was chosen', () => {
@@ -222,10 +209,10 @@ describe('the Today card with the faces place on', () => {
     expect(html.match(/<span class="wall-place" data-place="people"><span class="wall-faces"/g)).toHaveLength(3);
   });
 
-  test('a Dad\'s-work event on the home board wears the work person\'s face first (ISC-16)', () => {
+  test('a Alex\'s-work event on the home board wears the work person\'s face first (ISC-16)', () => {
     const work = {
       ...calendar,
-      feeds: [...calendar.feeds, { id: 'work', label: 'Dad · work', person: { id: 'u-hal', name: 'Hal' }, state: 'connected', account_email: null, last_synced_at: `${DAY}T22:00:00Z`, last_error: null, stale: false }],
+      feeds: [...calendar.feeds, { id: 'work', label: 'Alex · work', person: { id: 'u-hal', name: 'Hal' }, state: 'connected', account_email: null, last_synced_at: `${DAY}T22:00:00Z`, last_error: null, stale: false }],
       events: [{ ...calendar.events[1]!, id: 'work:w1', feed: 'work', title: 'Studio shoot' }],
     } as unknown as CalendarDayView;
     const html = withFaces(PEOPLE, createElement(TodayCard, { calendar: work, now: AT, places: ['people'] }));

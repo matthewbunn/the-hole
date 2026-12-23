@@ -47,8 +47,8 @@ const FAMILY: CalendarFeed = {
 
 const WORK: CalendarFeed = {
   id: 'work',
-  label: 'Dad · work',
-  person: { id: 'usr_alex', name: 'Dad' },
+  label: 'Alex · work',
+  person: { id: 'usr_alex', name: 'Alex' },
   state: 'connected',
   account_email: 'alex@example.com',
   last_synced_at: '2026-11-05T14:56:00.000Z',
@@ -94,7 +94,7 @@ const EVENTS: CalendarEvent[] = [
     id: 'family:grandma',
     feed: 'family',
     title: 'Grandma stays',
-    location: 'The Burrow',
+    location: 'The Hearth',
     all_day: true,
     start: null,
     end: null,

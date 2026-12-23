@@ -14,8 +14,6 @@ import {
   beginVisit, kept, keepable, keptPage, keptStats, landed, onEarlierCopy, onRefusedCopy, ticket, type EarlierCopy,
 } from '../client/src/kept.ts';
 import { STAMP, UNRESOLVED, freshDocument, json, openAs } from './fixtures/smooth-document.ts';
-import { makeLatestDeckLoader, makeLatestLadderLoader, makeLatestStudyLoader } from '../client/src/screens/Shelf.tsx';
-import type { Deck, LadderPassage, ScriptoriumWidget } from '../client/src/api.ts';
 
 const ROOT = join(import.meta.dir, '..');
 
@@ -191,26 +189,26 @@ describe('routed never-stale', () => {
       }
     }
     console.log(`never-kept spellings checked: ${checked}`);
-    expect(checked).toBeGreaterThan(150);
+    expect(checked).toBeGreaterThan(100);
   });
 
-  test("Telly time left under a trailing slash is never kept, its answer delivered whole (audit P1-3)", async () => {
+  test("the Map's live devices under a trailing slash is never kept, its answer delivered whole (audit P1-3)", async () => {
     openAs(STAMP.a);
     globalThis.fetch = (async () => json({ minutes_left: 30 })) as unknown as typeof fetch;
-    expect(await call<unknown>('/api/m/telly/state/')).toEqual({ minutes_left: 30 });
+    expect(await call<unknown>('/api/m/map/state/')).toEqual({ minutes_left: 30 });
     expect(keptStats().entries).toBe(0);
   });
 
   test('/api/home loses its never-stale fields under every spelling, and the key is still the full address', async () => {
     openAs(STAMP.a);
-    const home = { nav: [], widgets: { telly: { line: '30 min' }, calendar: { line: 'free' }, music: { playing: true }, scriptorium: { due: 4 } } };
+    const home = { nav: [], widgets: { calendar: { line: 'free' }, music: { playing: true }, grocery: { due: 4 } } };
     for (const address of ['/api/./home', '/api/home/', '/api//home', '/api/%68ome', '/api/x/../home', '/api/home?fresh=1']) {
       globalThis.fetch = (async () => json(home)) as unknown as typeof fetch;
       expect(await call<unknown>(address), address).toEqual(home);
       const page = keptPage(() => call<typeof home>(address));
       expect(page, address).toBeDefined();
-      expect(JSON.stringify(page!.value), address).not.toMatch(/30 min|free|playing/);
-      expect([...page!.withheld].sort(), address).toEqual(['widgets.calendar', 'widgets.music', 'widgets.telly']);
+      expect(JSON.stringify(page!.value), address).not.toMatch(/free|playing/);
+      expect([...page!.withheld].sort(), address).toEqual(['widgets.calendar', 'widgets.music']);
     }
     expect(keptPage(() => api.home())).toBeUndefined();                   // '/api/home' itself was never sent: its own key
   });
@@ -225,7 +223,7 @@ describe('routed never-stale', () => {
   });
 
   test('near misses stay keepable, spelled oddly or not', () => {
-    for (const address of ['/api/m/telly/history/?days=7', '/api//m/tasks/zone-mode/settings', '/api/m/grocery/./state', '/api/m/calendar/events?from=a&to=b']) {
+    for (const address of ['/api/m/calendar/month/?days=7', '/api//m/tasks/family', '/api/m/grocery/./state', '/api/m/calendar/events?from=a&to=b']) {
       expect(keepable(address), address).toBe(true);
     }
   });
@@ -238,14 +236,14 @@ describe('on screen, opened cold', () => {
     openAs(STAMP.a);
     beginVisit('/shelf');
     globalThis.fetch = (async () => json([{ id: 'deck' }])) as unknown as typeof fetch;
-    expect(await call<unknown>('/api/m/scriptorium/decks')).toEqual([{ id: 'deck' }]);
+    expect(await call<unknown>('/api/m/owlery/chest')).toEqual([{ id: 'deck' }]);
     let remounts = 0;
     const stop = onRefusedCopy(() => { remounts += 1; });
     try {
       globalThis.fetch = (async () => json({ message: 'no' }, 403)) as unknown as typeof fetch;
-      await expect(call('/api/m/scriptorium/decks')).rejects.toBeInstanceOf(ApiError);
+      await expect(call('/api/m/owlery/chest')).rejects.toBeInstanceOf(ApiError);
       expect(remounts).toBe(1);
-      expect(copyOf('/api/m/scriptorium/decks')).toBeUndefined();
+      expect(copyOf('/api/m/owlery/chest')).toBeUndefined();
     } finally { stop(); }
   });
 
@@ -255,14 +253,14 @@ describe('on screen, opened cold', () => {
     openAs(STAMP.a);
     beginVisit('/shelf');
     globalThis.fetch = (async () => json([{ id: 'deck' }])) as unknown as typeof fetch;
-    await call<unknown>('/api/m/scriptorium/decks');
+    await call<unknown>('/api/m/owlery/chest');
     const answeredAt = clock;
     clock += 90_000;
     const heard: Array<EarlierCopy | null> = [];
     const stop = onEarlierCopy((copy) => heard.push(copy));
     try {
       globalThis.fetch = (async () => json({ message: 'down' }, 500)) as unknown as typeof fetch;
-      await expect(call('/api/m/scriptorium/decks')).rejects.toBeInstanceOf(ApiError);
+      await expect(call('/api/m/owlery/chest')).rejects.toBeInstanceOf(ApiError);
       expect(heard).toEqual([{ since: answeredAt, why: 'failed' }]);
     } finally { stop(); }
   });
@@ -290,40 +288,6 @@ describe('on screen, opened cold', () => {
 });
 
 describe("the pilots' own catches keep content only for a failure that is not 401 or 403", () => {
-  const decks = [{ id: 'deck_syn', name: 'Synthetic deck' }] as unknown as Deck[];
-  const ladder = [{ note_id: 'n', passage_key: 'p' }] as unknown as LadderPassage[];
-  const study = { due: 4 } as unknown as ScriptoriumWidget;
-  const refusedWith = (status: 401 | 403) => (): Promise<never> => Promise.reject(new ApiError(status, 'no'));
-  const failed = (): Promise<never> => Promise.reject(new ApiError(500, 'down'));
-
-  for (const status of [401, 403] as const) {
-    test(`Shelf: a ${status} takes the decks, the ladder and the counts down`, async () => {
-      const screen: { decks: Deck[] | null } = { decks };
-      const setDecks = (u: Deck[] | null | ((was: Deck[] | null) => Deck[] | null)) => { screen.decks = typeof u === 'function' ? u(screen.decks) : u; };
-      await makeLatestDeckLoader(refusedWith(status), setDecks).load();
-      expect(screen.decks).toEqual([]);
-      let shownLadder: LadderPassage[] = ladder;
-      await makeLatestLadderLoader(refusedWith(status), (next) => { shownLadder = next; })();
-      expect(shownLadder).toEqual([]);
-      let shownStudy: ScriptoriumWidget | null = study;
-      await makeLatestStudyLoader(refusedWith(status), (next) => { shownStudy = next; })();
-      expect(shownStudy).toBeNull();
-    });
-  }
-
-  test('Shelf: a 500 keeps all three', async () => {
-    const screen: { decks: Deck[] | null } = { decks };
-    const setDecks = (u: Deck[] | null | ((was: Deck[] | null) => Deck[] | null)) => { screen.decks = typeof u === 'function' ? u(screen.decks) : u; };
-    await makeLatestDeckLoader(failed, setDecks).load();
-    expect(screen.decks).toEqual(decks);
-    let shownLadder: LadderPassage[] = ladder;
-    await makeLatestLadderLoader(failed, (next) => { shownLadder = next; })();
-    expect(shownLadder).toEqual(ladder);
-    let shownStudy: ScriptoriumWidget | null = study;
-    await makeLatestStudyLoader(failed, (next) => { shownStudy = next; })();
-    expect(shownStudy).toEqual(study);
-  });
-
   test('Grocery and Calendar, mounted with a kept copy: a 403 re-read takes the content down, a 500 keeps it', () => {
     const script = `
       import { mock } from 'bun:test';
@@ -388,11 +352,11 @@ describe('out of order', () => {
     await tick();
     const newer = call<unknown>('/api/m/tasks/today').then((value) => { screen = value; });
     await tick();
-    sent[1]!.answer(json({ ticks: ['a sister just ticked'] }));
+    sent[1]!.answer(json({ ticks: ['somebody just ticked'] }));
     await newer;
     sent[0]!.answer(json({ ticks: [] }));
     await Promise.race([older, Bun.sleep(25)]);
-    expect(screen).toEqual({ ticks: ['a sister just ticked'] });
-    expect(copyOf('/api/m/tasks/today')).toEqual({ ticks: ['a sister just ticked'] });
+    expect(screen).toEqual({ ticks: ['somebody just ticked'] });
+    expect(copyOf('/api/m/tasks/today')).toEqual({ ticks: ['somebody just ticked'] });
   });
 });

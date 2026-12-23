@@ -30,7 +30,7 @@ class HearthRefusedError(HearthError):
 
 
 class HearthApi:
-    """One Hearth server, asked as the parent the token belongs to."""
+    """One Hearth server, asked as the Keeper the token belongs to."""
 
     def __init__(
         self, session: aiohttp.ClientSession, url: str, token: str | None = None
@@ -64,6 +64,6 @@ class HearthApi:
 async def give_token_back(hass: HomeAssistant, data: Mapping[str, Any]) -> None:
     """Let Hearth forget a token that is not used any more."""
     hearth = HearthApi(async_get_clientsession(hass), data[CONF_URL], data[CONF_TOKEN])
-    # Out of reach, or it forgot the token itself: a parent can see and end it there.
+    # Out of reach, or it forgot the token itself: a Keeper can see and end it there.
     with suppress(HearthError):
         await hearth.ask("DELETE", "/api/token")

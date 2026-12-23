@@ -1,7 +1,7 @@
 /**
  * Pat on the wall: her state as a pure function of (state, input, clock).
  *
- * Run ISA burrow-wall-command-center, F4 (ISC-42, 43, 45, 46, 50–59, 95, 98).
+ * Run ISA wall-command-center, F4 (ISC-42, 43, 45, 46, 50–59, 95, 98).
  * The states follow the voice service's own feed (Linux Voice Assistant's
  * peripheral WebSocket, docs/peripheral_api.md), never a timer standing in for
  * an event. The only clocks here are the watchdogs ISC-46 names, the short
@@ -37,7 +37,7 @@ export const PAT_TIMING = {
   doubleTapWindowMs: 700,
 } as const;
 
-/** The plain lines, in words a child can read (ISC-45). */
+/** The plain lines, in simple words (ISC-45). */
 export const PAT_LINES = {
   noHouse: "Pat can't reach the house right now. Try again in a little while.",
   error: "Pat didn't catch that. Please try again.",

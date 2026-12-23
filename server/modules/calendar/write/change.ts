@@ -5,8 +5,8 @@
  * The gates, each before Google is asked, then a read with the wall's key:
  *   1. the id is `family:` and the wall's own shape (`rawWallId`, else 403);
  *   2. its row is `saved` (else 403; a removed one answers so in words);
- *   3. the PIN is the adder's or a parent's (else 403);
- *   4. the parents' switch, the family feed and the writer (`whyNot`, the cap aside);
+ *   3. the PIN is the adder's or a Keeper's (else 403);
+ *   4. the Keepers' switch, the family feed and the writer (`whyNot`, the cap aside);
  *   5. the wall's key reads it: gone is gone (the row becomes `removed`); not
  *      the wall's own mark is a 403; repeating or with guests is a 409 in words.
  * The PATCH carries `If-Match` with the etag that read saw, so an edit made
@@ -88,7 +88,7 @@ export async function openEdit(db: DB, payloadId: string, editor: Editor, op: 'c
   }
   if (row?.state !== 'saved') throw forbidden('the wall changes only events it added and saved');
   if (row.added_by !== editor.userId && !editor.parent) {
-    throw forbidden('only the person who added it, or a parent, can change or remove it');
+    throw forbidden('only the person who added it, or a Keeper, can change or remove it');
   }
   const why = whyNot(db, Date.now());
   if (why && why.outcome !== 'cap') {

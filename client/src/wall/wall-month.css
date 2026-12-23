@@ -1,5 +1,5 @@
 /* ═══════════════ THE DAY · MONTH ═══════════════
-   Run ISA burrow-wall-command-center, ISC-102 to ISC-106; the approved look is
+   Run ISA wall-command-center, ISC-102 to ISC-106; the approved look is
    design/wall-month-mockup.html. The whole month on the 1920x1080 stage with
    nothing scrolling: a Sunday-to-Saturday grid of day tiles under the door's
    bar, a key and the calendar's state under the grid.
@@ -161,7 +161,7 @@
   line-height: 1.15;
 }
 .wall-month-bar.is-family { background-color: var(--cal-family); }
-/* Dad's work: stripes and the word mark as well as its own colour */
+/* Alex's work: stripes and the word mark as well as its own colour */
 .wall-month-bar.is-work {
   background-color: var(--cal-work);
   background-image: repeating-linear-gradient(90deg, color-mix(in srgb, var(--surface) 16%, transparent) 0 6px, transparent 6px 12px);
@@ -181,7 +181,7 @@
 /* ── timed events: one line each, the list fitted to the tile, then "+N more" ── */
 .wall-month-list { position: relative; display: flex; flex-direction: column; gap: 4px; min-height: 0; padding: 1px 8px 5px; overflow: clip; }
 .wall-month-chip { flex: none; display: flex; gap: 7px; min-width: 0; color: var(--ink); font-size: 22px; line-height: 1.18; }
-/* family: a solid bar; Dad's work: a dotted bar and the briefcase */
+/* family: a solid bar; Alex's work: a dotted bar and the briefcase */
 .wall-month-chip::before { content: ''; flex: none; width: 5px; border-radius: 3px; background-color: var(--cal-family); }
 .wall-month-chip.is-work::before { background-color: transparent; background-image: repeating-linear-gradient(180deg, var(--cal-work) 0 5px, transparent 5px 9px); }
 .wall-month-chip span { min-width: 0; overflow-wrap: anywhere; }

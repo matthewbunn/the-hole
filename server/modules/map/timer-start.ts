@@ -64,7 +64,7 @@ export type TimerIntentName = (typeof TIMER_INTENTS)[number];
  * At most twelve; the client's list (`client/src/wall/timer-start/presets.ts`)
  * is held to this one by test/wall-touch-timer.test.tsx.
  */
-export const TIMER_NAMES = ['dinner', 'bath', 'homework', 'piano', 'reading', 'bedtime', 'laundry', 'tidy up', 'teeth', 'dogs'] as const;
+export const TIMER_NAMES = ['dinner', 'bath', 'oven', 'piano', 'reading', 'bedtime', 'laundry', 'tidy up', 'teeth', 'dogs'] as const;
 export type TimerName = (typeof TIMER_NAMES)[number];
 export const TIMER_NAMES_MAX = 12;
 
@@ -207,7 +207,7 @@ export const TIMER_START_PATH = '/timer-start';
 export const TIMER_CANCEL_PATH = '/timer-cancel';
 /** A repeat of the same request id inside this long gets the first answer, and nothing is sent again. */
 export const TIMER_REPEAT_MS = 5 * 60_000;
-/** At most this many timers started by touch inside TIMER_BURST_MS: a child pressing every button starts a few, not dozens. */
+/** At most this many timers started by touch inside TIMER_BURST_MS: somebody pressing every button starts a few, not dozens. */
 export const TIMER_BURST = 6;
 export const TIMER_BURST_MS = 60_000;
 /** How long the house has to answer. */

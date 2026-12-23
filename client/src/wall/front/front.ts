@@ -1,5 +1,5 @@
 /**
- * The Daily Burrow's rules (run ISA wall-kit F5, lane F):
+ * The Daily Hearth's rules (run ISA wall-kit F5, lane F):
  * when the front page is up, and what it says. Pure, with no DOM and no React,
  * so every rule is proven with a fake clock (test/wall-front-page.test.tsx);
  * FrontPage.tsx is the thin hook around it and FrontPageView.tsx draws it.
@@ -9,8 +9,7 @@
  *   that holds the wall holds the count and starts it again when it ends: Pat
  *   from her wake until her card is gone (ISC-109), a sheet over the board in
  *   use (the busy hold, hold.ts), a timer ringing, and the night hours (ISC-48,
- *   ISC-49). A door or the memories viewer open, and Zone Mode's takeover
- *   (which moves the wall to FAMILY), all leave the home board, and the shell
+ *   ISC-49). A door or the memories viewer open leaves the home board, and the shell
  *   mounts the front page only on the home board with the viewer closed.
  * - Once up it stays up (ISC-112) until a touch, a voice, or something coming
  *   through: Pat waking, a timer starting or ringing (ISC-47). The night hours
@@ -149,7 +148,7 @@ export function roman(value: number): string {
   return out;
 }
 
-/** The year the Burrow began: Vol. I. Each January 1 in the house starts the next volume (2026-11-23: "Vol. I, from 2026"). */
+/** The year the Hearth began: Vol. I. Each January 1 in the house starts the next volume (2026-11-23: "Vol. I, from 2026"). */
 export const FIRST_VOLUME_YEAR = 2026;
 
 /** The paper's volume and number, both read from the house day: a volume a year from 2026, and the day of the year. */

@@ -3,7 +3,7 @@
 # Enable with: systemctl --user enable --now burrow-kiosk.service
 
 [Unit]
-Description=The Burrow 1920x1080 Kitchen Wall Kiosk (Chromium Wayland)
+Description=The Hearth 1920x1080 Kitchen Wall Kiosk (Chromium Wayland)
 After=graphical-session.target pipewire.service wireplumber.service
 
 [Service]

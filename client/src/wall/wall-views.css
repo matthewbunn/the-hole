@@ -1,8 +1,8 @@
 /* ═══════════════ THE WALL'S DOORS ═══════════════
-   Run ISA burrow-wall-command-center, pass 1, views lane: what THE DAY,
+   Run ISA wall-command-center, pass 1, views lane: what THE DAY,
    FAMILY and THE HOUSE open. Each view fills the 1920x1080 stage and never
    scrolls (ISC-2): a fixed bar, then a body whose panes are sized by the grid
-   and fit what they host (WallFit). The hosted sections are the Burrow's own
+   and fit what they host (WallFit). The hosted sections are the Hearth's own
    wall sections, drawn for the jewel ground, so every pane paints the deeper
    ground (--bg-2) and its text takes the --on-* scale, never the --ink scale.
    Colours are tokens only; no colour here is transitioned. */
@@ -19,7 +19,7 @@
   display: flex;
   flex-direction: column;
   overflow: clip;
-  /* A containing block for the fixed layers inside (the PIN pad, a girl's
+  /* A containing block for the fixed layers inside (the PIN pad, a person's
      open list, the map's cards), so they cover this view and nothing else,
      however the shell scales the stage. It is also this view's own stacking
      context, so whatever z-index a hosted screen uses (100 today) paints
@@ -132,7 +132,6 @@
 .wall-pane [data-wall-off] { display: none !important; }
 .wall-pane-empty { margin: 0; color: var(--on-bg-2); font-size: 32px; line-height: 1.3; }
 
-/* THE DAY: the calendar, the photos over the bread, the house list. */
 .wall-day {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, .85fr);
@@ -162,74 +161,13 @@
   user-select: text;
 }
 
-/* FAMILY: the tasks board fills the body; the second page splits the Remembrall from typing and the Telly. */
 .wall-family { position: absolute; inset: 0; display: flex; flex-direction: column; }
 .wall-family-tasks { display: flex; flex-direction: column; }
-.wall-family-more {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  gap: 28px;
-}
-.wall-family-side {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 28px;
-  min-height: 0;
-  min-width: 0;
-}
-.wall-remembrall-head,
-.wall-remembrall-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, .8fr) minmax(0, 1.2fr) minmax(0, .7fr);
-  align-items: center;
-  gap: 18px;
-}
-/* 24 px, so 20.4 px drawn at the pane's floor zoom of 0.85 (ISC-3). */
-.wall-remembrall-head { margin: 14px 0 6px; color: var(--on-bg-2); font-size: 24px; letter-spacing: .14em; text-transform: uppercase; }
-.wall-remembrall-row { min-height: 72px; border-bottom: 1px solid var(--on-bg-3); }
-.wall-remembrall-row:last-child { border-bottom: 0; }
-.wall-remembrall-who { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.wall-remembrall .name { font-size: 30px; }
-.wall-remembrall .meta, .wall-remembrall .num { font-size: 24px; }
-/* The word after a count ("3 due"): app.css's `.panel .num small` draws it at 20 px, 17 at the floor. */
-.wall-view .wall-remembrall .num small { font-size: 24px; }
 
 /* The tasks board hosted in the door's box, as /panel/tasks draws it in a page (tasks.css .tasks-wall-page). */
 .tasks-wall-hosted { display: flex; flex-direction: column; flex: 1; min-height: 0; color: var(--on-bg); }
 .tasks-wall-hosted > .tasks-board-base { position: relative; z-index: 1; flex: 1; min-height: 0; }
 .tasks-wall-hosted .tasks-board { height: 100%; min-height: 0; }
-.tasks-wall-hosted > .tasks-board-base > .zw { height: 100%; }
-/* Zone Mode holds the wall: no bar, the scoreboard takes the stage (ISC-85). */
-.wall-family.is-zone .wall-family-tasks { margin-top: 26px; }
-/* The wide wall has no room for the clock above the girls (stacked, the clock left each card 58 px):
-   the clock and the team stand on the left, the girls' cards fill the right, the foot spans both.
-   The clock's column is 740 px; the girls' cards need the rest. */
-.tasks-wall-hosted .zw[data-zone="running"] {
-  display: grid;
-  grid-template-columns: 740px minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
-  column-gap: 40px;
-}
-.tasks-wall-hosted .zw[data-zone="running"] > .zw-hero { grid-area: 1 / 1; }
-.tasks-wall-hosted .zw[data-zone="running"] > .zw-team { grid-area: 2 / 1; }
-.tasks-wall-hosted .zw[data-zone="running"] > .zw-grid { grid-area: 1 / 2 / 4 / 3; }
-.tasks-wall-hosted .zw[data-zone="running"] > .zw-foot { grid-area: 4 / 1 / 5 / 3; }
-/* On a 740 px track the marks of the last minutes stand too close for their words (a 30-minute session's
-   "5" ended 4 px before "1 · last call"), so only the first and the last mark carry words; a middle mark
-   keeps its tick, and the "Next call" line and the banner still say each call. */
-.tasks-wall-hosted .zw-flag + .zw-flag:has(+ .zw-flag) > span { display: none; }
-/* The ending it holds, and the house still locked after it, the same way: the words on the left, every
-   girl on the right (stacked, four kids ran 124 px past the screen and the heading off its top). */
-.tasks-wall-hosted .zw-end {
-  display: grid;
-  grid-template-columns: 740px minmax(0, 1fr);
-  grid-template-rows: repeat(5, auto);
-  align-content: center;
-  justify-items: center;
-  column-gap: 40px;
-}
-.tasks-wall-hosted .zw-end > :not(.zw-roll) { grid-column: 1; }
-.tasks-wall-hosted .zw-end > .zw-roll { grid-area: 1 / 2 / -1 / 3; align-self: center; margin: 0; }
 
 /* THE HOUSE: the opened Marauder's Map, in the body rather than over the page. */
 .wall-house { display: flex; }
@@ -306,19 +244,13 @@
 }
 .wall-pane-more:focus-visible { outline: 3px solid var(--on-accent); outline-offset: 4px; }
 
-/* ISC-4 behind FAMILY: every control a finger uses is at least 64 by 64 px.
-   The board and everything it opens (a PIN pad, her open list, the parents'
-   editor and her two weeks, the Zone Mode scoreboard) are sized for the desk,
-   so one rule takes every control in them to the wall's floor, and a control
-   the board gains later is covered without a line of its own. */
 .tasks-wall-hosted :is(button, summary, select, input, textarea, a[href]) { min-width: 64px; min-height: 64px; }
-/* The one desk size that outranks it: a girl's Done on her scoreboard card (56 px). */
-.tasks-wall-hosted .zw .zw-card-end .zone-done { min-height: 64px; }
+/* The one desk size that outranks it: a person's Done on her scoreboard card (56 px). */
 .tasks-wall-hosted .tasks-tap.btn { align-items: center; font-size: 22px; }
-/* The PIN pad's way back, opened from a girl's ring on the wall. */
+/* The PIN pad's way back, opened from a person's ring on the wall. */
 .tasks-wall-hosted .tasks-pin > .btn:last-child { font-size: 22px; }
 
-/* ISC-2 behind FAMILY: nothing scrolls. A girl's card shows the whole rows
+/* ISC-2 behind FAMILY: nothing scrolls. A person's card shows the whole rows
    that fit and counts the rest on its face button ("+12 more · tap my face");
    her open list behind her PIN shows whole rows a page with a word button to
    the next (fit-rows.ts hides what is not shown with the hidden attribute,
@@ -327,7 +259,7 @@
 .tasks-wall-hosted .tasks-board-items { overflow: clip; touch-action: manipulation; }
 /* The view's own bar names the door; the board's date-and-clock bar would only repeat the home board. */
 .tasks-wall-hosted .tasks-board > .tasks-bar { display: none; }
-/* ISC-3 behind the doors: what a girl reads to use her card is 20 px or more. */
+/* ISC-3 behind the doors: what a person reads to use her card is 20 px or more. */
 .tasks-wall-hosted .tasks-board .label { font-size: 21px; }
 .tasks-wall-hosted .tasks-board-row .chip { font-size: 20px; }
 .tasks-wall-hosted .tasks-board-row .tasks-meta { display: inline; margin-left: 10px; font-size: 20px; }
@@ -367,7 +299,7 @@
   text-transform: none;
   touch-action: manipulation;
 }
-/* The parents' editor, opened with a parent's PIN: it fills the door the same way and never scrolls; what does
+/* The Keeper's editor, opened with a Keeper's PIN: it fills the door the same way and never scrolls; what does
    not fit is paged by the wall's own pager (WallFit in TasksWall), at full size. Its two side-scrolling strips
    (the faces, the two weeks' table) are paged across by that pager instead of scrolling. */
 .tasks-wall-hosted .tasks-overlay:has(.tasks-wall-keeper) { align-items: stretch; overflow: clip; touch-action: manipulation; padding: 32px 44px; }
@@ -404,18 +336,6 @@
 .wall-view .wall-pane .pv-panel .pv-s,
 .wall-view .wall-pane .pv-panel .pv-wall-asof,
 .wall-view .wall-pane .pv-panel .pv-yearrow li { font-size: 24px; }
-.wall-view .wall-pane .bread-panel .label,
-.wall-view .wall-pane .bread-panel .bread-panel-day,
-.wall-view .wall-pane .bread-panel .bread-panel-paused,
 .wall-view .wall-pane .ow-panel-quiet { font-size: 24px; }
 /* A voice letter's line sits on the letter's cream card, so it takes the card's ink scale, not the ground's. */
 .wall-view .wall-pane .ow-panel-voice { margin: 0 0 10px; color: var(--ink-2); font-size: 24px; line-height: 1.3; }
-/* Behind FAMILY the same way: the Telly's heading (19 px from the old page's `.panel` rule) and a
-   screen's minutes left (18 px). */
-.wall-view .wall-pane .telly-panel h2,
-.wall-view .wall-pane .telly-panel .telly-warning { font-size: 24px; }
-/* Who has read: two short lines in each face (the name, and the line app.css shows on the wall that
-   says whether she has read), at 24 px like the rest, so 20.4 px drawn at 0.85. Set close (1.2), so
-   the heading and eight faces still make one page of the pane at its floor. */
-.wall-view .wall-pane .bread-panel .bread-face,
-.wall-view .wall-pane .bread-panel .bread-hidden { font-size: 24px; line-height: 1.2; }

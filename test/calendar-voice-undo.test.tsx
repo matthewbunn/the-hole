@@ -118,8 +118,8 @@ describe('the Undo card, counted by the wall (ISC-63)', () => {
     expect(undoTapped(busy, T + 4_100)).toBe(busy);
     const undone = undoAnswered(busy, { state: 'removed', words: 'Removed from the family calendar.' }, T + 5_000);
     expect(undone).toMatchObject({ kind: 'answered', result: 'undone', words: 'Undone. It is off the family calendar.', until: T + 5_000 + ANSWER_MS });
-    const refused = undoAnswered(busy, { state: 'not_removed', words: 'Undo has closed. A parent can remove it from Add event.' }, T + 5_000);
-    expect(refused).toMatchObject({ result: 'kept', words: 'Undo has closed. A parent can remove it from Add event.' });
+    const refused = undoAnswered(busy, { state: 'not_removed', words: 'Undo has closed. A Keeper can remove it from Add event.' }, T + 5_000);
+    expect(refused).toMatchObject({ result: 'kept', words: 'Undo has closed. A Keeper can remove it from Add event.' });
     // No answer at all (it was lost) is not known: never told as still on the calendar (digest #33, ISA line 3931).
     expect(undoAnswered(busy, null, T + 5_000)).toMatchObject({ result: 'unsure', words: expect.stringContaining('may be off the calendar') });
     expect(undoAnswered(busy, { state: 'not_sure', words: 'Not sure it was removed. Look again in a minute.' }, T + 5_000))
@@ -342,7 +342,7 @@ describe('the Undo layer, rendered and driven (review T7, S6)', () => {
       const second = offer('family:b0bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'Second picnic');
       await layer.read(second);
       await layer.at(T + 200);
-      // A shown that never reached the Burrow leaves the card up: the server's own window still stands.
+      // A shown that never reached the Hearth leaves the card up: the server's own window still stands.
       expect(layer.title()).toBe('Second picnic');
       await layer.at(T + 100 + UNDO_GUARD_MS);
       await layer.tap();

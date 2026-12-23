@@ -10,7 +10,7 @@ from custom_components.hearth.const import DOMAIN
 from house import House
 
 
-async def test_a_parent_connects(hass: HomeAssistant, house: House) -> None:
+async def test_a_keeper_connects(hass: HomeAssistant, house: House) -> None:
     """Every wrong answer is explained, and the right one keeps only a token."""
     form = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
@@ -24,7 +24,7 @@ async def test_a_parent_connects(hass: HomeAssistant, house: House) -> None:
         ({"password": "no"}, {"base": "invalid_auth"}),
         (
             {"username": "maya", "password": house.passwords["maya"]},
-            {"base": "not_a_parent"},
+            {"base": "not_a_keeper"},
         ),
     ):
         form = await hass.config_entries.flow.async_configure(
@@ -75,7 +75,7 @@ async def test_connecting_again_returns_the_old_token(
 async def test_a_refused_token_asks_for_a_sign_in(
     hass: HomeAssistant, entry: ConfigEntry
 ) -> None:
-    """When a parent ends the token in Hearth, Home Assistant says so."""
+    """When a Keeper ends the token in Hearth, Home Assistant says so."""
     await give_token_back(hass, entry.data)
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()

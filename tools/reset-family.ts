@@ -32,7 +32,7 @@ export async function checkServerRunning(): Promise<void> {
     liveServer = false;
   }
   if (liveServer) {
-    throw new Error('Stop the running Burrow server first before running reset-family');
+    throw new Error('Stop the running Hearth server first before running reset-family');
   }
 }
 
@@ -111,7 +111,7 @@ export async function resetFamily(
       const { busy } = (db.query('PRAGMA wal_checkpoint(TRUNCATE)').get() as { busy?: number }) ?? {};
       if (busy && busy !== 0) {
         throw new Error(
-          'Stop the running Burrow server first before running reset-family (SQLite WAL checkpoint reported busy).',
+          'Stop the running Hearth server first before running reset-family (SQLite WAL checkpoint reported busy).',
         );
       }
     } finally {
@@ -173,7 +173,7 @@ if (import.meta.main) {
       console.log(`Archived previous database → ${backupPath}`);
     }
     console.log(
-      `Seeded ${branding.houseName} from ${configPath} (${config.members.length} family members, ${branding.coinName} enabled).`,
+      `Seeded ${branding.houseName} from ${configPath} (${config.members.length} family members).`,
     );
     console.log(`\nCredentials written to ${credentialsPath}:\n`);
     for (const line of issued) console.log(`  ${line}`);

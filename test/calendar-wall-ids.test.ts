@@ -103,7 +103,7 @@ describe('the export and restore carry ids, people, vias, states and the switch,
 
   test("a voice add by Pat's guest account comes back through the whole export and restore, still hers (review T8)", () => {
     // The voice door writes rows only for a guest account; people.md carries guests, and the restore finds her by name.
-    const dir = mkdtempSync(join(tmpdir(), 'burrow-wall-voice-restore-'));
+    const dir = mkdtempSync(join(tmpdir(), 'hearth-wall-voice-restore-'));
     try {
       const live = openDb(join(dir, 'live.sqlite'), allMigrations());
       dbs.push(live);

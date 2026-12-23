@@ -4,20 +4,20 @@ import { markCare, panelCare, parsePets, setPetsForTest } from '../server/module
 import { readSettings, resetSettingsLock, saveSettings } from '../server/modules/map/settings.ts';
 import type { WallSettings, WallSettingsAnswer } from '../client/src/api.ts';
 import { PetSection } from '../client/src/wall/settings/WallSettings.tsx';
-import { element, mounted } from './fixtures/prayer-session-harness.ts';
+import { element, mounted } from './fixtures/mounted.ts';
 
 const pets = parsePets({ pets: [
   { name: 'Finch', care: [{ label: 'Fed' }] },
   { name: 'Guinea pig', care: [{ id: 'water', label: 'Water dish', every_hours: 6 }] },
 ] });
 
-test('settings read includes every configured pet even with the verse card showing', async () => {
+test('settings read includes every configured pet', async () => {
   const app = createApp(':memory:');
   const oldPin = process.env.BURROW_SETTINGS_PIN;
   const post = async (verb: string, body: object) => {
-    const response = await app.fetch(new Request(`http://burrow.local/api/panel/m/map/settings/${verb}`, {
+    const response = await app.fetch(new Request(`http://hearth.local/api/panel/m/map/settings/${verb}`, {
       method: 'POST',
-      headers: { host: 'burrow.local', origin: 'http://burrow.local', 'content-type': 'application/json' },
+      headers: { host: 'hearth.local', origin: 'http://hearth.local', 'content-type': 'application/json' },
       body: JSON.stringify(body),
     }), '127.0.0.1');
     return await response.json() as WallSettingsAnswer;
@@ -25,7 +25,7 @@ test('settings read includes every configured pet even with the verse card showi
   try {
     process.env.BURROW_SETTINGS_PIN = '4821';
     setPetsForTest(pets);
-    saveSettings(app.db, { wall_verse: true });
+    saveSettings(app.db, { holiday_looks: true });
     const { token } = await post('unlock', { pin: '4821' });
     expect((await post('read', { token })).settings?.pets).toEqual(pets);
     expect(readSettings(app.db).pets).toBeUndefined();

@@ -30,9 +30,9 @@ test('unread queues say checking or unavailable, confirmed empty queues say empt
 });
 
 test('a collection addition asks in adding words and offers Add this music and Cancel', () => {
-  const html = renderToStaticMarkup(<TakeoverSheet question={{ action: 'add', requested: 'Jesus Loves', people: [{ room: 'Kitchen', name: 'Leo', title: 'Fixture song', tv: false }], rooms: ['Kitchen'], grouped_message: null }} pending={false} onConfirm={() => {}} onCancel={() => {}} />);
+  const html = renderToStaticMarkup(<TakeoverSheet question={{ action: 'add', requested: 'Morning Light', people: [{ room: 'Kitchen', name: 'Leo', title: 'Fixture song', tv: false }], rooms: ['Kitchen'], grouped_message: null }} pending={false} onConfirm={() => {}} onCancel={() => {}} />);
   const words = html.replace(/<[^>]+>/g, '').replaceAll('&#x27;', "'");
-  expect(words).toContain("Add Jesus Loves to Leo's music in the Kitchen?");
+  expect(words).toContain("Add Morning Light to Leo's music in the Kitchen?");
   expect(html).toContain('Add this music'); expect(html).toContain('Cancel');
   expect(html).not.toContain('Play mine instead'); expect(html).not.toContain('there instead');
   expect(html).toContain('aria-label="Add music?"');

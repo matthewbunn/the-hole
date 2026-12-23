@@ -1,5 +1,5 @@
 /**
- * The wall's page shell (run ISA burrow-wall-command-center): the one panel
+ * The wall's page shell (run ISA wall-command-center): the one panel
  * reader, the host of the three doors, and the order of the stage's layers.
  */
 import { describe, expect, test } from 'bun:test';
@@ -41,7 +41,7 @@ function prop(declarations: string, name: string): string | null {
   return new RegExp(`(?:^|[;\\s])${name}:\\s*([^;]+)`).exec(declarations)?.[1]?.trim() ?? null;
 }
 
-/** A tasks board with one girl who has done `done` of four. */
+/** A tasks board with one member who has done `done` of four. */
 function tasksPanel(done: number): WallPanel {
   const items = [0, 1, 2, 3].map((i) => ({ id: `t${i}`, done: i < done })) as unknown as TasksBoard['lists'][number]['items'];
   return { today: '2026-11-22T15:00:00Z', blocks: { tasks: { day: '2026-11-22', current_part: 'morning', lists: [{ id: 'u-eli', name: 'Eli', glyph: '', items }] } } } as unknown as WallPanel;
@@ -174,7 +174,7 @@ describe('ISC-198 layers: nothing inside a door paints above Pat or a done card'
   });
 
   test('layers: the hosted screens really reach above Pat, so the host is what keeps them under her', () => {
-    // The Burrow's own screens a door hosts are styled in client/src/*.css; the highest stacking number there.
+    // The Hearth's own screens a door hosts are styled in client/src/*.css; the highest stacking number there.
     const sheets = readdirSync(join(ROOT, 'client/src')).filter((name) => name.endsWith('.css'));
     expect(sheets.length).toBeGreaterThan(10);
     const numbers = sheets.flatMap((name) => [...source(`client/src/${name}`).matchAll(/z-index:\s*(\d+)/g)].map((m) => Number(m[1])));
@@ -213,31 +213,31 @@ describe('ISC-17 tasks card: every roster up to twelve lists fits the home card'
     // The label's line: its larger type (the part of the day) at the label's line height.
     const labelLineHeight = parseFloat(/\/([\d.]+)/.exec(prop(rule(css, '.wall-label'), 'font')!)![1]!);
     const label = n(prop(rule(css, '.wall-label em'), 'font-size')) * labelLineHeight;
-    const girls = rule(css, `${DENSE} .wall-girls`);
-    const [rowGap, columnGap] = prop(girls, 'gap')!.split(/\s+/).map(parseFloat) as [number, number];
+    const members = rule(css, `${DENSE} .wall-doers`);
+    const [rowGap, columnGap] = prop(members, 'gap')!.split(/\s+/).map(parseFloat) as [number, number];
     const ring = rule(css, `${DENSE} .wall-ring`);
-    const name = n(prop(rule(css, `${DENSE} .wall-girl b`), 'font-size'));
-    const count = rule(css, `${DENSE} .wall-girl-count`);
-    const girl = n(prop(ring, 'height')) + n(prop(ring, 'margin-bottom'))
-      + name * n(prop(rule(css, '.wall-girl b'), 'line-height'))
+    const name = n(prop(rule(css, `${DENSE} .wall-doer b`), 'font-size'));
+    const count = rule(css, `${DENSE} .wall-doer-count`);
+    const member = n(prop(ring, 'height')) + n(prop(ring, 'margin-bottom'))
+      + name * n(prop(rule(css, '.wall-doer b'), 'line-height'))
       + n(prop(count, 'font-size')) * n(prop(count, 'line-height'));
     const foot = rule(css, '.wall-tasks-foot');
     const footHeight = n(prop(foot, 'margin-top')) + n(prop(foot, 'padding-top')) + n(prop(foot, 'border-top'))
       + n(prop(foot, 'font-size')) * n(prop(rule(css, `${DENSE} .wall-tasks-foot`), 'line-height'));
     const rows = 3;
-    expect(label + n(prop(girls, 'margin-top')) + rows * girl + (rows - 1) * rowGap + footHeight).toBeLessThanOrEqual(contentHeight);
-    // ISC-3: a child's name at 32 px or more, no text under 20 px; ISC-4: a ring's button at least 64 by 64.
+    expect(label + n(prop(members, 'margin-top')) + rows * member + (rows - 1) * rowGap + footHeight).toBeLessThanOrEqual(contentHeight);
+    // ISC-3: a person's name at 32 px or more, no text under 20 px; ISC-4: a ring's button at least 64 by 64.
     expect(name).toBeGreaterThanOrEqual(32);
     expect(n(prop(count, 'font-size'))).toBeGreaterThanOrEqual(20);
-    expect(girl).toBeGreaterThanOrEqual(64);
+    expect(member).toBeGreaterThanOrEqual(64);
     // Ten to twelve lists go four across, so they still make three rows, and a ring fits its column.
-    expect(prop(rule(css, '.wall-tasks[data-rows="4"] .wall-girls'), 'grid-template-columns')).toBe('repeat(4, minmax(0, 1fr))');
+    expect(prop(rule(css, '.wall-tasks[data-rows="4"] .wall-doers'), 'grid-template-columns')).toBe('repeat(4, minmax(0, 1fr))');
     expect((contentWidth - 3 * columnGap) / 4).toBeGreaterThanOrEqual(n(prop(ring, 'width')));
   });
 
   test('tasks card: the card names its rows from its lists, so seven to nine read 3 and ten to twelve read 4', () => {
     const rowsFor = (count: number) => {
-      const lists = Array.from({ length: count }, (_, i) => ({ id: `u${i}`, name: `Girl ${i}`, glyph: '', items: [] }));
+      const lists = Array.from({ length: count }, (_, i) => ({ id: `u${i}`, name: `Member ${i}`, glyph: '', items: [] }));
       const html = renderToStaticMarkup(createElement(TasksCard, { board: { day: '2026-11-22', current_part: 'morning', lists } as unknown as TasksBoard, onRing: () => {} }));
       return /data-rows="(\d+)"/.exec(html)?.[1];
     };

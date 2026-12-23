@@ -1,6 +1,6 @@
--- PENSIEVE: the family's Immich library, read-only, inside the Burrow.
+-- PENSIEVE: the family's Immich library, read-only, inside the Hearth.
 --
--- Immich is the record. Every photo and video stays there; the Burrow holds
+-- Immich is the record. Every photo and video stays there; the Hearth holds
 -- exactly ONE durable thing of its own, the people mapping below, and every
 -- other table here is transient and named in `NOT_IN_THE_EXPORT`.
 

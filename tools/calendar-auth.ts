@@ -177,7 +177,7 @@ export function readTokenResponse(body: unknown, mode: Mode = 'read'): Minted {
     // `finishWall` adds; telling him to revoke could end the family feed's grant (review finding 8).
     throw new Error(mode === 'wall'
       ? 'Google returned no refresh token for this sign-in'
-      : 'Google returned no refresh token — revoke the Burrow at myaccount.google.com/permissions and run this again');
+      : 'Google returned no refresh token — revoke the Hearth at myaccount.google.com/permissions and run this again');
   }
   return { accessToken, refreshToken, scope: mode === 'wall' ? assertWallScope(data.scope) : assertReadOnlyScope(data.scope) };
 }
@@ -316,7 +316,7 @@ async function waitForCode(port: number, state: string): Promise<string> {
         case 'code':
           resolve(outcome.code);
           return new Response(
-            'The Burrow has what it needs. Close this tab and look at the terminal.',
+            'The Hearth has what it needs. Close this tab and look at the terminal.',
             { headers: { 'content-type': 'text/plain; charset=utf-8' } },
           );
       }
@@ -349,7 +349,7 @@ export function accessProofUrl(calendarId: string): string {
 const WALL_REFUSED_HELP =
   'Nothing was printed that you need to keep, and nothing was revoked.\n' +
   'If you signed in as the WALL account: sign in as it at myaccount.google.com → Security →\n' +
-  '  Your connections to third-party apps, and remove the Burrow there.\n' +
+  '  Your connections to third-party apps, and remove the Hearth there.\n' +
   'If you signed in as the FAMILY account: change nothing. The family feed\'s own key is untouched.';
 
 /** The whole live flow after the gate, in both modes. The refresh token is printed only after every check passed. */

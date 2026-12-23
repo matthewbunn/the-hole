@@ -130,7 +130,7 @@
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, var(--kit-koin-1), var(--gold) 58%, var(--gold-ink));
+  background: radial-gradient(circle at 35% 30%, var(--kit-gold-light), var(--gold) 58%, var(--gold-ink));
   box-shadow: 0 3px 6px var(--wall-shade-2);
 }
 .wall-note-pin-l { left: 22px; }
@@ -353,7 +353,7 @@
   height: 22px;
   margin-left: -11px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, var(--kit-koin-1), var(--gold) 58%, var(--gold-ink));
+  background: radial-gradient(circle at 35% 30%, var(--kit-gold-light), var(--gold) 58%, var(--gold-ink));
 }
 .wall-note-slip-label { color: var(--gold-ink); font: 600 20px/1.2 var(--wall-serif); letter-spacing: .24em; }
 /* The note small: the board's sheet in proportion, 200 by 122. */

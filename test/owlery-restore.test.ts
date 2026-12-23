@@ -25,7 +25,7 @@ const voiceBytes = new Uint8Array([
 const sha = (bytes: Uint8Array) => new Bun.CryptoHasher('sha256').update(bytes).digest('hex');
 
 test('a voice letter whose audio sits only under owlery/media comes back with its voice', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'burrow-owlery-restore-'));
+  const root = mkdtempSync(join(tmpdir(), 'hearth-owlery-restore-'));
   roots.push(root);
   const source = openDb(join(root, 'source.sqlite'), allMigrations());
   seedUsers(source);

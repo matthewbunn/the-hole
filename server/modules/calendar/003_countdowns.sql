@@ -1,7 +1,7 @@
 -- COUNTDOWNS (run ISA wall-kit F4, ISC-34 to ISC-39,
 -- ISC-106, ISC-107). Exported as `calendar/countdowns.json`.
 --
--- The countdowns a parent added on a phone, or Pat by voice. An event
+-- The countdowns a Keeper added on a phone, or Pat by voice. An event
 -- countdown names the mirror's event by its id (`family:<google id>`) and
 -- NEVER stores its title: the title is read from the mirror when the
 -- countdown is shown. A date countdown stores the name that was typed or said.
@@ -9,7 +9,7 @@
 -- no clock time is kept anywhere.
 --
 -- Birthdays and Christmas Day count down by themselves and are never stored.
--- A parent may hide one occurrence of one of them; that hide is the second
+-- A Keeper may hide one occurrence of one of them; that hide is the second
 -- table, keyed by what it hides and the day it falls on.
 CREATE TABLE calendar_countdowns (
   id       TEXT PRIMARY KEY CHECK (length(id) = 23 AND id GLOB 'cd_*' AND substr(id, 4) NOT GLOB '*[^0-9a-f]*'),

@@ -1,7 +1,7 @@
 /**
- * The wall's Tasks card (run ISA burrow-wall-command-center, F1: ISC-17 to ISC-21).
- * A ring counts exactly what the Burrow's tasks board counts for that child
- * (every item on her list today, done or not), so the home board and the board
+ * The wall's Tasks card (run ISA wall-command-center, F1: ISC-17 to ISC-21).
+ * A ring counts exactly what the Hearth's tasks board counts for that person
+ * (every item on the list today, done or not), so the home board and the board
  * behind FAMILY never disagree.
  */
 import { describe, expect, mock, test } from 'bun:test';
@@ -32,7 +32,7 @@ const FAMILY = board([
 ]);
 
 describe('wall Tasks · rings', () => {
-  test('one ring per child with a list, filled done over total, counted "n of m" as the board counts', () => {
+  test('one ring per person with a list, filled done over total, counted "n of m" as the board counts', () => {
     const rings = taskRings(FAMILY);
     expect(rings.map((ring) => [ring.id, ring.done, ring.total, ring.words])).toEqual([
       ['u-maya', 2, 4, '2 of 4'],
@@ -67,7 +67,7 @@ describe('wall Tasks · rings', () => {
 });
 
 describe('wall Tasks · done', () => {
-  test('a finished child shows a gold ring and the words "All done!"', () => {
+  test('a finished person shows a gold ring and the words "All done!"', () => {
     const html = renderToStaticMarkup(createElement(TasksCard, { board: FAMILY, onRing: () => {} }));
     expect(html).toMatch(/data-wall-ring="u-nora"[^>]*data-done="true"/);
     expect(html).toMatch(/data-wall-ring="u-maya"[^>]*data-done="false"/);
@@ -80,7 +80,7 @@ describe('wall Tasks · pin', () => {
   test('a ring is a button that opens her list behind her PIN: setView("family", her id)', () => {
     const html = renderToStaticMarkup(createElement(TasksCard, { board: FAMILY, onRing: () => {} }));
     expect(html).toMatch(/<button[^>]*data-wall-ring="u-maya"/);
-    expect(html).toContain('aria-label="Maya: 2 of 4 tasks done. Open her list with her PIN"');
+    expect(html).toContain('aria-label="Maya: 2 of 4 tasks done. Open the list with a PIN"');
     const onRing = mock((_id: string) => {});
     const element = TasksCard({ board: FAMILY, onRing });
     // Walk the element tree to the first ring and press it.
@@ -89,7 +89,7 @@ describe('wall Tasks · pin', () => {
       const props = (node as { props?: Record<string, unknown> }).props;
       if (props?.['data-wall-ring'] === 'u-maya') return node as never;
       const kids = props?.children;
-      for (const kid of Array.isArray(kids) ? kids.flat(4) : [kids]) { const hit = find(kid); if (hit) return hit; }
+      for (const member of Array.isArray(kids) ? kids.flat(4) : [kids]) { const hit = find(member); if (hit) return hit; }
       return null;
     };
     find(element)!.props.onClick!();

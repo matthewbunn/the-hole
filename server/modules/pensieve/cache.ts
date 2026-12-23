@@ -2,7 +2,7 @@
  * The bounded disk cache of thumbnails, previews and faces (C24).
  *
  * Files live under BURROW_PENSIEVE_CACHE (default `var/pensieve-cache`,
- * repository-relative like every other Burrow default), one file per
+ * repository-relative like every other Hearth default), one file per
  * `<kind>-<uuid>`, indexed by the transient `pensieve_cache` table. The whole
  * folder is capped by BURROW_PENSIEVE_CACHE_MB (default 2048): after every
  * write, the least recently used files go until the total fits.

@@ -8,7 +8,7 @@ import { ageSession, exportSettings, IDLE_MS, readSettings, resetSettingsLock, r
 import { panelCare, setPetsForTest } from '../server/modules/map/care.ts';
 import { everyWords, nextIcon, SettingsPinPad, stepEvery } from '../client/src/wall/settings/WallSettings.tsx';
 import { NumberPad } from '../client/src/wall/kit/NumberPad.tsx';
-import { element } from './fixtures/prayer-session-harness.ts';
+import { element } from './fixtures/mounted.ts';
 import { holidaySeason } from '../server/modules/map/holidays.ts';
 import { wallAdultTasks } from '../server/modules/tasks/index.ts';
 
@@ -20,9 +20,9 @@ afterEach(() => { resetSettingsLock(); delete process.env.BURROW_SETTINGS_PIN; s
 const app = () => createApp(join(tmp, `${rid('settings')}.sqlite`));
 type App = ReturnType<typeof app>;
 const post = async (a: App, verb: string, body: unknown, ip = '127.0.0.1') => {
-  const res = await a.fetch(new Request(`http://burrow.local/api/panel/m/map/settings/${verb}`, {
+  const res = await a.fetch(new Request(`http://hearth.local/api/panel/m/map/settings/${verb}`, {
     method: 'POST',
-    headers: { origin: 'http://burrow.local', host: 'burrow.local', 'content-type': 'application/json' },
+    headers: { origin: 'http://hearth.local', host: 'hearth.local', 'content-type': 'application/json' },
     body: JSON.stringify(body),
   }), ip);
   return { status: res.status, body: await res.json().catch(() => null) as Record<string, any> };
@@ -91,7 +91,7 @@ describe('wall settings menu', () => {
     const token = await unlocked(a);
     expect((await post(a, 'save', { token, patch: { house_name: '  Hearth ' } })).body.settings.house_name).toBe('Hearth');
     expect(readSettings(a.db)).toEqual({ house_name: 'Hearth' });
-    const panel = await (await a.fetch(new Request('http://burrow.local/api/panel', { headers: { host: 'burrow.local' } }), '127.0.0.1')).json() as any;
+    const panel = await (await a.fetch(new Request('http://hearth.local/api/panel', { headers: { host: 'hearth.local' } }), '127.0.0.1')).json() as any;
     expect(panel.branding.houseName).toBe('Hearth');
     expect(panel.settings).toEqual({ pin: true });
     await post(a, 'save', { token, patch: { house_name: null } });

@@ -1,6 +1,6 @@
 /**
  * The wall's own rows (F7): which events it
- * added, the parents' switch, and the last two hours of its writes.
+ * added, the Keepers' switch, and the last two hours of its writes.
  *
  * `calendar_wall_events` holds ids, the adder, the via and a state, never a
  * title, a day, a time or an address. Rows are never deleted, except a

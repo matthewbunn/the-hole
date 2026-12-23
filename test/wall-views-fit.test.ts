@@ -1,6 +1,6 @@
 /**
  * Nothing behind a door is ever out of reach (run ISA
- * burrow-wall-command-center, ISC-2; review of 2026-11-22). A section too tall
+ * wall-command-center, ISC-2; review of 2026-11-22). A section too tall
  * for its pane even at the readable floor is paged within itself, and a task
  * whose steps make it taller than her sheet is paged by its steps: every row
  * and every step is shown on some page, every page fits, and no page is drawn
@@ -64,7 +64,7 @@ class FakeEl {
   readonly pad: number;
   hidden = false;
   readonly style = new FakeStyle();
-  /** A box of fixed height (a pane's view, a girl's sheet): its content may overflow it. */
+  /** A box of fixed height (a pane's view, a member's sheet): its content may overflow it. */
   fixed: number | null = null;
   width = 800;
 
@@ -75,9 +75,9 @@ class FakeEl {
     this.own = spec.h ?? 0;
     this.ownWidth = spec.w ?? 0;
     this.pad = spec.pad ?? 0;
-    for (const kid of spec.kids ?? []) {
-      if (kid.text !== undefined) this.appendText(kid.text, kid.h ?? 0);
-      else this.append(new FakeEl(kid));
+    for (const member of spec.kids ?? []) {
+      if (member.text !== undefined) this.appendText(member.text, member.h ?? 0);
+      else this.append(new FakeEl(member));
     }
   }
 
@@ -210,7 +210,7 @@ describe('ISC-2 a section too tall for its pane at the floor is paged within its
         expect(view.scrollHeight).toBeLessThanOrEqual(view.clientHeight + 1);
         expect(inner.zoomOwn()).toBeGreaterThanOrEqual(WALL_PANE_MIN_ZOOM);
         for (const row of rows) if (drawn(row)) seen.add(row);
-        // A page of the list keeps the list's heading, so a girl knows what she is reading.
+        // A page of the list keeps the list's heading, so a member knows what she is reading.
         if (drawn(grocery) && rows.some(drawn)) expect(drawn(grocery.querySelectorAll('.label')[0]!)).toBe(true);
       }
       expect(seen.size).toBe(rows.length);
@@ -243,7 +243,7 @@ describe('ISC-2 a section too tall for its pane at the floor is paged within its
   });
 });
 
-// ── a girl's open list: one task whose steps outgrow her sheet ──────────────
+// ── a member's open list: one task whose steps outgrow her sheet ──────────────
 
 const OPEN_LIST: FitSelectors = { item: '.tasks-entry, .tasks-part', label: '.tasks-part', group: ':scope > section', part: '.tasks-step' };
 
@@ -512,7 +512,7 @@ describe('ISC-194 a paged pane keeps its page when its tab is left and returned 
   });
 });
 
-// ── ISC-195: a task opened to its steps stays on the page the child used ─────
+// ── ISC-195: a task opened to its steps stays on the page they used ─────
 
 describe('ISC-195 a long task opened to its steps stays on its page with its section heading', () => {
   /** Her sheet, 600 px tall: the Morning heading, `before` short tasks, then one task opened to 30 steps. */

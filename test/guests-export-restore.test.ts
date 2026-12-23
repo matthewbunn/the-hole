@@ -26,7 +26,7 @@ function freshDb(): DB {
 }
 
 beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-guest-export-test-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-guest-export-test-'));
 });
 
 afterAll(() => {

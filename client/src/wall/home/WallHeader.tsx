@@ -17,13 +17,13 @@ export type WallHeaderProps = {
   weather?: MapWeather;
   /** The board's places that are on. */
   places?: readonly WallPlaceId[];
-  /** The house's own name (houseName in data/family.local.json, or BURROW_HOUSE_NAME); THE BURROW until the house answers. */
+  /** The house's own name (houseName in data/family.local.json, or BURROW_HOUSE_NAME); THE HEARTH until the house answers. */
   branding?: HouseBranding;
 };
 
 /**
- * The home board's header: THE BURROW, the house's date and a large clock, in
- * the house's own zone (ISC-27). When the Burrow has not answered for five
+ * The home board's header: THE HEARTH, the house's date and a large clock, in
+ * the house's own zone (ISC-27). When the Hearth has not answered for five
  * minutes the line under the name says so in words (ISC-92); it clears on the
  * next good read. While timers run, or a finished one's quiet notice stands,
  * they sit between the name and the clock and the date shortens to make room
@@ -36,11 +36,11 @@ export type WallHeaderProps = {
  * timers' owner): with two or more running, or the notice standing, it steps
  * out and the header is laid out exactly as with no weather, the date beside
  * the clock and the timers' row at its full width. With the weather there and
- * one timer running, the date moves under THE BURROW, where the family's name
+ * one timer running, the date moves under THE HEARTH, where the family's name
  * sits, so the timer keeps its room (the approved mockup's fullest header).
  * While the line under the name says the house is lost and the timers are in
  * the row, the weather gives its place to the timers too: the lost line holds
- * THE BURROW's corner, the date is back beside the clock, and with the
+ * THE HEARTH's corner, the date is back beside the clock, and with the
  * weather's 340 px gone too the row would be narrower than the quiet notice and
  * the count pill need (ISC-202's measure); the reading the wall holds then is
  * only the last the house sent. While those lanes are off the header is as it
@@ -56,7 +56,7 @@ export function WallHeader(props: WallHeaderProps) {
 }
 
 function WallHeaderRow({ now, lost, weather, places = [], branding }: WallHeaderProps) {
-  const name = (branding?.houseName || 'The Burrow').toUpperCase();
+  const name = (branding?.houseName || 'The Hearth').toUpperCase();
   const clock = houseClock(now);
   const room = useHeaderRoom();
   // A touch on the weather opens the house in it, while that page is on (docs/LIVE-HOUSE.md).

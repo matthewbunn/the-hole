@@ -5,15 +5,15 @@
  * A dinner is shared, like the grocery list it rides: one row per house day
  * (`grocery_dinners`), for the whole family. It is set in two ways only:
  *
- * - typed on a signed-in phone by a parent (the parents' wall settings,
- *   `PUT /dinner/:day`, `DELETE /dinner/:day`; a parent's own agent reaches
- *   the same routes through `grocery:keeper`, as every grown-up route allows);
+ * - typed on a signed-in phone by a Keeper (the Keepers' wall settings,
+ *   `PUT /dinner/:day`, `DELETE /dinner/:day`; a Keeper's own agent reaches
+ *   the same routes through `grocery:keeper`, as every Keeper route allows);
  * - said to Pat, "Hey Pat, dinner tonight is tacos": Home Assistant calls
  *   `POST /dinner/voice` with Pat's own house account's token. That route is
  *   one of Pat's voice doors and calls their one gate first (`patDoor` in
  *   `server/lib/pat.ts`): Pat's named token holding exactly her scopes, from
- *   the wall's own networks, never through the public door. A parent's own
- *   agent sets dinner through the parents' routes above instead.
+ *   the wall's own networks, never through the public door. A Keeper's own
+ *   agent sets dinner through the Keepers' routes above instead.
  *
  * Today and the next seven days may be set; a day gone by or past that is
  * refused. The wall reads the same window in its panel block (`dinner`), and
@@ -186,7 +186,7 @@ export function writeDinner(db: DB, row: DinnerRow, record: () => void): void {
   }).immediate();
 }
 
-/** Who set it: the signed-in parent, or the person an agent's token is bound to. */
+/** Who set it: the signed-in Keeper, or the person an agent's token is bound to. */
 function setter(ctx: Ctx): string {
   return ctx.actor.kind === 'user' ? ctx.actor.user.id : agentPerson(ctx.db, ctx.actor, null);
 }

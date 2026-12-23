@@ -6,14 +6,8 @@ import { createApp, MEDIA_GATES } from '../server/app.ts';
 import { COOKIE, createUser, setGrants, updateUser, type Actor } from '../server/auth.ts';
 import { openDb } from '../server/db.ts';
 import { rid, sha256 } from '../server/lib/ids.ts';
-import {
-  discardUnreferencedMediaRow,
-  getMedia,
-  referencedMedia,
-  storeMedia,
-} from '../server/media.ts';
+import { referencedMedia, storeMedia } from '../server/media.ts';
 import { allMigrations, MODULES } from '../server/modules/index.ts';
-import { maySeeCardMedia } from '../server/modules/scriptorium/index.ts';
 import { seedUsers, userId } from '../server/seed.ts';
 
 /**
@@ -22,9 +16,9 @@ import { seedUsers, userId } from '../server/seed.ts';
  * `/api/media/:id` is content-addressed and global: one URL for bytes that any
  * module may reference. Its own comment has always promised "the strictest
  * visibility of every module reference to the shared hash" — and it enforced
- * the School's ownership and nothing else. An Owlery VOICE LETTER is a media id
+ * one module's ownership and nothing else. An Owlery VOICE LETTER is a media id
  * like any other, so every actor holding `core:read` could listen to any
- * child's recorded letter, guests included, without ever touching the Owlery.
+ * person's recorded letter, guests included, without ever touching the Owlery.
  *
  * The corpus check at the bottom is the one that matters most: it asserts the
  * door's module list covers every media-bearing column in the schema, so the
@@ -34,7 +28,7 @@ import { seedUsers, userId } from '../server/seed.ts';
 let tmp: string;
 
 beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-media-door-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-media-door-'));
 });
 
 afterAll(() => {
@@ -85,10 +79,10 @@ function plantToken(app: App, boundTo: string | null): string {
 }
 
 const fetchMedia = (app: App, id: string, auth: { cookie?: string; bearer?: string }) => {
-  const headers: Record<string, string> = { host: 'burrow.local' };
+  const headers: Record<string, string> = { host: 'hearth.local' };
   if (auth.cookie) headers.cookie = auth.cookie;
   if (auth.bearer) headers.authorization = `Bearer ${auth.bearer}`;
-  return app.fetch(new Request(`http://burrow.local/api/media/${id}`, { headers }));
+  return app.fetch(new Request(`http://hearth.local/api/media/${id}`, { headers }));
 };
 
 /** A voice letter straight into the table, delivered unless told otherwise. */
@@ -125,38 +119,6 @@ async function plantVoiceLetter(
 /** An actor with no person behind it: every gate still has to say yes, no or abstain. */
 const NOBODY: Actor = { kind: 'anon', scopes: [] };
 
-/**
- * A note in the new Remembrall's own store naming `mediaId` in its
- * media list, plus the switch marker that makes that store live. Nothing else.
- */
-function plantStudyNoteMedia(db: App['db'], mediaId: string, tag = rid('study')): void {
-  const at = '2026-11-15T12:00:00.000Z';
-  db.query(
-    `INSERT INTO scriptorium_decks (id, slug, name, kind, sort, created_by, created_at)
-     VALUES (?, ?, ?, 'plain', 0, NULL, ?)`,
-  ).run(`${tag}-deck`, `${tag}-deck`, `Door ${tag}`, at);
-  db.query(
-    `INSERT INTO scriptorium_notes
-       (id, deck_id, verse_id, kind, fields, pile_kind, place, origin, created_by, created_at, updated_by, updated_at)
-     VALUES (?, ?, NULL, 'basic', ?, NULL, 0, 'door-test', NULL, ?, NULL, ?)`,
-  ).run(
-    `${tag}-note`,
-    `${tag}-deck`,
-    JSON.stringify({ front: [{ t: 'img', m: mediaId }], back: ['Back'] }),
-    at,
-    at,
-  );
-  db.query('INSERT INTO scriptorium_note_media (note_id, media_id) VALUES (?, ?)').run(
-    `${tag}-note`,
-    mediaId,
-  );
-  db.query(
-    `INSERT OR IGNORE INTO scriptorium_switch
-       (id, switched_at, switched_by, code_commit, snapshot_sha256, counts)
-     VALUES (1, ?, ?, 'door-test', 'door-test', '{}')`,
-  ).run(at, userId('Alex'));
-}
-
 describe('The core media door keeps its own promise (ISC-533)', () => {
   test('a voice letter is heard by the people the Owlery would let read it, and nobody else', async () => {
     const app = freshApp();
@@ -178,7 +140,7 @@ describe('The core media door keeps its own promise (ISC-533)', () => {
     const people: [string, string, number][] = [
       ['sender', nora, 200],
       ['recipient', maya, 200],
-      ['a sibling', userId('Leo'), 403],
+      ['somebody else', userId('Leo'), 403],
       ['a guest', nana.id, 403],
       ['a Keeper', userId('Alex'), 200],
     ];
@@ -196,7 +158,7 @@ describe('The core media door keeps its own promise (ISC-533)', () => {
     const agents: [string, string | null, number][] = [
       ['bound to the sender', nora, 200],
       ['bound to the recipient', maya, 200],
-      ['bound to a sibling', userId('Leo'), 403],
+      ['bound to somebody else', userId('Leo'), 403],
       ['unbound', null, 403],
     ];
     const byAgent: string[] = [];
@@ -262,48 +224,6 @@ describe('The core media door keeps its own promise (ISC-533)', () => {
     app.db.close();
   });
 
-  test("a picture only a new Remembrall card uses is the scriptorium's to answer for", async () => {
-    const app = freshApp();
-    const picture = await storeMedia(
-      app.db,
-      new File([OGG.slice().buffer as ArrayBuffer], `${rid('study')}.ogg`, { type: 'audio/ogg' }),
-      userId('Alex'),
-    );
-    plantStudyNoteMedia(app.db, picture.id);
-    // The corpus is real: the id is in the new store's list and in no old card.
-    expect(
-      app.db
-        .query<{ n: number }, [string]>(
-          'SELECT COUNT(*) AS n FROM scriptorium_note_media WHERE media_id = ?',
-        )
-        .get(picture.id)!.n,
-    ).toBe(1);
-    expect(
-      app.db
-        .query<{ n: number }, []>('SELECT COUNT(*) AS n FROM notes WHERE media IS NOT NULL')
-        .get()!.n,
-    ).toBe(0);
-
-    // The module votes (family content) instead of abstaining as if no card used it.
-    expect(maySeeCardMedia(app.db, NOBODY, picture.id)).toBe(true);
-    expect(referencedMedia(app.db, [{ id: 'scriptorium' }])).toContain(picture.id);
-    expect(
-      (await fetchMedia(app, picture.id, { cookie: sessionFor(app, userId('Leo')) })).status,
-    ).toBe(200);
-
-    // The same bytes as a private voice letter: the Owlery's refusal still decides.
-    const voice = await plantVoiceLetter(app, userId('Nora'), userId('Maya'));
-    plantStudyNoteMedia(app.db, voice);
-    expect(maySeeCardMedia(app.db, NOBODY, voice)).toBe(true);
-    expect(
-      (await fetchMedia(app, voice, { cookie: sessionFor(app, userId('Leo')) })).status,
-    ).toBe(403);
-    expect(
-      (await fetchMedia(app, voice, { cookie: sessionFor(app, userId('Maya')) })).status,
-    ).toBe(200);
-    app.db.close();
-  });
-
   test('CORPUS: the door asks every module that can store a media reference', () => {
     const app = freshApp();
 
@@ -339,8 +259,6 @@ describe('The core media door keeps its own promise (ISC-533)', () => {
     // file served to anyone with core:read.
     const ANSWERED_BY: Record<string, string> = {
       'owlery_letters.voice_media_id': 'owlery',
-      'notes.media': 'scriptorium',
-      'scriptorium_note_media.media_id': 'scriptorium',
     };
     expect(found.slice().sort()).toEqual(Object.keys(ANSWERED_BY).sort());
 
@@ -362,11 +280,8 @@ describe('The core media door keeps its own promise (ISC-533)', () => {
     // reference walker.
     const referenceIds: Record<string, string> = {
       'owlery_letters.voice_media_id': rid('owlery-media'),
-      'notes.media': rid('scriptorium-media'),
-      'scriptorium_note_media.media_id': rid('study-media'),
     };
-    const draftIllustrationId = rid('draft-media');
-    const plantedIds = [...Object.values(referenceIds), draftIllustrationId];
+    const plantedIds = Object.values(referenceIds);
     expect(plantedIds.length).toBeGreaterThan(0);
     expect(new Set(plantedIds).size).toBe(plantedIds.length);
 
@@ -381,20 +296,6 @@ describe('The core media door keeps its own promise (ISC-533)', () => {
     }
     app.db
       .query(
-        `INSERT INTO decks (id, slug, name, description, visibility, created_at)
-         VALUES ('door-corpus', 'door-corpus', 'Door corpus', NULL, 'family', ?)`,
-      )
-      .run(at);
-    app.db
-      .query(
-        `INSERT INTO notes
-           (id, deck_id, kind, text, prompt, media, visibility, sort, created_at, updated_at)
-         VALUES ('door-corpus-note', 'door-corpus', 'basic', 'Back', 'Front', ?,
-                 'family', 0, ?, ?)`,
-      )
-      .run(JSON.stringify({ front: { audio: referenceIds['notes.media'] } }), at, at);
-    app.db
-      .query(
         `INSERT INTO owlery_letters
            (id, sender, audience, voice_media_id, voice_seconds, sent_at, deliver_at)
          VALUES ('door-corpus-letter', ?, ?, ?, 8, ?, ?)`,
@@ -406,21 +307,6 @@ describe('The core media door keeps its own promise (ISC-533)', () => {
         at,
         at,
       );
-    app.db
-      .query(
-        `INSERT INTO draft_sets
-           (id, reference, payload, status, created_by, created_at, updated_at)
-         VALUES ('door-corpus-draft', 'Door corpus', ?, 'draft', ?, ?, ?)`,
-      )
-      .run(
-        JSON.stringify({ illustration_media_id: draftIllustrationId }),
-        userId('Alex'),
-        at,
-        at,
-      );
-
-    plantStudyNoteMedia(app.db, referenceIds['scriptorium_note_media.media_id']!, 'door-corpus');
-
     const everyReference = new Set(referencedMedia(app.db));
     for (const [column, module] of Object.entries(ANSWERED_BY)) {
       const id = referenceIds[column]!;
@@ -442,9 +328,6 @@ describe('The core media door keeps its own promise (ISC-533)', () => {
         );
       }
     }
-    expect(`draft_sets payload found → ${everyReference.has(draftIllustrationId)}`).toBe(
-      'draft_sets payload found → true',
-    );
     app.db.close();
   });
 
@@ -464,31 +347,5 @@ describe('The core media door keeps its own promise (ISC-533)', () => {
     ).toBe(0);
     expect(() => referencedMedia(db)).not.toThrow();
     db.close();
-  });
-
-  test('deleting a Scriptorium draft cannot discard bytes still carried by an Owlery letter', async () => {
-    const app = freshApp();
-    const mediaId = await plantVoiceLetter(app, userId('Nora'), userId('Maya'));
-    const at = '2026-08-24T12:00:00.000Z';
-    app.db
-      .query(
-        `INSERT INTO draft_sets
-           (id, reference, payload, status, created_by, created_at, updated_at)
-         VALUES ('shared-voice-draft', 'Psalm 119:105', ?, 'draft', ?, ?, ?)`,
-      )
-      .run(
-        JSON.stringify({ illustration_media_id: mediaId }),
-        userId('Alex'),
-        at,
-        at,
-      );
-
-    app.db.query("DELETE FROM draft_sets WHERE id = 'shared-voice-draft'").run();
-    expect(discardUnreferencedMediaRow(app.db, mediaId)).toBe(false);
-
-    const persisted = getMedia(app.db, mediaId);
-    expect(persisted.row.id).toBe(mediaId);
-    expect(new Uint8Array(persisted.bytes)).toEqual(OGG);
-    app.db.close();
   });
 });

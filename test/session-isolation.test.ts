@@ -12,8 +12,8 @@ function setup() {
   const raw = rid('session-isolation');
   app.db.query('INSERT INTO sessions(id,user_id,created_at,expires_at) VALUES(?,?,?,?)')
     .run(sha256(raw), userId('Alex'), new Date().toISOString(), '2099-01-01T00:00:00Z');
-  const request = (path = '/api/session', cookie = `${COOKIE}=${raw}`, init: RequestInit = {}) => new Request(`https://burrow.burrow.local${path}`, {
-    ...init, headers: { host: 'burrow.burrow.local', cookie, ...Object.fromEntries(new Headers(init.headers)) },
+  const request = (path = '/api/session', cookie = `${COOKIE}=${raw}`, init: RequestInit = {}) => new Request(`https://burrow.hearth.local${path}`, {
+    ...init, headers: { host: 'burrow.hearth.local', cookie, ...Object.fromEntries(new Headers(init.headers)) },
   });
   const call = (cookie: string, init: RequestInit = {}) => app.fetch(request('/api/session', cookie, init), '127.0.0.1', true);
   return { app, raw, request, call };
@@ -25,17 +25,17 @@ test('duplicate session cookies in either order refuse both cookie names with ex
     for (const name of [COOKIE, SECURE_COOKIE]) for (const values of [[s.raw, 'tossed'], ['tossed', s.raw], [s.raw, s.raw]]) {
       const before = log.mock.calls.length;
       const cookie = values.map(value => `${name}=${value}`).join('; ');
-      const response = name === SECURE_COOKIE ? await s.call(cookie) : await s.app.fetch(new Request('http://burrow.burrow.local/api/session', { headers: { cookie } }));
+      const response = name === SECURE_COOKIE ? await s.call(cookie) : await s.app.fetch(new Request('http://burrow.hearth.local/api/session', { headers: { cookie } }));
       expect(await response.json()).toEqual({ user: null });
       expect(response.headers.has('set-cookie')).toBe(false);
-      expect(log.mock.calls.slice(before)).toEqual([['Duplicate Burrow session cookie refused.']]);
+      expect(log.mock.calls.slice(before)).toEqual([['Duplicate Hearth session cookie refused.']]);
     }
   } finally { log.mockRestore(); }
 });
 
-test('HTTPS login issues __Host session, tossed legacy cookies cannot sign out the parent, and logout clears both names', async () => {
+test('HTTPS login issues __Host session, tossed legacy cookies cannot sign out the Keeper, and logout clears both names', async () => {
   const s = setup(); await setSecret(s.app.db, userId('Alex'), 'door-password-123');
-  const login = await s.call(`${COOKIE}=tossed`, { method: 'POST', headers: { origin: 'https://burrow.burrow.local', 'content-type': 'application/json' }, body: JSON.stringify({ username: 'alex', secret: 'door-password-123' }) });
+  const login = await s.call(`${COOKIE}=tossed`, { method: 'POST', headers: { origin: 'https://burrow.hearth.local', 'content-type': 'application/json' }, body: JSON.stringify({ username: 'alex', secret: 'door-password-123' }) });
   expect(login.status).toBe(200);
   const header = login.headers.getSetCookie().find(value => value.startsWith(`${SECURE_COOKIE}=`))!;
   expect(header).toStartWith(`${SECURE_COOKIE}=`);
@@ -55,7 +55,7 @@ test('HTTPS login issues __Host session, tossed legacy cookies cannot sign out t
   expect(await (await s.call(cookie)).json()).toEqual({ user: null });
 });
 
-test('HTTPS logout stays signed out after a sibling tosses a live child legacy cookie', async () => {
+test('HTTPS logout stays signed out after a sibling tosses a live member legacy cookie', async () => {
   const s = setup(), child = rid('child-session');
   s.app.db.query('INSERT INTO sessions(id,user_id,created_at,expires_at) VALUES(?,?,?,?)')
     .run(sha256(child), userId('Maya'), new Date().toISOString(), '2099-01-01T00:00:00Z');
@@ -140,12 +140,12 @@ test('LAN login, session and logout retain burrow_sid; protected sibling cookie 
 });
 
 test('all API methods reject same-site and cross-site metadata before auth or handlers, while absent and same-origin metadata are unchanged', async () => {
-  const s = setup(), mod = MODULES.find(m => m.id === 'scriptorium')!, route = mod.routes.find(r => r.method === 'GET' && r.path === '/decks')!;
+  const s = setup(), mod = MODULES.find(m => m.id === 'owlery')!, route = mod.routes.find(r => r.method === 'GET' && r.path === '/mailbox')!;
   const handler = spyOn(route, 'handler');
-  const token = mintToken(s.app.db, 'isolation agent', ['core:read', 'scriptorium:read', 'scriptorium:keeper'], userId('Alex'));
+  const token = mintToken(s.app.db, 'isolation agent', ['core:read', 'owlery:read', 'owlery:keeper'], userId('Alex'));
   try {
     for (const site of ['same-site', 'cross-site']) {
-      for (const path of ['/api/session', '/api/panel', '/api/admin/people', '/api/no-such-route', '/api/m/scriptorium/decks']) {
+      for (const path of ['/api/session', '/api/panel', '/api/admin/people', '/api/no-such-route', '/api/m/owlery/mailbox']) {
         for (const method of ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']) {
           const response = await s.app.fetch(s.request(path, `${SECURE_COOKIE}=${s.raw}`, { method, headers: { 'sec-fetch-site': site, authorization: `Bearer ${token.token}` } }), '127.0.0.1', true);
           expect(response.status).toBe(403);
@@ -157,22 +157,22 @@ test('all API methods reject same-site and cross-site metadata before auth or ha
     expect(s.app.db.query('SELECT COUNT(*) AS n FROM login_attempts').get()).toEqual({ n: 0 });
     for (const site of [undefined, 'same-origin', 'none']) {
       const headers: Record<string, string> = site ? { 'sec-fetch-site': site } : {};
-      expect((await s.app.fetch(s.request('/api/m/scriptorium/decks', `${SECURE_COOKIE}=${s.raw}`, { headers }), '127.0.0.1', true)).status).toBe(200);
+      expect((await s.app.fetch(s.request('/api/m/owlery/mailbox', `${SECURE_COOKIE}=${s.raw}`, { headers }), '127.0.0.1', true)).status).toBe(200);
     }
     expect(handler).toHaveBeenCalledTimes(3);
   } finally { handler.mockRestore(); }
 });
 
-test('C54: credentialed card fetch from the real Anki hostname with a real session is 403 and runs no handler', async () => {
-  const s = setup(), mod = MODULES.find(m => m.id === 'scriptorium')!, route = mod.routes.find(r => r.method === 'GET' && r.path === '/decks')!;
+test('C54: credentialed fetch from another hostname of the same site with a real session is 403 and runs no handler', async () => {
+  const s = setup(), mod = MODULES.find(m => m.id === 'owlery')!, route = mod.routes.find(r => r.method === 'GET' && r.path === '/mailbox')!;
   const handler = spyOn(route, 'handler');
   try {
-    const response = await s.app.fetch(s.request('/api/m/scriptorium/decks', `${SECURE_COOKIE}=${s.raw}`, {
-      credentials: 'include', headers: { origin: 'https://anki.burrow.local', 'sec-fetch-site': 'same-site', 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty' },
+    const response = await s.app.fetch(s.request('/api/m/owlery/mailbox', `${SECURE_COOKIE}=${s.raw}`, {
+      credentials: 'include', headers: { origin: 'https://other.hearth.local', 'sec-fetch-site': 'same-site', 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty' },
     }), '127.0.0.1', true);
     expect(response.status).toBe(403); expect(handler).not.toHaveBeenCalled();
-    for (const name of [COOKIE, SECURE_COOKIE]) expect((await s.app.fetch(s.request('/api/m/scriptorium/decks', `${name}=${s.raw}`, {
-      credentials: 'include', headers: { origin: 'https://anki.burrow.local', 'sec-fetch-site': 'same-site', 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty' },
+    for (const name of [COOKIE, SECURE_COOKIE]) expect((await s.app.fetch(s.request('/api/m/owlery/mailbox', `${name}=${s.raw}`, {
+      credentials: 'include', headers: { origin: 'https://other.hearth.local', 'sec-fetch-site': 'same-site', 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty' },
     }), '127.0.0.1', true)).status).toBe(403);
   } finally { handler.mockRestore(); }
 });

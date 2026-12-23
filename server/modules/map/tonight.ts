@@ -5,7 +5,7 @@
  *   BURROW_RADARR_URL=http://radarr.lan:7878   BURROW_RADARR_KEY=...
  *
  * Either one alone is fine. With neither set, the lane says nothing and the
- * wall keeps its verse card. Read-only: only GET /api/v3/calendar is ever
+ * house card shows its other half. Read-only: only GET /api/v3/calendar is ever
  * asked, with the key in the X-Api-Key header (never in the URL).
  *
  * Episodes that aired in the last 20 hours or air in the next 12 show their

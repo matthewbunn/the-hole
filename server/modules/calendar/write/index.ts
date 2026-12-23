@@ -3,14 +3,14 @@
  * ISC-146; plan `calendar-write-plan-v3.md`, release H1).
  *
  * H1 is the server with no screen, shipped dormant: with no wall key set and
- * the parents' switch off, nothing here calls Google and the calendar answers
+ * the Keepers' switch off, nothing here calls Google and the calendar answers
  * as it did. `writer.ts` is the only file that writes; `index.ts` mounts:
  *
  *   - `POST /api/panel/m/calendar/wall/events`, the wall's add: only inside
  *     `BURROW_WALL_NETS` (404 outside it or when it is unset), then a family
  *     PIN's open wall session (Tasks' `wallActor`; a guest is refused there);
  *   - `GET /wall`, `POST /wall/switch`, `POST /wall/check` under
- *     `/api/m/calendar`, for a parent. `admin: true` also admits a parent's
+ *     `/api/m/calendar`, for a Keeper. `admin: true` also admits a Keeper's
  *     bound agent holding `calendar:keeper` (`keeperByProxy`, rule of
  *     2026-09-06); one bound to anyone else is refused.
  *
@@ -65,7 +65,7 @@ function wallAdds(db: DB, at: number): CalendarWallAdds {
   };
 }
 
-/** The parents' view: the wall's adding and its Google account. Never an address or a key. */
+/** The Keeper's view: the wall's adding and its Google account. Never an address or a key. */
 function wallState(db: DB): CalendarWallState {
   return { ...wallAdds(db, Date.now()), switch_on: addsAllowed(db), writer: writerStatus(db) };
 }
@@ -94,12 +94,12 @@ async function checkWriter(ctx: Ctx): Promise<CalendarWallState> {
   return wallState(ctx.db);
 }
 
-/** The parents' switch and the writer's state. */
+/** The Keeper's switch and the writer's state. */
 export const ROUTES: Route[] = [
   { method: 'GET', path: '/wall', scope: 'calendar:read', admin: true, handler: (ctx) => wallState(ctx.db) },
   { method: 'POST', path: '/wall/switch', scope: 'calendar:write', admin: true, handler: switchAdds },
   { method: 'POST', path: '/wall/check', scope: 'calendar:write', admin: true, handler: checkWriter },
-  // Pat's door (H3, voice.ts): not a parent's route, so the router does not gate it on a grown-up; `patDoor` does,
+  // Pat's door (H3, voice.ts): not a Keeper's route, so the router does not gate it on a Keeper; `patDoor` does,
   // first. The add is the wall's own; its one audit row is written here, by Pat's token, with the via and the
   // outcome only. The answer carries what Pat says back, never stored.
   {

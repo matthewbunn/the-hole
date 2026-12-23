@@ -1,8 +1,8 @@
 /**
  * Who is who: the one durable thing Pensieve owns (C26).
  *
- * Immich recognises faces and a parent named them there; this maps each of
- * those Immich people to a person in the Burrow, so a photo of Maya says
+ * Immich recognises faces and a Keeper named them there; this maps each of
+ * those Immich people to a person in the Hearth, so a photo of Maya says
  * "Maya" the way the family says it. It exports as `pensieve/people.md`, a
  * table a human can read, and this module's `restore` reads it back.
  */
@@ -28,7 +28,7 @@ export function familyPerson(db: DB, id: unknown): { id: string; name: string } 
   return user && !user.disabled_at && user.role !== 'guest' ? { id: user.id, name: user.name } : null;
 }
 
-/** Immich person id → the Burrow name to show this viewer (the one name seam), for every live mapping. */
+/** Immich person id → the Hearth name to show this viewer (the one name seam), for every live mapping. */
 export function mappedNames(db: DB, viewerId: string | null): Map<string, string> {
   const rows = db.query<{ person_id: string; user_id: string; name: string }, []>(
     // guests: filtered by helper: a guest is never a mapping target; nameFor names each person for the viewer
@@ -38,7 +38,7 @@ export function mappedNames(db: DB, viewerId: string | null): Map<string, string
   return new Map(rows.map((row) => [row.person_id, nameFor(db, row.user_id, row.name, viewerId)]));
 }
 
-/** Immich person id → Burrow person id, for every live mapping. */
+/** Immich person id → Hearth person id, for every live mapping. */
 export function mappedUsers(db: DB): Map<string, string> {
   const rows = db.query<{ person_id: string; user_id: string }, []>(
     // guests: already filters guests: SQL role clause; a guest is never a mapping target
@@ -60,15 +60,15 @@ export function setMapping(db: DB, personId: string, userId: string | null, immi
 }
 
 /**
- * The live parent check every mapping handler runs itself, independent of
- * the router's admin gate (C28): a signed-in parent, or the agent of one
+ * The live Keeper check every mapping handler runs itself, independent of
+ * the router's admin gate (C28): a signed-in Keeper, or the agent of one
  * holding `pensieve:keeper`, read from `users` on this request.
  */
-export function requireParent(ctx: Ctx): string {
+export function requireKeeper(ctx: Ctx): string {
   const id = keeperPerson(ctx.db, ctx.actor);
-  if (ctx.actor.kind === 'agent' && !ctx.actor.scopes.includes('pensieve:keeper')) throw forbidden('that one is for grown-ups');
+  if (ctx.actor.kind === 'agent' && !ctx.actor.scopes.includes('pensieve:keeper')) throw forbidden('that one is for Keepers');
   const person = getUser(ctx.db, id);
-  if (!person || person.disabled_at || person.role !== 'admin') throw forbidden('that one is for grown-ups');
+  if (!person || person.disabled_at || person.role !== 'admin') throw forbidden('that one is for Keepers');
   return id;
 }
 
@@ -78,10 +78,10 @@ const PATH = 'pensieve/people.md';
 const HEAD = [
   '# Pensieve: who is who in the photos',
   '',
-  'Every photo and video lives in the house Immich. The Burrow keeps only this',
+  'Every photo and video lives in the house Immich. The Hearth keeps only this',
   'list, which says which person Immich recognises is which person in the family.',
   '',
-  '| Immich person | Name in Immich | Burrow person |',
+  '| Immich person | Name in Immich | Hearth person |',
   '| --- | --- | --- |',
 ];
 
@@ -131,7 +131,8 @@ export function restoreMapping(db: DB, files: readonly ExportFile[], people: Res
   const lines = text.split('\n');
   if (lines.at(-1) !== '') throw new Error(`${PATH} must end with a newline`);
   lines.pop();
-  if (lines.length < HEAD.length || HEAD.some((line, i) => lines[i] !== line)) throw new Error(`${PATH} is not a Pensieve people list`);
+  // An export written before the app was called Hearth says Burrow in these lines.
+  if (lines.length < HEAD.length || HEAD.some((line, i) => lines[i]!.replace('Burrow', 'Hearth') !== line)) throw new Error(`${PATH} is not a Pensieve people list`);
   const seen = new Set<string>();
   const rows: MappingRow[] = [];
   for (const [index, line] of lines.slice(HEAD.length).entries()) {

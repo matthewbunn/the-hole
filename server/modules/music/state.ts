@@ -25,7 +25,7 @@ export function roomState(client: HomeAssistantClient | undefined, id: string, p
   const item = currentId?.startsWith('spotify:track:') && typeof a.media_title === 'string' && a.media_title.trim()
     ? { id: currentId, type: 'track' as const, title: normalizeLine(a.media_title).slice(0, 200), subtitle: normalizeLine(typeof a.media_artist === 'string' ? a.media_artist : '').slice(0, 200), art: null } : null;
   return { id, name: ROOM_NAMES[id], player, state, symbol, playable: !offline && !!player,
-    reason: offline ? "Not answering · check it's plugged in" : !player ? 'Not set up for music yet · ask a parent.' : null,
+    reason: offline ? "Not answering · check it's plugged in" : !player ? 'Not set up for music yet · ask a Keeper.' : null,
     title: typeof a.media_title === 'string' ? a.media_title : '', artist: typeof a.media_artist === 'string' ? a.media_artist : '',
     art: a.entity_picture ? `/api/m/music/artwork?room=${encodeURIComponent(id)}&v=${sha256(JSON.stringify([a.entity_picture, a.media_content_id, a.media_title, a.media_artist, a.media_album_name]))}` : null,
     position: Math.max(0, Math.min(duration || 86400, position + (state === 'Playing' && Number.isFinite(updated) ? Math.max(0, (Date.now() - updated) / 1000) : 0))),
@@ -44,5 +44,5 @@ export async function roomView(db: DB, user: string) {
 }
 export async function pairedMusicPlayers(client: HomeAssistantClient): Promise<Map<string, string>> {
   try { return await client.musicPlayers(); }
-  catch { throw new HttpError(503, 'The speakers could not be paired. Ask a parent to check the house connection.'); }
+  catch { throw new HttpError(503, 'The speakers could not be paired. Ask a Keeper to check the house connection.'); }
 }

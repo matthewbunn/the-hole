@@ -22,7 +22,7 @@ import { seedUsers, userId } from '../server/seed.ts';
  * operable through that person's bound agent, so every registered module now
  * has a hand-written `<id>:keeper` line in `auth.ts`. That makes it look like a
  * convention, and it must never BECOME one: registering a module has to be
- * powerless to open a lane through a grown-up gate by itself.
+ * powerless to open a lane through a Keeper gate by itself.
  *
  * So this file pins the two halves against each other:
  *
@@ -36,7 +36,7 @@ import { seedUsers, userId } from '../server/seed.ts';
  * green and (b) turns red. That is the point.
  */
 
-const tmp = mkdtempSync(join(tmpdir(), 'burrow-keeper-scopes-'));
+const tmp = mkdtempSync(join(tmpdir(), 'hearth-keeper-scopes-'));
 
 function freshApp() {
   const app = createApp(join(tmp, `${rid('keeper-scopes')}.sqlite`));
@@ -51,7 +51,7 @@ function agentActor(scopes: string[], boundTo: string | null): Actor {
 describe('the keeper-by-proxy vocabulary', () => {
   test('(a) every registered module carries a hand-written keeper scope', () => {
     // Audit the audit: a non-empty corpus before a single verdict.
-    expect(MODULES.length).toBe(8);
+    expect(MODULES.length).toBe(7);
     const missing = MODULES.filter(
       (module) => !KEEPER_SCOPES.includes(`${module.id}:keeper`),
     );
@@ -124,7 +124,7 @@ describe('the keeper-by-proxy vocabulary', () => {
       ['a Keeper-bound agent holding the scope', agentActor([`${moduleId}:keeper`], userId('Alex')), true],
       ['the same agent without the scope', agentActor(['tasks:write'], userId('Alex')), false],
       ['the scope on an unbound token', agentActor([`${moduleId}:keeper`], null), false],
-      ['the scope bound to a child', agentActor([`${moduleId}:keeper`], userId('Nora')), false],
+      ['the scope bound to a member', agentActor([`${moduleId}:keeper`], userId('Nora')), false],
       [
         'a person, who is judged by isAdmin instead',
         { kind: 'user', user: { role: 'admin' } as never, scopes: ['*'] },
@@ -169,8 +169,8 @@ describe("every keeper scope is named on the Keeper's desk", () => {
       );
 
     const response = await app.fetch(
-      new Request('http://burrow.local/api/admin/scopes', {
-        headers: { host: 'burrow.local', cookie: `${COOKIE}=${raw}` },
+      new Request('http://hearth.local/api/admin/scopes', {
+        headers: { host: 'hearth.local', cookie: `${COOKIE}=${raw}` },
       }),
     );
     expect(response.status).toBe(200);
@@ -181,7 +181,7 @@ describe("every keeper scope is named on the Keeper's desk", () => {
     expect(options.filter((option) => !option.label)).toEqual([]);
     expect(options.filter((option) => option.label === undefined)).toEqual([]);
     // Every keeper scope is labelled, and says out loud that it acts for a
-    // Keeper — the sentence a parent reads before ticking the box.
+    // Keeper — the sentence a Keeper reads before ticking the box.
     const keeperOptions = options.filter((option) => option.scope.endsWith(':keeper'));
     expect(keeperOptions.length).toBe(MODULES.length);
     expect(
