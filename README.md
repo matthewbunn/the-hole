@@ -40,17 +40,17 @@ Eight holidays bring their own colors, a visitor, and one hidden thing to find e
 |---|---|
 | **Outside** | The house under the real sky<br>`BURROW_OUTSIDE=page` |
 | **Home Assistant app** | Hearth on every phone, with lists, buttons and alerts<br>[Install it](docs/HOME-ASSISTANT.md#set-it-up) |
-| **Together** | Nine private pages for two people<br>[`data/together.local.json`](docs/together/README.md#turn-it-on) |
+| **Together** | Nine private pages for two people<br>[`together.local.json`](docs/together/README.md#turn-it-on) |
 | **Holiday looks** | Colors, decorations and visitors<br>On by itself |
-| **Nextcloud calendars** | Every calendar, in its Nextcloud color<br>`BURROW_CAL_FAMILY_CALDAV_*` |
-| **Pet care** | Fed and Walk: green when done, red when due<br>`data/pets.local.json` |
+| **Nextcloud calendars** | Every calendar, in its Nextcloud color<br>`BURROW_CAL_FAMILY_*` |
+| **Pet care** | Fed and Walk: green when done, red when due<br>`pets.local.json` |
 | **New tonight** | Today's episodes and new movies<br>`BURROW_SONARR_*` `BURROW_RADARR_*` |
-| **Grown-ups' tasks** | Adults on the Tasks card, next to the kids<br>`BURROW_WALL_ADULT_TASKS=on` |
+| **Grown-ups' tasks** | Adults on the Tasks card, next to the kids<br>`BURROW_WALL_ADULT_TASKS` |
 | **Server health** | A red pill while a home server does not answer<br>`BURROW_HEALTH_CHECKS` |
 | **House name** | Your own name at the top of the wall<br>`BURROW_HOUSE_NAME` |
 | **Settings menu** | A faint gear in the wall's corner, behind a PIN<br>`BURROW_SETTINGS_PIN` |
 
-Every `BURROW_` name goes into `.env` and is explained in [`.env.example`](.env.example).
+Every `BURROW_` name goes into `.env` and is explained in [`.env.example`](.env.example). The `.json` files are described [below](#2-make-it-yours).
 
 <details>
 <summary><b>Good to know</b></summary>
@@ -58,7 +58,7 @@ Every `BURROW_` name goes into `.env` and is explained in [`.env.example`](.env.
 - **Settings menu:** it changes the house name, pet care, servers, New tonight, the wall's cards and Outside without touching a file. It locks after two minutes without a tap.
 - **Pet care:** a wrong tap can be undone within 10 minutes: tap again.
 - **Verse card:** pet care and New tonight take its place. It comes back when both are off, or with its switch in the settings menu.
-- **Calendars:** use a Nextcloud app password. `BURROW_CAL_FAMILY_CALDAV_CALENDARS` shows only the ones you name, `BURROW_CAL_FAMILY_CALDAV_EXCLUDE` leaves some out.
+- **Calendars:** `BURROW_CAL_FAMILY_CALDAV_URL`, `_USERNAME` and `_PASSWORD`, with a Nextcloud app password. `BURROW_CAL_FAMILY_CALDAV_CALENDARS` shows only the ones you name, `BURROW_CAL_FAMILY_CALDAV_EXCLUDE` leaves some out.
 - **Holidays:** see one today with `BURROW_HOLIDAY_PREVIEW=halloween`, or switch them all off with `BURROW_HOLIDAY_LOOKS=off`.
 - **Alerts without the app:** `BURROW_HA_EVENTS=on` with [this automation](examples/home-assistant/burrow-phone-alerts.yaml). Use this or the app's own alerts, or everything is told twice.
 
@@ -86,16 +86,16 @@ docker compose exec burrow cat /app/var/initial-credentials.txt
 
 ### 2. Make it yours
 
-Everything private lives in these files. Git and the container image leave them all out.
+Everything private lives in these files: `.env` beside this page, the others in `data/`. Git and the container image leave them all out.
 
 | File | What is in it |
 |---|---|
 | `.env` | Addresses, keys and switches ([example](.env.example)) |
-| `data/family.local.json` | Your family ([example](data/family.json)) |
-| `data/pets.local.json` | Your pets and their buttons ([example](data/pets.example.json)) |
-| `data/house.local.json` | Lights and doors for Outside ([example](data/house.example.json)) |
-| `data/house/` | Pictures of your own house ([how](docs/LIVE-HOUSE.md#your-own-house)) |
-| `data/together.local.json` | The two people ([how](docs/together/README.md#turn-it-on)) |
+| `family.local.json` | Your family ([example](data/family.json)) |
+| `pets.local.json` | Your pets and their buttons ([example](data/pets.example.json)) |
+| `house.local.json` | Lights and doors for Outside ([example](data/house.example.json)) |
+| `house/` | Pictures of your own house ([how](docs/LIVE-HOUSE.md#your-own-house)) |
+| `together.local.json` | The two people ([how](docs/together/README.md#turn-it-on)) |
 
 Write your family file, then start over with it. The old database is kept as a backup.
 
@@ -123,7 +123,7 @@ git pull && docker compose up -d --build
 bun install && bun run seed && bun run build && bun start
 ```
 
-The private files stay in `data/`, and the passwords are in `var/initial-credentials.txt`. To start over with your own family, stop Hearth and run `bun run reset-family --yes`.
+The passwords are in `var/initial-credentials.txt`. To start over with your own family, stop Hearth and run `bun run reset-family --yes`.
 
 </details>
 
