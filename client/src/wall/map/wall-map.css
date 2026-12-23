@@ -22,6 +22,9 @@
 .wall-view-house .wall-view-name > div { display: flex; align-items: baseline; gap: 22px; }
 .wall-view-house .wall-view-name h1 { font-size: 34px; }
 .wall-view-house .wall-view-name p { margin: 0; font-size: 21px; }
+/* Its two pages, once Outside is on: each on one line, the page and whether it shows. */
+.wall-view-house .wall-page-btn { flex-direction: row; align-items: baseline; align-content: center; flex-wrap: wrap; gap: 14px; min-width: 0; min-height: 64px; padding: 0 24px; }
+.wall-view-house .wall-page-btn span { font-size: 26px; letter-spacing: .1em; }
 
 /* The body under that bar is exactly the sheet: the bar ends at 70, so 6 above puts the sheet at 76,
    and 16 a side and 6 below leave 1888x998 (WallMap.tsx WALL_MAP_SHEET). */

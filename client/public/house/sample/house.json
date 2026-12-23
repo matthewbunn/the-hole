@@ -1,0 +1,67 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "horizon": 265,
+  "bare": {
+    "looks": {
+      "clear": "green-clear.webp",
+      "overcast": "green-overcast.webp",
+      "dusk": "green-dusk.webp",
+      "night": "green-night.webp"
+    },
+    "glows": {
+      "front": {"src": "green-front-glow.webp", "box": [604, 384, 876, 549]},
+      "porch": {"src": "green-porch-glow.webp", "box": [972, 499, 606, 405]},
+      "living": {"src": "green-living-glow.webp", "box": [859, 628, 241, 251]},
+      "kitchen": {"src": "green-kitchen-glow.webp", "box": [684, 597, 539, 150]},
+      "bedroom": {"src": "green-bedroom-glow.webp", "box": [751, 524, 222, 77]},
+      "upstairs": {"src": "green-upstairs-glow.webp", "box": [718, 487, 516, 148]},
+      "garage": {"src": "green-garage-glow.webp", "box": [1173, 472, 471, 400]},
+      "path": {"src": "green-path-glow.webp", "box": [106, 401, 1814, 679]},
+      "patio": {"src": "green-patio-glow.webp", "box": [0, 311, 1768, 769]},
+      "holiday": {"src": "green-holiday-glow.webp", "box": [148, 305, 1772, 775]}
+    }
+  },
+  "snow": {
+    "looks": {
+      "clear": "snow-clear.webp",
+      "overcast": "snow-overcast.webp",
+      "dusk": "snow-dusk.webp",
+      "night": "snow-night.webp"
+    },
+    "glows": {
+      "front": {"src": "snow-front-glow.webp", "box": [477, 385, 1101, 695]},
+      "porch": {"src": "snow-porch-glow.webp", "box": [882, 484, 700, 538]},
+      "living": {"src": "snow-living-glow.webp", "box": [829, 627, 316, 344]},
+      "kitchen": {"src": "snow-kitchen-glow.webp", "box": [604, 597, 641, 232]},
+      "bedroom": {"src": "snow-bedroom-glow.webp", "box": [751, 524, 226, 77]},
+      "upstairs": {"src": "snow-upstairs-glow.webp", "box": [718, 487, 557, 142]},
+      "garage": {"src": "snow-garage-glow.webp", "box": [1156, 471, 601, 479]},
+      "path": {"src": "snow-path-glow.webp", "box": [98, 343, 1822, 737]},
+      "patio": {"src": "snow-patio-glow.webp", "box": [0, 244, 1768, 836]},
+      "holiday": {"src": "snow-holiday-glow.webp", "box": [0, 292, 1920, 788]}
+    }
+  },
+  "far": "far.webp",
+  "lights": {
+    "front": {"name": "Outside walls", "spot": [1010, 440, 210, 60]},
+    "porch": {"name": "Porch", "spot": [1052, 622, 78, 100]},
+    "living": {"name": "Living room", "spot": [884, 640, 122, 100]},
+    "kitchen": {"name": "Kitchen", "spot": [1132, 614, 90, 64]},
+    "bedroom": {"name": "Bedroom", "spot": [896, 520, 100, 84]},
+    "upstairs": {"name": "Upstairs hall", "spot": [1030, 502, 206, 66]},
+    "garage": {"name": "Garage", "spot": [1254, 590, 170, 84]},
+    "path": {"name": "Path", "spot": [1150, 740, 290, 66]},
+    "patio": {"name": "Patio", "spot": [410, 596, 350, 170]},
+    "holiday": {"name": "Holiday lights", "spot": [900, 390, 110, 66]}
+  },
+  "places": {
+    "patio": {"at": [560, 590], "tag": [496, 470]},
+    "bedroom": {"at": [918, 528], "tag": [852, 268]},
+    "garage": {"at": [1372, 588], "tag": [1300, 384]},
+    "car": {"at": [1562, 672], "tag": [1492, 548]},
+    "power": {"at": [804, 700], "tag": [676, 772], "path": "M764 772 C770 736 790 730 804 690"},
+    "living": {"at": [945, 730], "tag": [868, 772]},
+    "door": {"at": [1071, 706], "tag": [1036, 772]}
+  }
+}

@@ -6,14 +6,16 @@ import {
   sharedHomeAssistant as rawSharedHomeAssistant,
   type HACommandResult,
   type HAForecastDay,
+  type HAForecastHour,
   type HAState,
   type HASync,
   type HomeAssistantClient,
 } from '../ha.ts';
-import { dayOf, shiftDay, startOfDay, tz } from '../modules/calendar/time.ts';
+import { dayOf, offsetAt, shiftDay, startOfDay, tz } from '../modules/calendar/time.ts';
 import type { CalendarFeed } from '../modules/calendar/types.ts';
 import { WALL_EXPANSION_PLACEMENTS } from '../modules/map/placement-migration.ts';
 import { ROOM_BY_ID } from '../modules/map/rooms.ts';
+import type { HouseConfig } from '../modules/map/outside-house.ts';
 import { deriveMapKind, houseDisplayName, mapSeedAreas } from '../modules/map/seed.ts';
 import { ROOM_NAMES as MUSIC_ROOM_NAMES, type MusicItem } from '../modules/music/store.ts';
 import { agoWords, type StoredItem } from '../modules/pensieve/items.ts';
@@ -537,6 +539,41 @@ type DemoQueueState = {
   customUri?: string;
 };
 
+const demoState = (entity_id: string, state: string, attributes: Record<string, unknown>): HAState => ({
+  entity_id, state, attributes, last_changed: '2026-11-01T12:00:00.000000+00:00', last_updated: '2026-11-01T12:00:00.000000+00:00',
+});
+/** What the demo house has outside its rooms: a power meter and a car on its charger. */
+const DEMO_OUTSIDE_STATES: readonly HAState[] = [
+  demoState('sensor.house_power', '870', { friendly_name: 'House Power', device_class: 'power', unit_of_measurement: 'W' }),
+  demoState('binary_sensor.car_charging', 'on', { friendly_name: 'Car Charging', device_class: 'battery_charging' }),
+  demoState('sensor.car_battery', '82', { friendly_name: 'Car Battery', device_class: 'battery', unit_of_measurement: '%' }),
+];
+
+/** Which of the demo house's lights are the lamps of the made-up picture, and what its labels read (docs/LIVE-HOUSE.md). */
+const DEMO_HOUSE: HouseConfig = {
+  lights: {
+    front: 'light.starter_entry',
+    porch: 'light.starter_porch',
+    living: 'light.living_room_main',
+    kitchen: 'light.kitchen_main',
+    bedroom: 'light.primary_bedroom_main',
+    upstairs: 'light.starter_hall_north',
+    garage: 'light.starter_garage',
+    patio: 'light.starter_patio',
+    holiday: 'switch.porch_string_lights',
+  },
+  labels: [
+    { place: 'garage', name: 'Garage door', entity: 'binary_sensor.garage_door_opening', also: null },
+    { place: 'door', name: 'Front door', entity: 'binary_sensor.front_door_opening', also: null },
+    { place: 'power', name: 'House', entity: 'sensor.house_power', also: null },
+    { place: 'car', name: 'Car', entity: 'binary_sensor.car_charging', also: 'sensor.car_battery' },
+    { place: 'living', name: null, light: 'living' },
+    { place: 'bedroom', name: null, light: 'bedroom' },
+    { place: 'patio', name: null, light: 'patio' },
+  ],
+};
+export const demoHouse = (): HouseConfig => DEMO_HOUSE;
+
 class InMemoryDemoHomeAssistant {
   private states = new Map<string, HAState>();
   private queues = new Map<string, DemoQueueState>();
@@ -549,7 +586,7 @@ class InMemoryDemoHomeAssistant {
     this.states.clear();
     this.queues.clear();
     const raw = JSON.parse(readFileSync(FIXTURE_STATES_PATH, 'utf8')) as HAState[];
-    for (const s of raw) {
+    for (const s of [...raw, ...DEMO_OUTSIDE_STATES]) {
       this.states.set(s.entity_id, structuredClone(s));
     }
     for (const [room, label] of Object.entries(MUSIC_ROOM_NAMES)) {
@@ -659,6 +696,11 @@ class InMemoryDemoHomeAssistant {
     const copy = structuredClone(s);
     if (entityId === 'weather.forecast_home') {
       copy.last_updated = new Date(Date.now() - 5_000).toISOString();
+    }
+    if (entityId === 'sun.sun') {
+      const { up, rising, setting } = demoSun();
+      copy.state = up ? 'above_horizon' : 'below_horizon';
+      copy.attributes = { ...copy.attributes, next_rising: rising, next_setting: setting };
     }
     return copy;
   }
@@ -881,6 +923,14 @@ class InMemoryDemoHomeAssistant {
     return demoWeatherForecastDays();
   }
 
+  async weatherHours(_entityId: string): Promise<HAForecastHour[]> {
+    return demoWeatherForecastHours();
+  }
+
+  async roughPlace(): Promise<{ lat: number; lon: number }> {
+    return demoSun().place;
+  }
+
   async musicPlayers(): Promise<Map<string, string>> {
     const map = new Map<string, string>();
     for (const sonosId of Object.keys(MUSIC_ROOM_NAMES)) {
@@ -1050,12 +1100,54 @@ export function demoWeatherForecastDays(
   const conditions = ['sunny', 'partlycloudy', 'sunny', 'cloudy', 'sunny'] as const;
   const highs = [72, 75, 74, 68, 71];
   const lows = [54, 56, 55, 51, 53];
+  const chances = [5, 10, 5, 40, 5];
   return conditions.map((condition, idx) => ({
     datetime: `${shiftDay(today, idx)}T12:00:00Z`,
     condition,
     temperature: highs[idx]!,
     templow: lows[idx]!,
+    chance: chances[idx]!,
   }));
+}
+
+/** Two days of hours that climb and fall between the days' own highs and lows, warmest in the middle of the afternoon. */
+export function demoWeatherForecastHours(at = Date.now()): HAForecastHour[] {
+  const days = demoWeatherForecastDays(at);
+  const today = startOfDay(dayOf(at, tz()));
+  const first = Math.floor(at / HOUR_MS) * HOUR_MS;
+  return Array.from({ length: 48 }, (_, i) => {
+    const time = first + i * HOUR_MS;
+    const day = days[Math.max(0, Math.floor((time - today) / (24 * HOUR_MS)))]!;
+    const hour = ((time - today) / HOUR_MS) % 24;
+    const warmth = (1 + Math.cos(((hour - 15) / 24) * 2 * Math.PI)) / 2;
+    return {
+      datetime: new Date(time).toISOString(),
+      condition: day.condition === 'sunny' && (hour < 7 || hour >= 20) ? 'clear-night' : day.condition,
+      temperature: Math.round(day.templow! + (day.temperature! - day.templow!) * warmth),
+      chance: day.chance,
+      wind: 6,
+      bearing: 230,
+      humidity: Math.round(75 - 35 * warmth),
+    };
+  });
+}
+
+/** The demo house stands at a middling northern latitude in its own time zone; its sun keeps the calendar's hours, to a quarter of an hour. */
+export function demoSun(at = Date.now()): { place: { lat: number; lon: number }; up: boolean; rising: string; setting: string } {
+  const place = { lat: 40, lon: Math.round(offsetAt(at) / HOUR_MS * 15) };
+  const rad = Math.PI / 180;
+  const midnight = Math.floor(at / (24 * HOUR_MS)) * 24 * HOUR_MS;
+  const days = [-1, 0, 1, 2].map((ahead) => {
+    const start = midnight + ahead * 24 * HOUR_MS;
+    const dayOfYear = (start - Date.UTC(new Date(start).getUTCFullYear(), 0, 1)) / (24 * HOUR_MS) + 1;
+    const tilt = -23.44 * Math.cos(((dayOfYear + 10) / 365) * 2 * Math.PI) * rad;
+    const half = Math.acos((Math.sin(-0.833 * rad) - Math.sin(place.lat * rad) * Math.sin(tilt)) / (Math.cos(place.lat * rad) * Math.cos(tilt))) / rad / 15 * HOUR_MS;
+    const noon = start + 12 * HOUR_MS - (place.lon / 15) * HOUR_MS;
+    return { rise: noon - half, set: noon + half };
+  });
+  const rising = days.find(({ rise }) => rise > at)!.rise;
+  const setting = days.find(({ set }) => set > at)!.set;
+  return { place, up: setting < rising, rising: new Date(rising).toISOString(), setting: new Date(setting).toISOString() };
 }
 
 let sharedDemoHA: InMemoryDemoHomeAssistant | null = null;

@@ -152,12 +152,12 @@ describe('the days ahead (ISC-31, ISC-32)', () => {
   });
 
   test('one entry a day, at most ten, an unknown sky as an empty word, a day that says nothing left out', () => {
-    const many = Array.from({ length: 16 }, (_, i) => ({ datetime: new Date(Date.UTC(2026, 10, 22 + Math.floor(i / 1), 18)).toISOString(), condition: 'cloudy' as const, temperature: 50, templow: 40 }));
+    const many = Array.from({ length: 16 }, (_, i) => ({ datetime: new Date(Date.UTC(2026, 10, 22 + Math.floor(i / 1), 18)).toISOString(), condition: 'cloudy' as const, temperature: 50, templow: 40, chance: null }));
     expect(weather.daysAhead(many, fetched, AT).length).toBe(weather.FORECAST_DAYS);
     const twice = [
-      { datetime: '2026-11-23T15:00:00Z', condition: null, temperature: 51, templow: null },
-      { datetime: '2026-11-23T23:00:00Z', condition: 'sunny' as const, temperature: 99, templow: 98 },
-      { datetime: '2026-11-24T18:00:00Z', condition: null, temperature: null, templow: null },
+      { datetime: '2026-11-23T15:00:00Z', condition: null, temperature: 51, templow: null, chance: null },
+      { datetime: '2026-11-23T23:00:00Z', condition: 'sunny' as const, temperature: 99, templow: 98, chance: null },
+      { datetime: '2026-11-24T18:00:00Z', condition: null, temperature: null, templow: null, chance: null },
     ];
     expect(weather.daysAhead(twice, fetched, AT)).toEqual([{ day: '2026-11-23', condition: '', high: 51, low: null }]);
   });

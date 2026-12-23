@@ -23,23 +23,26 @@ import './wall-weather.css';
 
 export const READY: boolean = true;
 
-/** `kit` is the kit's lists: the wall's own, or a test's. */
-export type HeaderWeatherProps = { weather: MapWeather | undefined; now: Date; kit?: KitLists };
+/** `kit` is the kit's lists: the wall's own, or a test's. `onOpen` makes the reading a button to Outside (docs/LIVE-HOUSE.md). */
+export type HeaderWeatherProps = { weather: MapWeather | undefined; now: Date; kit?: KitLists; onOpen?: () => void };
 
-export function HeaderWeather({ weather, now, kit }: HeaderWeatherProps) {
+export function HeaderWeather({ weather, now, kit, onOpen }: HeaderWeatherProps) {
   const sky = currentWeather(weather, now);
   if (!sky) return null;
   const said = sky.kind === 'current'
     ? `${sky.word}${sky.temperature ? `, ${sky.temperature.slice(0, -1)} degrees` : ''}`
     : `Weather ${sky.age}: ${sky.word}${sky.temperature ? `, ${sky.temperature.slice(0, -1)} degrees` : ''}`;
-  return (
-    <div className="wall-wx" data-wx={sky.kind} role="img" aria-label={said}>
+  const reading = (
+    <>
       <span className="wall-wx-mark" data-mark={sky.mark} aria-hidden="true"><KitPicture place="wx" name={sky.mark} on="ground" size={64} kit={kit} /></span>
       {sky.temperature ? <b className="wall-wx-temp" aria-hidden="true">{sky.temperature}</b> : null}
       <span className="wall-wx-words" aria-hidden="true">
         <span>{sky.word}</span>
         {sky.kind === 'old' ? <span className="wall-wx-age">{sky.age}</span> : null}
       </span>
-    </div>
+    </>
   );
+  return onOpen
+    ? <button type="button" className="wall-wx" data-wx={sky.kind} aria-label={`${said}. Open Outside`} onClick={onOpen}>{reading}</button>
+    : <div className="wall-wx" data-wx={sky.kind} role="img" aria-label={said}>{reading}</div>;
 }

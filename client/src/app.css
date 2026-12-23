@@ -1347,14 +1347,15 @@ svg.perch-owl { width: 26px; height: 26px; color: var(--on-accent); }
 
   /* ONE GUTTER (2026-11-01 phone pass, P1). Every ordinary page's root carries
      the page gutter itself, so a module that forgets one still gets it. The
-     Map keeps its full-bleed frame and a visually hidden heading its 1 px box,
-     the same exclusions as the desk's frame rule. Inside the root the token
-     reads 0, so a block that pads itself with var(--page-gutter) sits on the
-     root's edge instead of 16 px further in; --shell-gutter carries the real
-     value past that reset. Specificity (0,3,0) on purpose, like the desk
-     frame: it outranks every module root's own inline padding. */
+     Map and Outside keep their full-bleed frame (their tabs stand over it) and
+     a visually hidden heading its 1 px box, the same exclusions as the desk's
+     frame rule. Inside the root the token reads 0, so a block that pads itself
+     with var(--page-gutter) sits on the root's edge instead of 16 px further
+     in; --shell-gutter carries the real value past that reset. Specificity
+     (0,3,0) on purpose, like the desk frame: it outranks every module root's
+     own inline padding. */
   .main { --shell-gutter: var(--page-gutter); }
-  .shell > .main > :not(.map-screen, .kt-feed, .pvisually-hidden) {
+  .shell > .main > :not(.map-screen, .outside-screen, .house-tabs, .kt-feed, .pvisually-hidden) {
     padding-inline: var(--shell-gutter);
     --page-gutter: 0px;
   }
@@ -1368,7 +1369,7 @@ svg.perch-owl { width: 26px; height: 26px; color: var(--on-accent); }
      layout, never a box, and its inline padding was each module's own copy of
      the gutter (16, 12 or 4 px). Inside the shell the root carries the gutter,
      so the stack carries none. Block padding is the module's and stays. */
-  .shell > .main > :not(.map-screen, .kt-feed, .pvisually-hidden) > :is([class$="-stack"], [class*="-stack "]) {
+  .shell > .main > :not(.map-screen, .outside-screen, .house-tabs, .kt-feed, .pvisually-hidden) > :is([class$="-stack"], [class*="-stack "]) {
     padding-inline: 0;
   }
   /* Prayer's Family/GC switch spans the gutter like the Pray today button
@@ -1445,10 +1446,11 @@ svg.perch-owl { width: 26px; height: 26px; color: var(--on-accent); }
   html:has(.shell) { scrollbar-gutter: stable; }
 
   /* ONE FRAME. Every ordinary page's root is one centred column of one width
-     on one left edge. The Map keeps its own full-bleed frame; a visually
-     hidden heading keeps its 1 px box. Specificity (0,3,0) on purpose: it
-     outranks every module's own root width (.touch, .tasks-page, .mu-music…). */
-  .shell > .main > :not(.map-screen, .pvisually-hidden) {
+     on one left edge. The Map and Outside keep their own full-bleed frame,
+     with their tabs over it; a visually hidden heading keeps its 1 px box.
+     Specificity (0,3,0) on purpose: it outranks every module's own root width
+     (.touch, .tasks-page, .mu-music…). */
+  .shell > .main > :not(.map-screen, .outside-screen, .house-tabs, .pvisually-hidden) {
     width: 100%;
     max-width: var(--frame-width);
     margin-inline: auto;

@@ -129,10 +129,15 @@ export class TinyElement extends TinyNode {
   closest(): null { return null; }
   /** No canvas paints here. */
   getContext(): null { return null; }
-  /** One simple selector only: a tag, `.class`, `[name]` or `[name="value"]`, alone or joined (`b.x[y="z"]`). */
+  /** A tag, `.class`, `[name]` or `[name="value"]`, alone or joined (`b.x[y="z"]`), and one inside another (`.a b`); nothing more. */
   querySelectorAll(selector: string): TinyElement[] {
-    const parts = /^([a-z][a-z0-9-]*)?((?:\.[\w-]+)*)((?:\[[\w-]+(?:="[^"]*")?\])*)$/i.exec(selector.trim());
-    if (!parts || selector.trim() === '') throw new Error(`tiny DOM: selector not handled: ${selector}`);
+    const steps = selector.trim().match(/(?:[^\s"]|"[^"]*")+/g) ?? [''];
+    return steps.reduce<TinyElement[]>((found, step) => [...new Set(found.flatMap((one) => one.under(step)))], [this]);
+  }
+  /** Every element under this one that one simple selector names. */
+  private under(selector: string): TinyElement[] {
+    const parts = /^([a-z][a-z0-9-]*)?((?:\.[\w-]+)*)((?:\[[\w-]+(?:="[^"]*")?\])*)$/i.exec(selector);
+    if (!parts || selector === '') throw new Error(`tiny DOM: selector not handled: ${selector}`);
     const [, tag, classes, attrs] = parts;
     const wantClasses = (classes ?? '').split('.').filter(Boolean);
     const wantAttrs = [...(attrs ?? '').matchAll(/\[([\w-]+)(?:="([^"]*)")?\]/g)].map((m) => [m[1]!, m[2]] as const);

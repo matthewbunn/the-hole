@@ -5,6 +5,7 @@ import { TimerPills } from '../timers/Timers.tsx';
 import type { WallPlaceId } from './places.ts';
 import { HeaderWeather } from '../weather/HeaderWeather.tsx';
 import { HeaderRoomGate, useHeaderRoom } from '../weather/HeaderRoom.tsx';
+import { useWallOutside } from '../outside/context.ts';
 import { TimerControl } from '../timer-start/TimerControl.tsx';
 import { useRef } from 'react';
 import { HolidayMotif, decorVisit } from '../holidays/HolidayDecor.tsx';
@@ -58,6 +59,9 @@ function WallHeaderRow({ now, lost, weather, places = [], branding }: WallHeader
   const name = (branding?.houseName || 'The Burrow').toUpperCase();
   const clock = houseClock(now);
   const room = useHeaderRoom();
+  // A touch on the weather opens the house in it, while that page is on (docs/LIVE-HOUSE.md).
+  const { told, open } = useWallOutside();
+  const outside = told?.outside.page ? () => open('outside') : undefined;
   const timers = room.timers;
   const weatherOn = places.includes('weather') && room.weather && !(lost && timers);
   const dateUnder = weatherOn && timers && !lost;
@@ -79,7 +83,7 @@ function WallHeaderRow({ now, lost, weather, places = [], branding }: WallHeader
       </div>
       {timers ? <TimerPills /> : null}
       {places.includes('timer') ? <div className="wall-place" data-place="timer"><TimerControl /></div> : null}
-      {weatherOn ? <div className="wall-place" data-place="weather"><HeaderWeather weather={weather} now={now} /></div> : null}
+      {weatherOn ? <div className="wall-place" data-place="weather"><HeaderWeather weather={weather} now={now} onOpen={outside} /></div> : null}
       <div className="wall-when">
         {dateUnder ? null : <div className="wall-date">{timers ? houseShortDate(now) : clock.date}</div>}
         <div className="wall-clock">{clock.time}<span>{clock.half}</span></div>
