@@ -129,8 +129,9 @@ export function HomeUpNext({ plan, go }: { plan: DayPlan; go: (href: string) => 
     }
     return (
       <section className="home-sheet home-next home-alldone" aria-label="Up next">
-        <h2 className="home-next-title">All clear.</h2>
-        <p className="home-next-sub">There is nothing waiting for you right now.</p>
+        {/* This card only knows about the Owlery's letters. Tasks and Together speak for themselves on the same page. */}
+        <h2 className="home-next-title">The Owlery is quiet.</h2>
+        <p className="home-next-sub">No family letters are waiting for you right now.</p>
       </section>
     );
   }
