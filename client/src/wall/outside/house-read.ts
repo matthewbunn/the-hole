@@ -7,6 +7,7 @@
  */
 import { useEffect, useState } from 'react';
 import { call } from '../../api.ts';
+import { placed } from '../../base.ts';
 import { houseAt, SAMPLE_HOUSE, type House } from './house.ts';
 
 /** Where a screen reads the house: the wall's own login-free routes, or a signed-in person's. */
@@ -20,7 +21,7 @@ const held = new Map<string, House>();
 
 async function readHouse(door: OutsideDoor, version: string | null): Promise<House> {
   if (version === null) {
-    const answer = await fetch(`${SAMPLE_HOUSE}house.json`, { credentials: 'same-origin' });
+    const answer = await fetch(placed(`${SAMPLE_HOUSE}house.json`), { credentials: 'same-origin' });
     if (!answer.ok) throw new Error('the made-up house would not load');
     return houseAt(await answer.json() as House, (file) => `${SAMPLE_HOUSE}${file}`);
   }
