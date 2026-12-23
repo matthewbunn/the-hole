@@ -1,69 +1,163 @@
-# Hearth · Our Family Wall Dashboard
+# Hearth
 
-**Hearth** is our fork of NetworkChuck's [The Burrow](https://github.com/theNetworkChuck/the-burrow) (MIT): a local-first, self-hosted kitchen wall dashboard (`/panel`, 1920×1080) and family portal (`/`), built with **Bun + TypeScript + React + SQLite**. It is set up for a two-adult house with a dog, running against our own self-hosted services instead of Google or Amazon.
+**A kitchen wall screen and a family app for our house. It runs on our own server, with no subscription and no cloud account.**
 
-![Hearth wall dashboard, 1920x1080, in its Christmas colors](docs/screenshots/hearth-wall.png)
+![The kitchen wall on Christmas Eve, in dark red and gold with snow: today's calendar, dinner, music, everyone's tasks, a note, a photo, the dog's food and walk, and tonight's new shows](docs/screenshots/hearth-wall.jpg)
 
-*The wall in December: house name, dog care card, settings gear (bottom right), and the automatic holiday colors. Sample family data.*
+**[Look around](#look-around)** · **[Everything it adds](#everything-it-adds)** · **[Set it up](#set-it-up)** · **[How it fits together](#how-it-fits-together)** · **[Guides](#guides)**
 
-Everything from the upstream project still works (see [The Burrow (upstream)](#the-burrow-upstream) below). This section covers what this fork adds.
+Hearth is our version of NetworkChuck's [The Burrow](https://github.com/theNetworkChuck/the-burrow) (MIT), changed for two adults and a dog, with our own services in place of Google and Amazon. The people and the dog in the pictures are made up.
 
-## What this fork adds
+## Look around
 
-| Feature | What you see | Turn it on |
-|---|---|---|
-| **House name** | Your own name at the top of the wall (ours: HEARTH), FAMILY PORTAL under it | `houseName` in `data/family.local.json`, `BURROW_HOUSE_NAME`, or the settings menu |
-| **Nextcloud calendars** | Every Nextcloud calendar on the wall, each in its own Nextcloud color, updating when you recolor it in Nextcloud | `BURROW_CAL_FAMILY_CALDAV_URL` / `_USERNAME` / `_PASSWORD` (app password); filter with `_CALDAV_CALENDARS` / `_CALDAV_EXCLUDE` |
-| **Home Assistant app** | Hearth in the menu of the Home Assistant app on every phone; groceries, tasks, dinner and pet care as lists and buttons that stay in step with the wall; alerts with a Done button | [Set it up](docs/HOME-ASSISTANT.md) |
-| **Phone alerts by automation** | The older way: a Home Assistant phone notification when a task is checked off or an event is added on the wall. Not together with the row above, which has its own alerts | `BURROW_HA_EVENTS=on` + `examples/home-assistant/burrow-phone-alerts.yaml` |
-| **Grown-ups on the Tasks card** | Adults with a task today show on the wall next to the kids | `BURROW_WALL_ADULT_TASKS=on` or the settings menu |
-| **Server health pill** | A small red pill at the top of the wall while a home server stops answering | `BURROW_HEALTH_CHECKS=Name=URL,...` or the settings menu |
-| **Pet care card** | Fed / Walk buttons (add Meds or anything else later); green when done, red when due again; tap again within 10 min to undo | `data/pets.local.json` (copy `data/pets.example.json`) or the settings menu |
-| **New tonight** | Today's Sonarr episodes and newly downloaded Radarr movies, read-only | `BURROW_SONARR_URL/_KEY`, `BURROW_RADARR_URL/_KEY` |
-| **Outside** | The house in the real weather: a photo-style picture under a living sky, its windows lit by the real lights, labels for the doors, the car and the lights, and a forecast you drag to see the house later tonight. A page on the wall and the phones, the sky behind the home board, or the resting screen ([guide with pictures](docs/LIVE-HOUSE.md)) | `BURROW_OUTSIDE=page` |
-| **Together** | A private corner for the two adults, on their own phones: where everyone is, love notes, date night, dog care, a movie you both want, dinner ideas, memories, goodnight and the utility room. The wall can show it to look at, if you allow that ([guide with pictures](docs/together/README.md)) | `data/together.local.json` |
-| **Settings menu** | A faint gear in the wall's bottom-right corner opens a PIN-locked menu for all of the above; locks after 2 minutes with no taps | `BURROW_SETTINGS_PIN` (4 to 8 digits) |
-| **Holiday looks** | For New Year, Valentine's, St. Patrick's, Easter, Fourth of July, Halloween, Thanksgiving and Christmas: the season's colors, drifting pieces (snow, bats, stars, leaves...), card trim, a tappable motif by the house name, a greeting on the day, timed visitors (sleigh, ghost, turkey, fireworks...) and a hidden find each day. Tap the house name 5 times for fireworks; marking the dog's walk sends a dog across the wall. The layout never changes | On by default; off with `BURROW_HOLIDAY_LOOKS=off` or the settings menu; try one with `BURROW_HOLIDAY_PREVIEW=halloween` |
+### Outside
 
-The pet care card and New tonight share the spot the verse card used to have. The verse card comes back if neither is set up, or with the settings menu's "Verse card" switch.
+![A house in falling snow at dusk with lit windows, small labels for its lights and doors, a large clock and temperature, and a forecast along the bottom](docs/screenshots/outside.jpg)
 
-### Secrets
+The house in the weather it really has. Its windows light up with the real lights: touch one to switch it. Drag the forecast to see the house later tonight. [Guide](docs/LIVE-HOUSE.md)
 
-API keys, tokens and passwords live only in `.env`. The settings menu never stores or shows them; it only says whether each one is set. `data/family.local.json`, `data/pets.local.json` and `data/together.local.json` are gitignored, so real names never reach this public repo.
+### On every phone
 
-## Our setup
+![Four phones: Hearth in the menu of the Home Assistant app, Hearth's home screen inside the app, the groceries as a list, and an alert with the buttons Done and In an hour](docs/screenshots/home-assistant.jpg)
 
-```
- Kitchen wall                      Home servers
-┌───────────────────────────┐     ┌──────────────────────────────────────┐
-│ 27" capacitive touch      │     │ TrueNAS apps: Home Assistant,        │
-│ Raspberry Pi 5 (8 GB)     │────▶│   Nextcloud, Immich, Jellyfin,       │
-│ ReSpeaker Lite USB mic    │ LAN │   Sonarr, Radarr                     │
-│ Chromium kiosk -> /panel  │     │ Portainer: Hearth (docker compose)   │
-└───────────────────────────┘     └──────────────────────────────────────┘
-```
+Hearth sits in the menu of the Home Assistant app. Tick the milk on a phone, and it is ticked on the wall. [Guide](docs/HOME-ASSISTANT.md)
 
-- **Hearth** runs as a Docker Compose stack (`docker-compose.yml`) on the home server; the Pi only shows `/panel` in a kiosk browser.
-- **Home Assistant** (`BURROW_HASS_URL` / `BURROW_HASS_TOKEN`) drives lights on the map, phone alerts and the voice assistant. The other way round, its app shows Hearth on the phones ([how](docs/HOME-ASSISTANT.md)).
-- **Calendars** come from Nextcloud over CalDAV; **photos** from Immich (`BURROW_IMMICH_*`).
-- **Voice**: the ReSpeaker Lite is a USB mic, so skip the 2-Mic HAT overlay step in the Pi setup script and point `WALL_AUDIO_SOURCE_MATCH` at the USB mic.
-- **Room presence** (planned): ESP32 BLE proxies in each room + the Bermuda integration in Home Assistant, with a BLE tag on the dog, shown as customizable name tags on the map.
+### Together
 
-## Quick start (this fork)
+![Four phones: the Together card on Home, the Together page with its nine tiles, a love note being written, and the dog's care with Done buttons](docs/together/phones.jpg)
+
+A private corner for the two adults: love notes, date night, dog care, dinner ideas, goodnight. Nobody else can open it, and the wall shows it only if you turn that on. [Guide](docs/together/README.md)
+
+### Dressed for the holidays
+
+![The same wall on Halloween with a ghost, at New Year with fireworks, on Valentine's Day with hearts, and on the Fourth of July with bunting and fireworks](docs/screenshots/holidays.jpg)
+
+Eight holidays bring their own colors, a visitor, and one hidden thing to find each day. Tap the house name five times for fireworks, on any day.
+
+## Everything it adds
+
+| What | What you see, and what turns it on |
+|---|---|
+| **Outside** | The house under the real sky<br>`BURROW_OUTSIDE=page` |
+| **Home Assistant app** | Hearth on every phone, with lists, buttons and alerts<br>[Install it](docs/HOME-ASSISTANT.md#set-it-up) |
+| **Together** | Nine private pages for two people<br>[`data/together.local.json`](docs/together/README.md#turn-it-on) |
+| **Holiday looks** | Colors, decorations and visitors<br>On by itself |
+| **Nextcloud calendars** | Every calendar, in its Nextcloud color<br>`BURROW_CAL_FAMILY_CALDAV_*` |
+| **Pet care** | Fed and Walk: green when done, red when due<br>`data/pets.local.json` |
+| **New tonight** | Today's episodes and new movies<br>`BURROW_SONARR_*` `BURROW_RADARR_*` |
+| **Grown-ups' tasks** | Adults on the Tasks card, next to the kids<br>`BURROW_WALL_ADULT_TASKS=on` |
+| **Server health** | A red pill while a home server does not answer<br>`BURROW_HEALTH_CHECKS` |
+| **House name** | Your own name at the top of the wall<br>`BURROW_HOUSE_NAME` |
+| **Settings menu** | A faint gear in the wall's corner, behind a PIN<br>`BURROW_SETTINGS_PIN` |
+
+Every `BURROW_` name goes into `.env` and is explained in [`.env.example`](.env.example).
+
+<details>
+<summary><b>Good to know</b></summary>
+
+- **Settings menu:** it changes the house name, pet care, servers, New tonight, the wall's cards and Outside without touching a file. It locks after two minutes without a tap.
+- **Pet care:** a wrong tap can be undone within 10 minutes: tap again.
+- **Verse card:** pet care and New tonight take its place. It comes back when both are off, or with its switch in the settings menu.
+- **Calendars:** use a Nextcloud app password. `BURROW_CAL_FAMILY_CALDAV_CALENDARS` shows only the ones you name, `BURROW_CAL_FAMILY_CALDAV_EXCLUDE` leaves some out.
+- **Holidays:** see one today with `BURROW_HOLIDAY_PREVIEW=halloween`, or switch them all off with `BURROW_HOLIDAY_LOOKS=off`.
+- **Alerts without the app:** `BURROW_HA_EVENTS=on` with [this automation](examples/home-assistant/burrow-phone-alerts.yaml). Use this or the app's own alerts, or everything is told twice.
+
+</details>
+
+## Set it up
+
+### 1. Start it
 
 ```bash
 git clone https://github.com/matthewbunn/the-hole.git hearth
 cd hearth
-cp .env.example .env                                  # fill in what you use
-cp data/pets.example.json data/pets.local.json        # optional: pet care card
+cp .env.example .env   # all optional
+docker compose up -d --build
+```
+
+- **Wall:** `http://<server>:7780/panel`
+- **Phones and computers:** `http://<server>:7780/`
+
+It starts with a made-up family, so you can look around first. This shows the passwords:
+
+```bash
+docker compose exec burrow cat /app/var/initial-credentials.txt
+```
+
+### 2. Make it yours
+
+Everything private lives in these files. Git and the container image leave them all out.
+
+| File | What is in it |
+|---|---|
+| `.env` | Addresses, keys and switches ([example](.env.example)) |
+| `data/family.local.json` | Your family ([example](data/family.json)) |
+| `data/pets.local.json` | Your pets and their buttons ([example](data/pets.example.json)) |
+| `data/house.local.json` | Lights and doors for Outside ([example](data/house.example.json)) |
+| `data/house/` | Pictures of your own house ([how](docs/LIVE-HOUSE.md#your-own-house)) |
+| `data/together.local.json` | The two people ([how](docs/together/README.md#turn-it-on)) |
+
+Write your family file, then start over with it. The old database is kept as a backup.
+
+```bash
+docker compose cp data/family.local.json burrow:/app/var/
+docker compose stop
+docker compose run --rm burrow bun run reset-family --yes
+docker compose up -d
+```
+
+Copy the other files in the same way. `.env` already has a line for each one: take off the `#`, then run `docker compose up -d`.
+
+### 3. Get the newest version
+
+Your data stays.
+
+```bash
+git pull && docker compose up -d --build
+```
+
+<details>
+<summary><b>Without Docker</b></summary>
+
+```bash
 bun install && bun run seed && bun run build && bun start
 ```
 
-Then open `http://<server>:7780/panel` on the wall and `http://<server>:7780/` on phones. Every option above is documented in `.env.example`.
+The private files stay in `data/`, and the passwords are in `var/initial-credentials.txt`. To start over with your own family, stop Hearth and run `bun run reset-family --yes`.
+
+</details>
+
+## How it fits together
+
+![The kitchen wall talks to Hearth directly, only at home. Phones use the Home Assistant app, at home or away, and Home Assistant passes everything on to Hearth and back. Hearth reads calendars from Nextcloud, photos from Immich, and new shows from Sonarr and Radarr](docs/how-it-fits.svg)
+
+- **The wall** is a Raspberry Pi 5 with a full-screen browser on `/panel`. It has no sign-in, so it answers nothing that comes in through a proxy or a tunnel, and only addresses in `BURROW_WALL_NETS` can change something.
+- **Home Assistant** gives the lights, sensors and weather (`BURROW_HASS_URL`, `BURROW_HASS_TOKEN`, `BURROW_WEATHER_ENTITY`).
+- **Photos** come from Immich (`BURROW_IMMICH_URL`, `BURROW_IMMICH_KEY`).
+- **Voice** uses a ReSpeaker Lite USB microphone. In the [Pi guide](docs/VIDEO-577-BUILD.md), skip the step for the 2-Mic HAT, and set `WALL_AUDIO_SOURCE_MATCH` to the USB microphone.
+- **Next:** who is in which room, with an ESP32 in each room, Bermuda in Home Assistant, and a tag on the dog.
+
+**Secrets:** keys, tokens and passwords live only in `.env`. The settings menu never shows or keeps them. It only says which ones are set.
+
+## Guides
+
+| About | Read |
+|---|---|
+| Outside, and pictures of your own house | [LIVE-HOUSE.md](docs/LIVE-HOUSE.md) |
+| Hearth in the Home Assistant app | [HOME-ASSISTANT.md](docs/HOME-ASSISTANT.md) |
+| Together, page by page | [together/README.md](docs/together/README.md) |
+| The Raspberry Pi, the touch screen and the voice | [VIDEO-577-BUILD.md](docs/VIDEO-577-BUILD.md) |
+| Who can reach what | [SECURITY.md](SECURITY.md) |
+| Changing Hearth with an AI | [AGENTS.md](AGENTS.md), [PROMPTS.md](PROMPTS.md) |
 
 ---
 
 # The Burrow (upstream)
+
+Everything from the original project still works. This is its own manual, unchanged.
+
+<details>
+<summary><b>Open the manual of The Burrow</b></summary>
 
 **Own your family calendar, chore board, reward currency, moving-photo newspaper, and home dashboard—without a locked-down screen, a monthly subscription, or a cloud account.**
 
@@ -202,3 +296,5 @@ bun run roundtrip                # Prove export -> restore -> export is byte-ide
 ## License
 
 Released under the **[MIT License](LICENSE)** (`Copyright (c) 2026 NetworkChuck`). Fork it, point your AI at [`PROMPTS.md`](PROMPTS.md) (which writes your personal family roster to gitignored `data/family.local.json`), and make it your family's own.
+
+</details>
