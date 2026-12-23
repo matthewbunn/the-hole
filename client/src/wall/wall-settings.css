@@ -90,6 +90,12 @@
 .wall-settings-switch span { position: absolute; top: 4px; left: 4px; width: 40px; height: 40px; border-radius: 50%; background: var(--surface); box-shadow: var(--shadow-sm); }
 .wall-settings-toggle[aria-pressed="true"] .wall-settings-switch { background: var(--accent-2); border-color: var(--accent-2); }
 .wall-settings-toggle[aria-pressed="true"] .wall-settings-switch span { left: 48px; }
+/* One of a few: the chosen one is told by its heavier rule and the line under its word, not by colour alone. */
+.wall-settings-choice { display: flex; align-items: center; gap: 12px; min-height: 104px; padding: 0 8px; }
+.wall-settings-choice > span { flex: 1; }
+.wall-settings-choice b { display: block; font-size: 26px; }
+.wall-settings-choice small { display: block; font-size: 21px; color: var(--ink-2); }
+.wall-settings-choice .wall-settings-btn[aria-pressed="true"] { background: var(--accent-2); border-color: var(--accent-2); color: var(--surface); text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; }
 
 /* The keyboard over the sheet's foot. */
 .wall-settings-type {

@@ -133,6 +133,32 @@
   --news-dot:     rgba(58,44,28,.22);      /* the dot screen printed over the photograph */
   --news-vign:    rgba(35,26,18,.45);      /* the photograph's darkened edge */
   --news-lift:    rgba(255,248,225,.55);   /* a turning page's lifting edge */
+  /* Outside (docs/LIVE-HOUSE.md): words and glass laid over a picture of the house in any weather,
+     so they are one dark glass and one light ink in every look; only the gold follows the season.
+     --glass-ink-2 is the quietest ink there: 4.5 : 1 on --glass even over snow at noon. */
+  --glass:       rgba(20,20,26,.82);
+  --glass-shade: rgba(14,15,20,.72);       /* under words that have no glass of their own */
+  --glass-ground: #15161c;                 /* the page behind the glass, where the picture ends */
+  --glass-lit:   rgba(255,255,255,.12);    /* the hour or the day picked, a light that is on */
+  --glass-line:  rgba(255,255,255,.20);
+  --glass-ink:   #fbf6ea;
+  --glass-ink-2: #d8d2c4;
+  --glass-off:   #9a968c;                  /* a mark for off; decoration, never text */
+  --glass-look:  #ffb454;                  /* needs a look: always beside the words that say why */
+  /* The weather's own colours, in its small marks and along the forecast curve. The numbers always
+     say the same thing in words, so none of these is ever the only sign. */
+  --wx-sun:      #f7c948;
+  --wx-moon:     #f3e6b8;
+  --wx-cloud:    #e6e9f0;
+  --wx-cloud-2:  #aeb6c6;
+  --wx-rain:     #7dbbff;
+  --wx-snow:     #e2f2ff;
+  --wx-t-10:     #9aa5ff;                  /* the curve's colour at 10 degrees Fahrenheit */
+  --wx-t-32:     #66c7f4;
+  --wx-t-50:     #5fd3b5;
+  --wx-t-65:     #a8d86c;
+  --wx-t-80:     #f5c04a;
+  --wx-t-95:     #f0824a;
   /* The wall Map's iron-gall ink (run ISA burrow-wall-map ISC-15): a hand-inked plan on the
      parchment, the same in every look as the newsprint's ink is. Both are card inks (the
      parchment paints its own background); --map-ink also letters the room names. */

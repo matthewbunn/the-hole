@@ -254,6 +254,7 @@ test('ISC-377: registry GET route walk hides an active guest from family people 
         chapter: ['3', '8'],
         day: ['1'],
         entityId: ['fixture-missing'],
+        file: ['house.json', 'fixture-missing.webp'],
         year: ['2012', '1998'],
         section: ['home', 'dates', 'care', 'tonight', 'meals', 'memories', 'notes', 'utility', 'goodnight'],
         kind: ['photo', 'motion'],

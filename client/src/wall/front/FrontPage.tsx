@@ -16,11 +16,17 @@
  * but the photograph takes it down at once and reaches nothing under it; a
  * tap on the photograph opens the memories viewer on it, and closing the
  * viewer comes back to the home board (ISC-131). It never plays sound.
+ *
+ * With Outside as the resting screen (docs/LIVE-HOUSE.md) the same rules bring
+ * up the house in its weather instead of the newspaper (OutsideRest.tsx), and
+ * its forecast takes the photograph's part: a touch there opens Outside.
  */
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { WallFrontPageProps } from '../contract.ts';
 import { useWallHeld } from '../hold.ts';
 import { wallSlides } from '../../screens/PensieveWall.tsx';
+import { useWallOutside } from '../outside/context.ts';
+import { OutsideRest } from '../outside/OutsideRest.tsx';
 import { FrontPageView } from './FrontPageView.tsx';
 import { CLIP_RETRY_AFTER_MS, clipMayTry, refusedClips } from './clip.ts';
 import { FrontTimerHoldsGate, useFrontTimerHolds } from './timers-read.ts';
@@ -48,6 +54,8 @@ function FrontPageLayer({ panel, now, lost, patActive, openPhoto }: WallFrontPag
   const timers = useFrontTimerHolds();
   const [state, apply] = useReducer((current: FrontState, input: FrontInput) => frontStep(current, input), Date.now(), frontStart);
   const rest = restHours(panel?.blocks.pensieve?.front);
+  const { told, cover } = useWallOutside();
+  const outside = told?.outside.rest ? told : null;
 
   // What holds the wall this instant, written at each render and read by the clock's own callback (never inside an updater).
   const holds = useRef<FrontHolds>({ pat: patActive, held, ringing: timers.ringing, night: false });
@@ -210,19 +218,28 @@ function FrontPageLayer({ panel, now, lost, patActive, openPhoto }: WallFrontPag
     return () => window.clearTimeout(done);
   }, [turn.turning]);
 
+  // Nothing behind a page that is up needs drawing (the sky behind the board); it is wanted again as the page fades.
+  useEffect(() => {
+    cover(up);
+    return () => cover(false);
+  }, [cover, up]);
+
   if (!frontDrawn(state)) return null;
+  const leaving = state.phase === 'leaving';
   return (
     <div className="wall-front-catch" onClick={letGo} onPointerUp={lifted} onPointerCancel={lifted}>
-      <FrontPageView
-        panel={panel}
-        now={now}
-        lost={lost}
-        lead={shown ? { shown, coming } : null}
-        leaving={state.phase === 'leaving'}
-        motionHeld={patActive}
-        onOpen={openPhoto}
-        onClipFailed={onClipFailed}
-      />
+      {outside ? <OutsideRest told={outside} leaving={leaving} /> : (
+        <FrontPageView
+          panel={panel}
+          now={now}
+          lost={lost}
+          lead={shown ? { shown, coming } : null}
+          leaving={leaving}
+          motionHeld={patActive}
+          onOpen={openPhoto}
+          onClipFailed={onClipFailed}
+        />
+      )}
     </div>
   );
 }

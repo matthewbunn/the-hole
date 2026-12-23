@@ -18,6 +18,8 @@ import { shareWallZone, WallFamily } from './WallFamily.tsx';
 import { WallHouse } from './WallHouse.tsx';
 import { WallNote } from '../note/WallNote.tsx';
 import { wallNoteUse } from '../note/use.ts';
+import { useWallOutside } from '../outside/context.ts';
+import { OutsidePage } from '../outside/OutsidePage.tsx';
 import '../wall-views.css';
 
 /** The /api/panel blocks each door hosts, from the contract. */
@@ -45,11 +47,19 @@ export function WallViewHost({ view, panel: given, panelAsked = 0, houseAnswer, 
       ) : view === 'family' ? (
         <WallFamily panel={panel} panelAsked={panelAsked} reload={reload} onHome={onHome} focusPerson={focusPerson} />
       ) : (
-        // THE HOUSE draws its own bar, so its Home wipes the Map's ink before the board returns (ISC-2).
-        <WallHouse panel={panel} panelAsked={panelAsked} answer={houseAnswer} onHome={onHome} />
+        <HouseDoor panel={panel} panelAsked={panelAsked} houseAnswer={houseAnswer} onHome={onHome} />
       )}
     </div>
   );
+}
+
+/** THE HOUSE: the Map, and once it is turned on, a second page with the house in its weather (docs/LIVE-HOUSE.md). */
+function HouseDoor({ panel, panelAsked, houseAnswer, onHome }: { panel: WallPanel; panelAsked: number } & Pick<WallViewHostProps, 'houseAnswer' | 'onHome'>) {
+  const { told, now, page, open } = useWallOutside();
+  const outside = told?.outside.page ? told : null;
+  if (outside && page === 'outside') return <OutsidePage first={outside} now={now} onHome={onHome} onMap={() => open('map')} />;
+  // The Map draws its own bar, so its Home wipes the Map's ink before the board returns (ISC-2).
+  return <WallHouse panel={panel} panelAsked={panelAsked} answer={houseAnswer} onHome={onHome} onOutside={outside ? () => open('outside') : undefined} />;
 }
 
 /**

@@ -21,6 +21,7 @@
     { "path": "/api/m/prayer/gc", "why": "the parents' GC list" },
     { "prefix": "/api/m/prayer/gc/", "why": "the parents' GC list" },
     { "path": "/api/m/map/state", "why": "the Map's live devices" },
+    { "path": "/api/m/map/outside", "why": "Outside's live lamps and labels" },
     { "path": "/api/m/map/controls", "why": "the Map's live devices" },
     { "prefix": "/api/m/map/music/", "why": "the Map's music catalogue" },
     { "path": "/api/m/map/together", "why": "the two adults' overview: whereabouts, unread letters" },

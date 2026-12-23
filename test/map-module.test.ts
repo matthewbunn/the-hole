@@ -218,6 +218,8 @@ describe("Marauder's Map registry contract", () => {
         scope: 'map:read',
         admin: undefined,
       },
+      { method: 'GET', path: '/outside', scope: 'map:read', admin: undefined },
+      { method: 'GET', path: '/house/:file', scope: 'map:read', admin: undefined },
       {
         method: 'POST',
         path: '/toggle',
