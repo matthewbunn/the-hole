@@ -1915,6 +1915,36 @@ export const map: BurrowModule = {
         return { ok: true };
       },
     },
+    // Pet care from a phone (care.ts): the wall's two taps, with the person who made them.
+    {
+      method: 'GET',
+      path: '/care',
+      scope: 'map:read',
+      handler: (ctx) => care.panelCare(ctx.db) ?? { pets: [] },
+    },
+    {
+      method: 'POST',
+      path: '/care',
+      scope: 'map:write',
+      handler: async (ctx) => {
+        const body = await ctx.body<Record<string, unknown>>();
+        const row = care.markCare(ctx.db, body?.pet, body?.item, 'portal', mine(ctx));
+        audit(ctx.db, ctx.actor, 'map.care', `${row.pet}/${row.item}`, { id: row.id });
+        return { id: row.id, at: row.at };
+      },
+    },
+    {
+      method: 'POST',
+      path: '/care/undo',
+      scope: 'map:write',
+      handler: async (ctx) => {
+        mine(ctx);
+        const body = await ctx.body<Record<string, unknown>>();
+        const row = care.undoCare(ctx.db, body?.id);
+        audit(ctx.db, ctx.actor, 'map.care.undo', `${row.pet}/${row.item}`, { id: row.id });
+        return { ok: true };
+      },
+    },
   ],
 
   widget: (ctx: ViewCtx) => ({

@@ -11,6 +11,7 @@ import { allMigrations, MODULES, navigation } from './modules/index.ts';
 import { audit, recentAudit } from './audit.ts';
 import { activityForUser, handleAdmin } from './admin.ts';
 import { ANSWERED_AS_HEADER } from '../shared/answered-as.ts';
+import { SHOWN_UNDER_HEADER, shownUnder } from '../shared/shown-under.ts';
 import {
   actorPerson,
   agentPerson,
@@ -24,11 +25,12 @@ import {
   logout,
   requireScope,
   resolveActor,
+  revokeToken,
   sessionIdFor,
   prepareSessionRequest,
   type Actor,
 } from './auth.ts';
-import { badRequest, errorResponse, forbidden, json, matchPath, notFound } from './lib/http.ts';
+import { badRequest, errorResponse, forbidden, json, matchPath, notFound, unauthorized } from './lib/http.ts';
 import { now } from './lib/ids.ts';
 import { getMedia, storeMedia } from './media.ts';
 import { markSeen, perchFor } from './perch.ts';
@@ -222,7 +224,9 @@ async function handle(
     // look, so someone who picked Evergreen never flashes Fireside first.
     // Text files on the allowlist go out compressed (smooth pass ISC-64);
     // the document, images, and the API above are untouched.
-    return encodeStatic(req, staticFile(path, CLIENT_DIST, () => houseSeason(db, documentViewer(db, req, path, new Date())).theme));
+    return encodeStatic(req, staticFile(
+      path, CLIENT_DIST, () => houseSeason(db, documentViewer(db, req, path, new Date())).theme, shownUnder(req.headers.get(SHOWN_UNDER_HEADER)),
+    ));
   } catch (err) {
     return errorResponse(err);
   }
@@ -526,6 +530,24 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
     return json({ ok: true });
   }
 
+  // Has anything changed? Every change leaves an audit row, so the newest row's number answers without a read of
+  // anything else, and says nothing of who or what. Home Assistant asks every few seconds (docs/HOME-ASSISTANT.md).
+  if (path === '/api/pulse' && req.method === 'GET') {
+    requireScope(actor, 'core:read');
+    return json({ last: db.query<{ last: number }, []>('SELECT COALESCE(MAX(id), 0) AS last FROM audit_log').get()!.last });
+  }
+
+  // An agent hands its own token back, as Home Assistant does when Hearth is taken out of it. It can only lose
+  // reach this way, so no scope is asked.
+  if (path === '/api/token' && req.method === 'DELETE') {
+    if (actor.kind !== 'agent') throw unauthorized('only a token can hand itself back');
+    db.transaction(() => {
+      revokeToken(db, actor.id);
+      audit(db, actor, 'token.return', actor.id, {});
+    }).immediate();
+    return json({ ok: true });
+  }
+
   if (path === '/api/people' && req.method === 'GET') {
     requireScope(actor, 'core:read');
     // The family roster in the viewer's words: through the one name seam, so a
@@ -665,7 +687,18 @@ export function stampTheme(html: string, theme: string): string {
   );
 }
 
-export function staticFile(path: string, clientRoot = CLIENT_DIST, theme: () => string = () => EVERYDAY.theme): Response {
+/**
+ * The document for a Hearth shown under `base` (shared/shown-under.ts): the files it names are found there, and
+ * `data-base` tells the client. At Hearth's own address `base` is '' and the document is as the build wrote it.
+ */
+export function placeDocument(html: string, base: string): string {
+  if (!base) return html;
+  return html
+    .replace(/\b(src|href)="(?=\/(?!\/))/g, `$1="${base}`)
+    .replace(/<html\b/i, `$& data-base="${base}"`);
+}
+
+export function staticFile(path: string, clientRoot = CLIENT_DIST, theme: () => string = () => EVERYDAY.theme, base = ''): Response {
   if (!existsSync(clientRoot)) {
     return new Response(
       'The Burrow client is not built yet.\n\n  cd ~/code/burrow && bun run build\n',
@@ -686,19 +719,20 @@ export function staticFile(path: string, clientRoot = CLIENT_DIST, theme: () => 
   const rawHtml = ext === '.html' ? stampTheme(readFileSync(target, 'utf8'), theme()) : null;
   const body =
     rawHtml !== null
-      ? rawHtml.replace(/<html\b[^>]*>/i, (tag) =>
+      ? placeDocument(rawHtml.replace(/<html\b[^>]*>/i, (tag) =>
           /\sdata-tz="[^"]*"/i.test(tag)
             ? tag.replace(/\sdata-tz="[^"]*"/i, ` data-tz="${houseTimeZone()}"`)
             : tag.replace(/>$/, ` data-tz="${houseTimeZone()}">`),
-        )
+        ), base)
       : readFileSync(target);
   return new Response(body, {
     headers: {
       'content-type': TYPES[ext] ?? 'application/octet-stream',
       'cache-control': isFile && path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
-      // The served document is stamped for the viewer her cookie names, so no
-      // cache may hand one person's first paint to another.
-      ...(ext === '.html' ? { vary: 'Cookie' } : {}),
+      // The served document is stamped for the viewer her cookie names and for
+      // the path it is shown under, so no cache may hand one person's first
+      // paint to another.
+      ...(ext === '.html' ? { vary: `Cookie, ${SHOWN_UNDER_HEADER}` } : {}),
     },
   });
 }

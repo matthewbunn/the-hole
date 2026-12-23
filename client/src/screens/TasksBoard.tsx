@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import type { TasksBoard } from '../api.ts';
+import { BASE } from '../base.ts';
 import { moreWords, useFitRows, type FitSelectors } from '../wall/views/fit-rows.ts';
 import { TASK_PART_LABEL, taskDayLabel, taskKey, taskPartGroups, type TaskPerson } from '../tasks-client.ts';
 import { TaskPersonMark, TaskPictureMark } from './TaskMarks.tsx';
@@ -30,7 +31,7 @@ function BoardCard({person,board,onFace,fit=false}:{person:BoardPerson;board:Tas
   </article>;
 }
 function BoardSummary({board,onFace}:{board:TasksBoard;onFace:BoardActions['onFace']}) {
-  return <section className="tasks-summary" aria-label="Tasks summary"><header className="tasks-bar"><h2 className="page-title">Tasks</h2><a className="btn tasks-ground-button" href="/panel/tasks">Open board ›</a></header><div className="tasks-summary-grid">
+  return <section className="tasks-summary" aria-label="Tasks summary"><header className="tasks-bar"><h2 className="page-title">Tasks</h2>{BASE?null:<a className="btn tasks-ground-button" href="/panel/tasks">Open board ›</a>}</header><div className="tasks-summary-grid">
     {board.lists.map(person=>{const open=taskPartGroups(person.items.filter(item=>!item.done),board.current_part).flatMap(group=>group.items);return <button key={person.id} className="card btn btn-quiet tasks-summary-person" onClick={()=>onFace(person)}><TaskPersonMark id={person.id} name={person.name} size={48}/><span className="tasks-summary-copy"><span className="tasks-summary-name">{person.name}<b>{open.length} left</b></span><span className="tasks-summary-next">{open[0]?<><TaskPictureMark picture={open[0].picture} name={open[0].name} size={32}/>{open[0].name}</>:'All done today'}</span></span></button>;})}
   </div></section>;
 }

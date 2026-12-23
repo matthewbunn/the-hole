@@ -78,6 +78,7 @@ describe('grocery module skeleton', () => {
       'grocery/001_schema.sql',
       'grocery/002_flatten.sql',
       'grocery/003_dinner.sql',
+      'grocery/004_cleared.sql',
     ]);
     expect(
       grocery.routes.map(({ method, path, scope, admin }) => ({
@@ -105,6 +106,10 @@ describe('grocery module skeleton', () => {
         scope: 'grocery:write',
         admin: undefined,
       },
+      // A check-off taken back, a rename, and off the list for good (what a to-do list in another app does).
+      { method: 'POST', path: '/items/:id/open', scope: 'grocery:write', admin: undefined },
+      { method: 'PATCH', path: '/items/:id', scope: 'grocery:write', admin: undefined },
+      { method: 'DELETE', path: '/items/:id', scope: 'grocery:write', admin: undefined },
       // Dinner, one line a day (wall beats Skylight F10): the phone's read, a parent's set and clear, and Pat's door.
       { method: 'GET', path: '/dinner', scope: 'grocery:read', admin: undefined },
       { method: 'PUT', path: '/dinner/:day', scope: 'grocery:write', admin: true },
@@ -126,7 +131,7 @@ describe('grocery module skeleton', () => {
     seedUsers(db);
     const alex = userId('Alex');
     const sam = userId('Sam');
-    const empty = { items: [], history_names: [] };
+    const empty = { items: [], checked: [], history_names: [] };
 
     expect(await state(db, actor(alex, 'member'))).toEqual({
       viewer: { user_id: alex },

@@ -14,7 +14,8 @@ Everything from the upstream project still works (see [The Burrow (upstream)](#t
 |---|---|---|
 | **House name** | Your own name at the top of the wall (ours: HEARTH), FAMILY PORTAL under it | `houseName` in `data/family.local.json`, `BURROW_HOUSE_NAME`, or the settings menu |
 | **Nextcloud calendars** | Every Nextcloud calendar on the wall, each in its own Nextcloud color, updating when you recolor it in Nextcloud | `BURROW_CAL_FAMILY_CALDAV_URL` / `_USERNAME` / `_PASSWORD` (app password); filter with `_CALDAV_CALENDARS` / `_CALDAV_EXCLUDE` |
-| **Phone alerts** | A Home Assistant phone notification when a task is checked off or an event is added on the wall | `BURROW_HA_EVENTS=on` + `examples/home-assistant/burrow-phone-alerts.yaml` |
+| **Home Assistant app** | Hearth in the menu of the Home Assistant app on every phone; groceries, tasks, dinner and pet care as lists and buttons that stay in step with the wall; alerts with a Done button | [Set it up](docs/HOME-ASSISTANT.md) |
+| **Phone alerts by automation** | The older way: a Home Assistant phone notification when a task is checked off or an event is added on the wall. Not together with the row above, which has its own alerts | `BURROW_HA_EVENTS=on` + `examples/home-assistant/burrow-phone-alerts.yaml` |
 | **Grown-ups on the Tasks card** | Adults with a task today show on the wall next to the kids | `BURROW_WALL_ADULT_TASKS=on` or the settings menu |
 | **Server health pill** | A small red pill at the top of the wall while a home server stops answering | `BURROW_HEALTH_CHECKS=Name=URL,...` or the settings menu |
 | **Pet care card** | Fed / Walk buttons (add Meds or anything else later); green when done, red when due again; tap again within 10 min to undo | `data/pets.local.json` (copy `data/pets.example.json`) or the settings menu |
@@ -43,7 +44,7 @@ API keys, tokens and passwords live only in `.env`. The settings menu never stor
 ```
 
 - **Hearth** runs as a Docker Compose stack (`docker-compose.yml`) on the home server; the Pi only shows `/panel` in a kiosk browser.
-- **Home Assistant** (`BURROW_HASS_URL` / `BURROW_HASS_TOKEN`) drives lights on the map, phone alerts and the voice assistant.
+- **Home Assistant** (`BURROW_HASS_URL` / `BURROW_HASS_TOKEN`) drives lights on the map, phone alerts and the voice assistant. The other way round, its app shows Hearth on the phones ([how](docs/HOME-ASSISTANT.md)).
 - **Calendars** come from Nextcloud over CalDAV; **photos** from Immich (`BURROW_IMMICH_*`).
 - **Voice**: the ReSpeaker Lite is a USB mic, so skip the 2-Mic HAT overlay step in the Pi setup script and point `WALL_AUDIO_SOURCE_MATCH` at the USB mic.
 - **Room presence** (planned): ESP32 BLE proxies in each room + the Bermuda integration in Home Assistant, with a BLE tag on the dog, shown as customizable name tags on the map.

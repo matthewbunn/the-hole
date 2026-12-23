@@ -18,6 +18,7 @@
  *   change never blinks; with no look at all the page is told (`onShown`), and
  *   keeps the sky and a plain list of the lights.
  */
+import { placed } from '../../base.ts';
 import { clamp, lerp, smooth } from './cielo/util.ts';
 
 export const HOUSE_LOOKS = ['clear', 'overcast', 'dusk', 'night'] as const;
@@ -179,7 +180,7 @@ export class HouseScene {
       entry.at = Date.now();
       if (!this.shown && this.looks().every((look) => this.pictures.get(look)?.state === 'failed')) this.tell(false);
     };
-    image.src = src;
+    image.src = placed(src);
   }
 
   /** The looks this moment is made of. */

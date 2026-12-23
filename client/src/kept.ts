@@ -23,6 +23,7 @@
 // record kept per address is bounded, and a new house day empties them.
 
 import { ANSWERED_AS_NOBODY, ANSWERED_AS_UNRESOLVED } from '../../shared/answered-as.ts';
+import { inApp } from './base.ts';
 import { houseTimeZone, setHouseTimeZone } from './wall/home/header.ts';
 
 /** Who the shell says is signed in. person = the signed-in person (impersonating.real.id, else user.id);
@@ -335,7 +336,7 @@ function wallPath(path: string): boolean {
 /** A3: the wall's pages never open a document, so the wall can never retire and lose its PIN session. */
 function onWallPage(): boolean {
   const here = (globalThis as { location?: { pathname?: string } }).location?.pathname;
-  return typeof here === 'string' && wallPath(here);
+  return typeof here === 'string' && wallPath(inApp(here) ?? here);
 }
 
 /** S3: the stamp of every answer made under the cookie session is read here before anything else is done with it,

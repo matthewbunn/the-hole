@@ -34,8 +34,19 @@ type GroceryPanelItem = {
   qty_note: string | null;
 };
 
+/** How long an item that was checked off can still be put back from the list, and how many are shown. */
+const CHECKED_MS = 24 * 60 * 60_000;
+const CHECKED_MAX = 30;
+
 export function norm(name: string): string {
   return name.toLowerCase().trim().replace(/\s+/g, ' ');
+}
+
+/** The item that stands on the list under this name, when there is one. */
+function activeNamed(db: DB, normName: string): string | null {
+  return db.query<{ id: string }, [string]>(
+    `SELECT id FROM grocery_items WHERE state='active' AND norm_name=? ORDER BY created_at,id LIMIT 1`,
+  ).get(normName)?.id ?? null;
 }
 
 /** Shared parent/member intake. The caller's audit participates in the same transaction. */
@@ -43,14 +54,12 @@ export function addGroceryItem(db: DB, userId: string, input: { name: unknown; q
   recordAudit: (action: string, id: string, meta: { user: string }) => void) {
   const name = itemName(input.name), normName = norm(name), note = qtyNote(input.qty_note), createdAt = now();
   return db.transaction(() => {
-    const existing = db.query<{ id: string }, [string]>(
-      `SELECT id FROM grocery_items WHERE state='active' AND norm_name=? ORDER BY created_at,id LIMIT 1`,
-    ).get(normName);
+    const existing = activeNamed(db, normName);
     if (existing) {
       db.query(`INSERT INTO grocery_item_requests(item_id,user_id,created_at) VALUES(?,?,?)
-        ON CONFLICT(item_id,user_id) DO NOTHING`).run(existing.id, userId, createdAt);
-      recordAudit('grocery.item.bump', existing.id, { user: userId });
-      return intakeItem(db, existing.id, userId)!;
+        ON CONFLICT(item_id,user_id) DO NOTHING`).run(existing, userId, createdAt);
+      recordAudit('grocery.item.bump', existing, { user: userId });
+      return intakeItem(db, existing, userId)!;
     }
     const id = rid('gri');
     db.query(`INSERT INTO grocery_items(id,name,norm_name,qty_note,state,added_by,created_at,resolved_at)
@@ -143,6 +152,17 @@ function intake(db: DB, viewerId: string) {
     .map((item) => withRequesters(db, item, viewerId));
 }
 
+/** What was checked off in the last day, newest first, until it is put back or cleared away. */
+function checkedOff(db: DB) {
+  return db
+    .query<GroceryPanelItem & { resolved_at: string }, [string, number]>(
+      `SELECT id, name, qty_note, resolved_at FROM grocery_items
+        WHERE state = 'done' AND cleared_at IS NULL AND resolved_at > ?
+        ORDER BY resolved_at DESC, id LIMIT ?`,
+    )
+    .all(new Date(Date.now() - CHECKED_MS).toISOString(), CHECKED_MAX);
+}
+
 function historyNames(db: DB): string[] {
   const rows = db
     .query<{ norm_name: string }, []>(
@@ -159,6 +179,7 @@ function state(ctx: Ctx) {
   return {
     viewer: { user_id: userId },
     items: intake(ctx.db, userId),
+    checked: checkedOff(ctx.db),
     history_names: historyNames(ctx.db),
   };
 }
@@ -238,16 +259,10 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
     const createdAt = now();
 
     const item = ctx.db.transaction(() => {
-      const existing = ctx.db
-        .query<{ id: string }, [string]>(
-          `SELECT id FROM grocery_items
-            WHERE state = 'active' AND norm_name = ?
-            ORDER BY created_at, id LIMIT 1`,
-        )
-        .get(normName);
+      const existing = activeNamed(ctx.db, normName);
       if (existing) {
-        auditPanel(ctx.db, 'grocery.panel.item.bump', existing.id, {});
-        return panelItem(ctx.db, existing.id);
+        auditPanel(ctx.db, 'grocery.panel.item.bump', existing, {});
+        return panelItem(ctx.db, existing);
       }
 
       const id = rid('gri');
@@ -280,11 +295,12 @@ function exportGrocery(db: DB): ExportFile[] {
         added_by: string | null;
         created_at: string;
         resolved_at: string | null;
+        cleared_at: string | null;
       },
       []
     >(
       `SELECT i.id, i.name, i.norm_name, i.qty_note, i.state,
-              u.name AS added_by, i.created_at, i.resolved_at
+              u.name AS added_by, i.created_at, i.resolved_at, i.cleared_at
          FROM grocery_items i LEFT JOIN users u ON u.id = i.added_by
         ORDER BY i.created_at, i.id`,
     )
@@ -359,13 +375,14 @@ function restoreGrocery(db: DB, files: readonly ExportFile[], people: RestorePeo
   const dinnerText = fileText(files, DINNER_FILE);
   const dinners = dinnerText === undefined ? [] : readDinners(dinnerText, people);
   const itemKeys = [
-    'added_by', 'created_at', 'id', 'name', 'norm_name', 'qty_note', 'resolved_at', 'state',
+    'added_by', 'cleared_at', 'created_at', 'id', 'name', 'norm_name', 'qty_note', 'resolved_at', 'state',
   ];
   const text = (value: unknown) => value as string;
 
   db.transaction(() => {
     for (const [index, row] of items.entries()) {
-      const item = { ...row };
+      // An export from before items could be cleared has no `cleared_at`.
+      const item: typeof row = { cleared_at: null, ...row };
       if (Object.hasOwn(item, 'store_id')) delete item.store_id;
       if (Object.hasOwn(item, 'order_id')) delete item.order_id;
       if (!exactKeys(item, itemKeys)
@@ -374,7 +391,8 @@ function restoreGrocery(db: DB, files: readonly ExportFile[], people: RestorePeo
         || typeof item.state !== 'string'
         || !['active', 'done', 'ordered', 'dismissed'].includes(item.state)
         || !validIso(item.created_at)
-        || (item.resolved_at !== null && !validIso(item.resolved_at))) {
+        || (item.resolved_at !== null && !validIso(item.resolved_at))
+        || (item.cleared_at !== null && !validIso(item.cleared_at))) {
         throw new Error(`grocery item marker ${index} is malformed`);
       }
       const addedBy = remapUser(people, item.added_by, `grocery item marker ${index} is malformed`);
@@ -383,11 +401,11 @@ function restoreGrocery(db: DB, files: readonly ExportFile[], people: RestorePeo
         : text(item.state);
       db.query(
         `INSERT INTO grocery_items
-           (id, name, norm_name, qty_note, state, added_by, created_at, resolved_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+           (id, name, norm_name, qty_note, state, added_by, created_at, resolved_at, cleared_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
         text(item.id), text(item.name), text(item.norm_name), nullable(item.qty_note),
-        state, addedBy, text(item.created_at), nullable(item.resolved_at),
+        state, addedBy, text(item.created_at), nullable(item.resolved_at), nullable(item.cleared_at),
       );
     }
     for (const [index, row] of requests.entries()) {
@@ -419,6 +437,10 @@ export const grocery: BurrowModule = {
     {
       name: 'grocery/003_dinner.sql',
       sql: readFileSync(join(import.meta.dir, '003_dinner.sql'), 'utf8'),
+    },
+    {
+      name: 'grocery/004_cleared.sql',
+      sql: readFileSync(join(import.meta.dir, '004_cleared.sql'), 'utf8'),
     },
   ],
   routes: [
@@ -458,6 +480,83 @@ export const grocery: BurrowModule = {
           ).run(resolvedAt, id);
           audit(ctx.db, ctx.actor, 'grocery.item.done', id, { user: userId });
           return { ...item, state: 'done', resolved_at: resolvedAt };
+        }).immediate();
+      },
+    },
+    {
+      // A check-off taken back. When that name stands on the list again already, that item answers.
+      method: 'POST',
+      path: '/items/:id/open',
+      scope: 'grocery:write',
+      handler: (ctx) => {
+        refusePatHouseToken(ctx);
+        const userId = personFor(ctx);
+        const id = ctx.params.id!;
+
+        return ctx.db.transaction(() => {
+          const item = ctx.db
+            .query<{ norm_name: string }, [string]>("SELECT norm_name FROM grocery_items WHERE id = ? AND state = 'done'")
+            .get(id);
+          if (!item) throw notFound('no such checked grocery item');
+          const again = activeNamed(ctx.db, item.norm_name);
+          if (again) return intakeItem(ctx.db, again, userId)!;
+          ctx.db.query(
+            "UPDATE grocery_items SET state = 'active', resolved_at = NULL, cleared_at = NULL WHERE id = ?",
+          ).run(id);
+          audit(ctx.db, ctx.actor, 'grocery.item.open', id, { user: userId });
+          return intakeItem(ctx.db, id, userId)!;
+        }).immediate();
+      },
+    },
+    {
+      method: 'PATCH',
+      path: '/items/:id',
+      scope: 'grocery:write',
+      handler: async (ctx) => {
+        refusePatHouseToken(ctx);
+        const userId = personFor(ctx);
+        const id = ctx.params.id!;
+        const body = objectValue(await ctx.body<unknown>());
+        const newName = body.name === undefined ? null : itemName(body.name);
+        const newNote = body.qty_note === undefined ? null : { text: qtyNote(body.qty_note) };
+        if (!newName && !newNote) throw badRequest('a name or a qty_note to change');
+
+        return ctx.db.transaction(() => {
+          const item = intakeItem(ctx.db, id, userId);
+          if (!item) throw notFound('no such active grocery item');
+          const name = newName ?? item.name;
+          const named = activeNamed(ctx.db, norm(name));
+          if (named && named !== id) throw badRequest('that is on the list already');
+          ctx.db.query('UPDATE grocery_items SET name = ?, norm_name = ?, qty_note = ? WHERE id = ?')
+            .run(name, norm(name), newNote ? newNote.text : item.qty_note, id);
+          audit(ctx.db, ctx.actor, 'grocery.item.edit', id, { user: userId });
+          return intakeItem(ctx.db, id, userId)!;
+        }).immediate();
+      },
+    },
+    {
+      // Off the list. One that was checked off is only cleared away: its name still feeds the suggestions.
+      method: 'DELETE',
+      path: '/items/:id',
+      scope: 'grocery:write',
+      handler: (ctx) => {
+        refusePatHouseToken(ctx);
+        const userId = personFor(ctx);
+        const id = ctx.params.id!;
+
+        return ctx.db.transaction(() => {
+          const item = ctx.db
+            .query<{ state: string }, [string]>('SELECT state FROM grocery_items WHERE id = ? AND cleared_at IS NULL')
+            .get(id);
+          if (!item) throw notFound('no such grocery item');
+          if (item.state === 'done') {
+            ctx.db.query('UPDATE grocery_items SET cleared_at = ? WHERE id = ?').run(now(), id);
+          } else {
+            ctx.db.query('DELETE FROM grocery_item_requests WHERE item_id = ?').run(id);
+            ctx.db.query('DELETE FROM grocery_items WHERE id = ?').run(id);
+          }
+          audit(ctx.db, ctx.actor, 'grocery.item.delete', id, { user: userId });
+          return { ok: true };
         }).immediate();
       },
     },

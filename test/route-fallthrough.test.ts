@@ -30,7 +30,7 @@ test('App resolves a URL nobody may open through one seam that lands on "/"', ()
   expect(source).toContain("    ) : path === '/admin' && me.role === 'admin' ? (\n      <Admin remembrall={me.remembrall} />\n    ) : null);");
   expect(source).not.toMatch(/\) : \(\n\s+<Home key=/);
   // Today renders inside HomeDoor, the one seam that rewrites the address and the path state together.
-  expect(source).toContain("const screen = routed ?? (\n    <HomeDoor path={path} land={() => { window.history.replaceState({}, '', '/'); setPath('/'); }}>");
+  expect(source).toContain("const screen = routed ?? (\n    <HomeDoor path={path} land={() => { window.history.replaceState({}, '', placed('/')); setPath('/'); }}>");
   const door = source.slice(source.indexOf('export function HomeDoor('));
   expect(door.slice(0, door.indexOf('return <>{children}</>;'))).toContain("if (path !== '/') landRef.current();");
   // The parents-only Tasks door is still gated in the chain itself.

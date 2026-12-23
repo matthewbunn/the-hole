@@ -1,0 +1,43 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "care_due": {
+        "default": "mdi:paw-off",
+        "state": {
+          "on": "mdi:paw"
+        }
+      }
+    },
+    "button": {
+      "care": {
+        "default": "mdi:paw"
+      }
+    },
+    "calendar": {
+      "calendar": {
+        "default": "mdi:calendar-heart"
+      }
+    },
+    "sensor": {
+      "countdown": {
+        "default": "mdi:party-popper"
+      },
+      "last_care": {
+        "default": "mdi:clock-check-outline"
+      }
+    },
+    "text": {
+      "dinner": {
+        "default": "mdi:silverware-fork-knife"
+      }
+    },
+    "todo": {
+      "groceries": {
+        "default": "mdi:cart-outline"
+      },
+      "tasks": {
+        "default": "mdi:clipboard-check-outline"
+      }
+    }
+  }
+}

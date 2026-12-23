@@ -4,6 +4,7 @@
  * header the UI gets and a token holder does not.
  */
 
+import { placed } from './base.ts';
 import { musicFailure, MusicRequestError } from './music-errors.ts';
 import { ANSWERED_AS_HEADER } from '../../shared/answered-as.ts';
 import {
@@ -1841,6 +1842,8 @@ export type GroceryItem = {
 export type GroceryState = {
   viewer: { user_id: string };
   items: GroceryItem[];
+  /** Checked off in the last day, newest first. */
+  checked: (GroceryPanelItem & { resolved_at: string })[];
   history_names: string[];
 };
 export type CopyworkPassage = { reference: string; text: string };
@@ -2582,7 +2585,7 @@ export async function call<T>(path: string, init: RequestInit = {}): Promise<T> 
       if (!sent) return stop();
       let res: Response;
       try {
-        res = await fetch(path, {
+        res = await fetch(placed(path), {
           credentials: 'same-origin',
           headers: init.body ? { 'content-type': 'application/json' } : {},
           ...init,
@@ -2664,7 +2667,7 @@ function admitted(sent: Sending | null, res: Response): boolean {
 export async function checkedFetch(path: string, init: RequestInit = {}, transport: typeof fetch = fetch): Promise<Response> {
   const sent = sending(path, init.method ?? 'GET', init.headers);
   if (!sent) return never<Response>();
-  const response = await transport(path, init);
+  const response = await transport(placed(path), init);
   if (!admitted(sent, response)) return never<Response>();
   return response;
 }
@@ -2746,7 +2749,7 @@ async function gcCall<T>(path: string, init: RequestInit = {}): Promise<T> {
   try {
     const sent = sending(`/api/m/prayer/gc${path}`, method);              // A5: the same gate as `call`
     if (!sent) return never<T>();
-    const response = await fetch(`/api/m/prayer/gc${path}`, {
+    const response = await fetch(placed(`/api/m/prayer/gc${path}`), {
       credentials: 'same-origin', cache: 'no-store',
       ...init, headers: init.body ? { 'content-type': 'application/json' } : {},
     });
@@ -3389,7 +3392,7 @@ export const api = {
     if(!path.startsWith(expected)||!path.endsWith('/audio')||path.includes('?')||path.includes('#'))throw new Error('That voice address is not a task.');
     const sent=sending(path,'GET',wallSession?{'X-Burrow-Wall-Session':wallSession}:{});
     if(!sent)return never<Blob>();
-    const response=await fetch(path,{signal,credentials:'same-origin',headers:wallSession?{'X-Burrow-Wall-Session':wallSession}:{}});
+    const response=await fetch(placed(path),{signal,credentials:'same-origin',headers:wallSession?{'X-Burrow-Wall-Session':wallSession}:{}});
     if(!admitted(sent,response))return never<Blob>();
     if(!response.ok)throw new ApiError(response.status,'Daddy’s voice could not be played.');
     return response.blob();
@@ -3558,7 +3561,7 @@ export const api = {
     try {
       const sent = sending('/api/m/school/narrations', 'POST');             // A5: the same gate as `call`
       if (!sent) return never<SchoolNarrationRecord>();
-      const res = await fetch('/api/m/school/narrations', {
+      const res = await fetch(placed('/api/m/school/narrations'), {
         method: 'POST',
         credentials: 'same-origin',
         body: form,
@@ -3585,7 +3588,7 @@ export const api = {
     try {
       const sent = sending('/api/m/school/draft', 'POST');                   // A5: the same gate as `call`
       if (!sent) return never<{ draft: SchoolDraft }>();
-      const res = await fetch('/api/m/school/draft', {
+      const res = await fetch(placed('/api/m/school/draft'), {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
@@ -3744,7 +3747,7 @@ export const api = {
     const sent = sending(`/api/m/map/snapshot/${encodeURIComponent(entityId)}`, 'GET');
     if (!sent) return never<Blob>();
     const res = await fetch(
-      `/api/m/map/snapshot/${encodeURIComponent(entityId)}`,
+      placed(`/api/m/map/snapshot/${encodeURIComponent(entityId)}`),
       { credentials: 'same-origin' },
     );
     if (!admitted(sent, res)) return never<Blob>();
@@ -3825,7 +3828,7 @@ export const api = {
     const sent = sending(`/api/panel/m/map/snapshot/${encodeURIComponent(entityId)}`, 'GET');
     if (!sent) return never<Blob>();
     const res = await fetch(
-      `/api/panel/m/map/snapshot/${encodeURIComponent(entityId)}`,
+      placed(`/api/panel/m/map/snapshot/${encodeURIComponent(entityId)}`),
       { credentials: 'same-origin' },
     );
     if (!admitted(sent, res)) return never<Blob>();
@@ -4207,7 +4210,7 @@ export const api = {
     try {
       const sent = sending('/api/media', 'POST');                            // A5: the same gate as `call`
       if (!sent) return never<MediaRow>();
-      const res = await fetch('/api/media', { method: 'POST', credentials: 'same-origin', body: form });
+      const res = await fetch(placed('/api/media'), { method: 'POST', credentials: 'same-origin', body: form });
       if (!admitted(sent, res)) return never<MediaRow>();
       ok = res.ok;
       const body = await res.json().catch(() => null);

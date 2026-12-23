@@ -14,6 +14,7 @@ dist/
 design/interceptor-screenshot-*.png
 *.png
 !docs/**/*.png
+!custom_components/hearth/brand/*.png
 # Local exports (bun run export) hold personal family data; keep untracked in public forks
 export/
 __pycache__/

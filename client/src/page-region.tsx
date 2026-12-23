@@ -22,6 +22,7 @@ import {
   type EarlierCopy,
   type VisitId,
 } from './kept.ts';
+import { pathNow } from './base.ts';
 import type { Direction } from './navigation.ts';
 
 export type PageChangeKind = 'off' | 'fade' | 'slide' | 'rise';
@@ -107,7 +108,7 @@ export function regionRef(node: HTMLElement | null): void {
   entryUndo?.();
   region = node;
   if (!node || typeof window === 'undefined') return;
-  if (shownPath === null) shownPath = window.location.pathname;
+  if (shownPath === null) shownPath = pathNow();
   armFirstScreen(node);
 }
 
@@ -117,7 +118,7 @@ export function regionRef(node: HTMLElement | null): void {
  *  counted from now. A push or pop committing in this same flush replaces it at once in afterCommit. */
 function armFirstScreen(node: HTMLElement): void {
   if (showing) stop(showing);
-  const to = window.location.pathname;
+  const to = pathNow();
   const visit: Visit = {
     move: { visit: currentVisit(), direction: 'forward', scrollTo: window.scrollY, motion: false },
     from: to,
@@ -141,7 +142,7 @@ export function afterCommit(move: RegionMove): void {
   if (showing) stop(showing);
   restoring?.();
   entryUndo?.();
-  const to = typeof window === 'undefined' ? '' : window.location.pathname;
+  const to = typeof window === 'undefined' ? '' : pathNow();
   const visit: Visit = {
     move,
     from: shownPath ?? to,

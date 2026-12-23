@@ -247,7 +247,7 @@ describe('ruling 6: the door already showing', () => {
     const app = readFileSync(join(ROOT, 'client/src/App.tsx'), 'utf8');
     const body = app.slice(app.indexOf('  function go(next: string) {'), app.indexOf('  function loadSession() {'));
     expect(body.indexOf('if (showingAlready(next)) return;')).toBeGreaterThan(0);
-    expect(body).toContain('push(next, () => { setPath(window.location.pathname); setScreenGen((n) => n + 1); });');
+    expect(body).toContain('push(next, () => { setPath(pathNow()); setScreenGen((n) => n + 1); });');
   });
 });
 
@@ -564,11 +564,11 @@ describe('restamp', () => {
 
   test('App.tsx: restamp() follows each pinned replaceState and HomeDoor\'s land; no pushState left in App', () => {
     const app = readFileSync(join(ROOT, 'client/src/App.tsx'), 'utf8');
-    const wipes = [...app.matchAll(/window\.history\.replaceState\(\{\}, '', '\/'\);\n(\s*)(\S[^\n]*)/g)];
+    const wipes = [...app.matchAll(/window\.history\.replaceState\(\{\}, '', placed\('\/'\)\);\n(\s*)(\S[^\n]*)/g)];
     expect(wipes.length).toBe(3);
     for (const wipe of wipes) expect(wipe[2]).toBe('restamp();');
     expect(app).toContain("if (path !== '/') landRef.current();\n    restamp();");
-    expect(app).toContain("<HomeDoor path={path} land={() => { window.history.replaceState({}, '', '/'); setPath('/'); }}>");
+    expect(app).toContain("<HomeDoor path={path} land={() => { window.history.replaceState({}, '', placed('/')); setPath('/'); }}>");
     expect(app).not.toContain('pushState');
     for (const door of REDIRECTS) expect(app).toContain(`if (path !== '${door}' || !me ||`);
   });

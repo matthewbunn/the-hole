@@ -1,0 +1,125 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect Hearth",
+        "description": "Sign in once with a parent's account in Hearth. Home Assistant asks Hearth for a key of its own and does not keep the password.",
+        "data": {
+          "url": "Address of Hearth",
+          "username": "Your name in Hearth",
+          "password": "Password"
+        },
+        "data_description": {
+          "url": "The address you open Hearth with at home, such as http://192.168.1.20:7780"
+        }
+      },
+      "reconfigure": {
+        "title": "Connect Hearth again",
+        "description": "For a new address, or another parent's account.",
+        "data": {
+          "url": "Address of Hearth",
+          "username": "Your name in Hearth",
+          "password": "Password"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Connect Hearth again",
+        "description": "Hearth no longer accepts the key of Home Assistant. Sign in with a parent's account to get a new one.",
+        "data": {
+          "url": "Address of Hearth",
+          "username": "Your name in Hearth",
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "There is no Hearth at that address, or it does not answer.",
+      "host_refused": "Hearth does not answer to that address. Add it to BURROW_ALLOWED_HOSTS in Hearth's settings file.",
+      "invalid_auth": "That name and password did not work.",
+      "invalid_url": "That is not an address. It looks like http://192.168.1.20:7780",
+      "not_a_parent": "That account is not a parent's in Hearth. Only a parent can connect Home Assistant.",
+      "too_many_tries": "Too many tries. Wait a few minutes.",
+      "too_old": "This Hearth is too old for Home Assistant. Update it first."
+    },
+    "abort": {
+      "reauth_successful": "Hearth is connected again.",
+      "reconfigure_successful": "Hearth is connected again."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Alerts",
+        "description": "Only phones with the Home Assistant app can be chosen.",
+        "data": {
+          "phones": "Phones to alert",
+          "alerts": "What about",
+          "quiet_from": "Quiet from",
+          "quiet_until": "Quiet until"
+        },
+        "data_description": {
+          "quiet_until": "What came up in the quiet hours is told now."
+        }
+      }
+    }
+  },
+  "selector": {
+    "alerts": {
+      "options": {
+        "care": "A pet is due for something",
+        "tasks": "Somebody ticked a task",
+        "events": "An event was added to the calendar"
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "care_due": {
+        "name": "{item} due",
+        "state": {
+          "off": "No",
+          "on": "Yes"
+        }
+      }
+    },
+    "button": {
+      "care": {
+        "name": "{item}"
+      }
+    },
+    "calendar": {
+      "calendar": {
+        "name": "Calendar"
+      }
+    },
+    "sensor": {
+      "countdown": {
+        "name": "Next countdown"
+      },
+      "last_care": {
+        "name": "Last {item}"
+      }
+    },
+    "text": {
+      "dinner": {
+        "name": "Dinner tonight"
+      }
+    },
+    "todo": {
+      "groceries": {
+        "name": "Groceries"
+      },
+      "tasks": {
+        "name": "{person}'s tasks"
+      }
+    }
+  },
+  "exceptions": {
+    "no_answer": {
+      "message": "Hearth does not answer. Try again in a moment."
+    },
+    "task_comes_back": {
+      "message": "Still there, because it comes back by itself: {tasks}. Change it in Hearth."
+    }
+  }
+}

@@ -112,6 +112,8 @@ into "something went wrong", and never retry the same request.
 | `GET /api/perch` | `core:read` | same identity rule |
 | `POST /api/perch/seen` | `core:write` | body `{ channel: string }` |
 | `GET /api/people` | `core:read` | the roster, guests excluded, no secret hashes |
+| `GET /api/pulse` | `core:read` | `{ last }`, a number that moves whenever anything in the house is changed; ask this often and read the rest only when it moved |
+| `DELETE /api/token` | — | the calling token hands itself back and never works again |
 | `POST /api/media` | `core:write` | **multipart**, field `file`; type decided by magic bytes |
 | `GET /api/media/:id` | `core:read` | raw bytes; every module votes on who may fetch them |
 | `GET /api/me/activity` | `core:read` | the bound person's own activity — there is no `?user=` |
@@ -210,9 +212,12 @@ Scopes `grocery:read` / `grocery:write`. One list for the house. Every call carr
 
 | Route | Body |
 |-------|------|
-| `GET /state` | — |
+| `GET /state` | `{ viewer, items, checked, history_names }`; `checked` is what was checked off in the last day |
 | `POST /items` | `{ name, qty_note? }` — an existing active name BUMPS that row |
 | `POST /items/:id/done` | resolves it for everybody |
+| `POST /items/:id/open` | takes a check-off back; when that name stands on the list again already, that item answers |
+| `PATCH /items/:id` | `{ name?, qty_note? }` of an item on the list; a name that is on the list already is a 400 |
+| `DELETE /items/:id` | takes it off the list; a checked item only leaves `checked`, its name still feeds the suggestions |
 | `GET /dinner` | `{ today, days: [{ day, dish \| null, via: phone\|voice\|null }] (today and the next 7), recent }` |
 | `PUT /dinner/:day` [admin] | `{ dish }` — one line, 1–60 letters, no emoji; today to 7 days ahead; needs `grocery:keeper` |
 | `DELETE /dinner/:day` [admin] | clears that day's dinner |
@@ -380,6 +385,9 @@ two-floor in-memory sample house in zero-key demo mode.
 | `POST /spells/cast` | exactly `{ entity_id, verb }` |
 | `PATCH /spells/:id` [admin] | `{ display_name?, glyph?, cast_by?, sort?, zone? }` |
 | `DELETE /spells/:id` [admin] | — |
+| `GET /care` | `{ pets: [{ id, name, icon, items: [{ id, label, icon, every_hours, last_at, undo_id, due_at }] }] }` |
+| `POST /care` | `{ pet, item }` — it was done just now; answers `{ id, at }` |
+| `POST /care/undo` | `{ id }` — takes a mark back for ten minutes |
 
 **The cast verb is the entity's own domain verb** and nothing else:
 `scene.turn_on`, `script.turn_on`, `automation.trigger`. An adults-only spell or

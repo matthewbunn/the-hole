@@ -1,0 +1,20 @@
+# The newest test kit, with the version of Home Assistant that it brings.
+pytest-homeassistant-custom-component==0.13.375
+
+# What Home Assistant 2026.10 installs by itself for its phone app (av 19.0.0 was withdrawn since).
+Pillow==12.3.0
+PyNaCl==1.6.2
+PyTurboJPEG==1.8.3
+aiohasupervisor==0.6.0
+av==19.0.2
+gazetteer-matcher==1.1.0
+ha-ffmpeg==3.2.2
+habluetooth==7.1.2
+hass-nabucasa==2.7.0
+hassil==3.12.1
+home-assistant-intents==2026.10.6
+mutagen==1.48.1
+numpy==2.3.2
+openai==3.10.0
+pymicro-vad==1.0.1
+pyspeex-noise==1.0.2
