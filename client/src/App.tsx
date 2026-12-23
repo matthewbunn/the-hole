@@ -415,6 +415,7 @@ export function App() {
   const active = (href: string) => navHrefIsActive(href, path);
   const wallSettings = wallSettingsPage(path, me.role);
   const visibleNav = nav;
+  const houseName = branding?.houseName ?? 'The Burrow';
   const { groups: navGroups, keeper: keeperNav } = groupNavigation(visibleNav);
 
   const routed = (door ? (
@@ -458,7 +459,6 @@ export function App() {
       <Admin remembrall={me.remembrall} />
     ) : null);
 
-  const houseName = branding?.houseName ?? 'The Burrow';
   const screen = routed ?? (
     <HomeDoor path={path} land={() => { window.history.replaceState({}, '', placed('/')); setPath('/'); }}>
       <Home key={`${me.id}:${me.anki ?? 'off'}`} me={me} houseName={houseName} go={go} />

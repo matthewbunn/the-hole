@@ -157,7 +157,8 @@ describe('every address the client hands the browser is placed', () => {
   });
 
   test('no address is set on an element or a player as it is', () => {
-    expect(found(/\.(?:src|href)\s*=(?!=)(?!\s*placed\()[^\n]{0,30}|setAttribute\(\s*'(?:src|href)'/g)).toEqual([]);
+    // A file the browser holds itself (blob:) has no path to be under.
+    expect(found(/\.(?:src|href)\s*=(?!=)(?!\s*(?:placed|URL\.createObjectURL)\()[^\n]{0,30}|setAttribute\(\s*'(?:src|href)'/g)).toEqual([]);
     // Pat's own socket, on the wall.
     expect(found(/new (?:EventSource|WebSocket|Worker)\([^\n]{0,30}|sendBeacon\(/g)).toEqual(['wall/pat/Pat.tsx: new WebSocket(url);']);
   });
