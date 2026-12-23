@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 576" width="860" height="576" role="img" aria-labelledby="t d">
+  <title id="t">How Hearth fits together</title>
+  <desc id="d">The kitchen wall talks to Hearth directly, only at home. Phones use the Home Assistant app, at home or away, and Home Assistant passes everything on to Hearth, in both directions. Hearth reads calendars from Nextcloud, photos from Immich, and new shows from Sonarr and Radarr.</desc>
+  <defs>
+    <radialGradient id="ground" cx="50%" cy="30%" r="90%">
+      <stop offset="0" stop-color="#5a131c"/>
+      <stop offset="1" stop-color="#2b0509"/>
+    </radialGradient>
+    <marker id="tip" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="15" markerHeight="15" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10Z" fill="#e0b24a"/>
+    </marker>
+    <style>
+      .card { fill: #faf2e0; stroke: #d6a83c; stroke-width: 2.5 }
+      .name { font: 700 33px Georgia, 'Times New Roman', serif; fill: #1d2a26 }
+      .small { font: 700 28px Georgia, 'Times New Roman', serif; fill: #1d2a26 }
+      .what { font: 25px -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #5f4d2c }
+      .from { font: 23px -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #5f4d2c }
+      .way { font: italic 25px Georgia, 'Times New Roman', serif; fill: #f3dfae }
+      .line { fill: none; stroke: #e0b24a; stroke-width: 4 }
+      .icon { fill: none; stroke: #1f6b52; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round }
+    </style>
+  </defs>
+
+  <rect width="860" height="576" rx="22" fill="url(#ground)"/>
+
+  <!-- the ways between them -->
+  <path class="line" d="M218 156V220" marker-start="url(#tip)" marker-end="url(#tip)"/>
+  <path class="line" d="M642 156V220" marker-start="url(#tip)" marker-end="url(#tip)"/>
+  <path class="line" d="M414 295H446" marker-start="url(#tip)" marker-end="url(#tip)"/>
+  <path class="line" d="M218 364V402M155 434V402H705V434M430 402V434"/>
+  <text class="way" x="240" y="197">only at home</text>
+  <text class="way" x="664" y="197">home or away</text>
+
+  <!-- the screens -->
+  <rect class="card" x="28" y="28" width="380" height="122" rx="12"/>
+  <g class="icon" transform="translate(50 60)">
+    <rect x="0" y="0" width="62" height="42" rx="5"/>
+    <path d="M31 42V56M17 57H45"/>
+  </g>
+  <text class="name" x="134" y="83">Kitchen wall</text>
+  <text class="what" x="134" y="120">27-inch touch screen</text>
+
+  <rect class="card" x="452" y="28" width="380" height="122" rx="12"/>
+  <g class="icon" transform="translate(486 58)">
+    <rect x="0" y="0" width="38" height="62" rx="8"/>
+    <path d="M14 51H24"/>
+  </g>
+  <text class="name" x="550" y="83">Phones</text>
+  <text class="what" x="550" y="120">Home Assistant app</text>
+
+  <!-- the middle -->
+  <rect x="28" y="226" width="380" height="138" rx="12" fill="#17554e" stroke="#f0c65c" stroke-width="5"/>
+  <g transform="translate(50 262)" fill="none" stroke="#f6d98d" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M2 64V8H60V64M-4 64H66M-4 8H66"/>
+    <path d="M31 24C44 36 46 44 41 53 38 59 24 59 21 53 17 45 27 40 31 24Z" fill="#f0a03a" stroke="#f6d98d" stroke-width="3"/>
+  </g>
+  <text class="name" x="134" y="289" style="fill:#fff6df">Hearth</text>
+  <text class="what" x="134" y="327" style="fill:#e6dcb8">keeps everything</text>
+
+  <rect class="card" x="452" y="226" width="380" height="138" rx="12"/>
+  <g class="icon" transform="translate(474 264)">
+    <path d="M2 30 31 4 60 30M10 24V60H52V24"/>
+    <path d="M31 28A9 9 0 0 1 36 44V50H26V44A9 9 0 0 1 31 28Z"/>
+  </g>
+  <text class="name" x="550" y="289">Home Assistant</text>
+  <text class="what" x="550" y="327">lights, doors, alerts</text>
+
+  <!-- what Hearth reads -->
+  <rect class="card" x="28" y="440" width="254" height="108" rx="12"/>
+  <g class="icon" transform="translate(44 470)">
+    <rect x="0" y="6" width="46" height="42" rx="5"/>
+    <path d="M0 20H46M13 0V11M33 0V11"/>
+  </g>
+  <text class="small" x="106" y="490">Calendars</text>
+  <text class="from" x="106" y="522">Nextcloud</text>
+
+  <rect class="card" x="303" y="440" width="254" height="108" rx="12"/>
+  <g class="icon" transform="translate(319 472)">
+    <rect x="0" y="0" width="46" height="44" rx="5"/>
+    <path d="M3 36 17 20 28 32 34 26 43 35"/>
+    <circle cx="33" cy="13" r="4"/>
+  </g>
+  <text class="small" x="381" y="490">Photos</text>
+  <text class="from" x="381" y="522">Immich</text>
+
+  <rect class="card" x="578" y="440" width="254" height="108" rx="12"/>
+  <g class="icon" transform="translate(594 472)">
+    <rect x="0" y="0" width="46" height="44" rx="5"/>
+    <path d="M18 13 32 22 18 31Z"/>
+  </g>
+  <text class="small" x="656" y="490">New shows</text>
+  <text class="from" x="656" y="522">Sonarr, Radarr</text>
+</svg>
