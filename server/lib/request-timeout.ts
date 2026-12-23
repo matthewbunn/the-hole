@@ -22,6 +22,8 @@ export function requestTimeoutSeconds(method: string, pathname: string, listener
   if (method === 'POST' && ['play', 'control', 'group'].some(action => matchPath(`/api/m/music/${action}`, pathname) || matchPath(`/api/panel/m/music/${action}`, pathname))) return 30;
   // Pensieve's reads wait on the house Immich: a search, or an asset check and then its bytes.
   if (method === 'GET' && (pathname.startsWith('/api/m/pensieve/') || pathname.startsWith('/api/panel/m/pensieve/'))) return PENSIEVE_QUIET_SECONDS;
+  if (method === 'GET' && /^\/api\/(panel\/)?m\/map\/together\/memories\/(photo|motion)\//.test(pathname)) return PENSIEVE_QUIET_SECONDS;
+  if (method === 'POST' && pathname === '/api/m/map/together/memories') return PENSIEVE_QUIET_SECONDS;
   // The Remembrall's Add a verse Save, and a parent's Draft again, wait on the question writer for a
   // verse's meaning questions (study/meaning.ts) after the verse is saved.
   if (method === 'POST' && pathname.startsWith('/api/m/scriptorium/study/')) {

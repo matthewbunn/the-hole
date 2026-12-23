@@ -1,0 +1,34 @@
+.tg-dates { align-items: start; overflow-wrap: anywhere; }
+.tg-date-stamp {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25em 0.8em;
+  padding: .7em .85em;
+  border-left: 3px solid var(--accent-ink);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.tg-date-caption { color: var(--accent-ink); font-style: italic; }
+.tg-date-entry, .tg-date-field { display: grid; min-width: 0; gap: .5em; }
+.tg-date-entry { border-top: 1px solid var(--line-soft); padding-top: 1em; gap: .75em; }
+.tg-date-field { flex: 1 1 8em; }
+.tg-date-select {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.8em;
+  font: inherit;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--ink-2);
+  border-radius: var(--radius);
+  padding: .4em;
+}
+.tg-date-editor summary {
+  padding: .7em 0;
+  color: var(--accent-ink);
+  font-weight: bold;
+  cursor: pointer;
+}
+.tg-date-check { display: flex; align-items: center; gap: .5em; }
+.tg-dates .tg-date-check input[type=checkbox] { width: 1.5em; height: 1.5em; min-height: 0; }
+.tg-wall .tg-dates h3 { font-size: 1.55em; }

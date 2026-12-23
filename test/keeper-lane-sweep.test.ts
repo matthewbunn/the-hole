@@ -159,9 +159,16 @@ describe('the keeper lane reaches every module’s grown-up gate', () => {
     'POST /api/m/tasks/koin/items/:id/archive → 403',
     'POST /api/m/tasks/koin/requests/:seq/yes → 403',
     'POST /api/m/tasks/koin/requests/:seq/no → 403',
+    // Private pair data requires the actual user's session, even for a bound Keeper.
+    'GET /api/m/map/together → 403',
+    'GET /api/m/map/together/:section → 403',
+    'GET /api/m/map/together/notes/:id → 403',
+    'GET /api/m/map/together/memories/:kind/:id → 403',
+    'GET /api/m/map/together/tonight/poster/:id → 403',
+    'POST /api/m/map/together/:section → 403',
   ];
 
-  test('a Keeper-bound token reaches every admin route except Burrow Koin\'s nine phone-only routes', async () => {
+  test('a Keeper-bound token reaches every admin route except private household and Koin phone-only routes', async () => {
     const app = freshApp();
     const routes = adminRoutes();
     expect(routes.length).toBeGreaterThanOrEqual(20);

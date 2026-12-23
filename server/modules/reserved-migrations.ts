@@ -25,4 +25,5 @@ export const RESERVED_MIGRATIONS = {
   'tasks/005_koin.sql': 'lane G: Burrow Koin (F9)',
   'map/013_pet_care.sql': 'pet care taps on the wall (the-hole)',
   'map/014_settings.sql': "the wall's settings menu (the-hole)",
+  'map/015_together.sql': 'private household features for two signed-in adults',
 } as const;

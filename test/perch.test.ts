@@ -331,6 +331,7 @@ describe('the Perch letter half and schema', () => {
       'map_pet_care',
       'map_settings',
       'map_spells',
+      'map_together',
       'media',
       'module_grants',
       'music_hearts',

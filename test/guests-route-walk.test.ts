@@ -256,6 +256,8 @@ test('ISC-377: registry GET route walk hides an active guest from family people 
         entityId: ['fixture-missing'],
         file: ['house.json', 'fixture-missing.webp'],
         year: ['2012', '1998'],
+        section: ['home', 'dates', 'care', 'tonight', 'meals', 'memories', 'notes', 'utility', 'goodnight'],
+        kind: ['photo', 'motion'],
       };
       let filled = [route.path];
       for (const parameter of route.path.matchAll(/:([a-zA-Z]+)/g)) filled = filled.flatMap((path) => values[parameter[1]!]!.map((value) => path.replace(parameter[0], encodeURIComponent(value))));

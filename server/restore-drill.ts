@@ -828,6 +828,9 @@ export function contentDifferences(a: DB, b: DB, sides: Sides = LIVE_AND_RESTORE
     ...both('draft_sets', draftSetsOf),
     ...both('ai_settings', aiSettingsOf),
     ...both('grocery_dinners', dinnersOf),
+    ...(hasTable(a, 'map_together') && hasTable(b, 'map_together') ? both('map_together', (db, columns) =>
+      keyed(namedPeople(db, db.query<Row, []>(`SELECT ${selected('t', columns)} FROM map_together t`).all(),
+        ['first_id', 'second_id']), row => JSON.stringify([row.first_id, row.second_id, row.section]))) : []),
     ...(hasTable(a, 'pensieve_faces') && hasTable(b, 'pensieve_faces') ? both('pensieve_faces', facesOf) : []),
     ...(hasTable(a, 'pensieve_front') && hasTable(b, 'pensieve_front') ? both('pensieve_front', frontOf) : []),
     ...both('calendar_countdowns', countdownsOf),

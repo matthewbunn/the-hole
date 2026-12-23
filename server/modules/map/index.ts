@@ -47,6 +47,7 @@ import * as timerStart from './timer-start.ts';
 import * as weather from './weather.ts';
 import * as outside from './outside.ts';
 import * as care from './care.ts';
+import * as together from './together/index.ts';
 import * as tonight from './tonight.ts';
 import * as settings from './settings.ts';
 import { holidaySeason } from './holidays.ts';
@@ -296,6 +297,7 @@ function exportMap(db: DB): ExportFile[] {
     },
     care.exportCare(db),
     settings.exportSettings(db),
+    ...together.exportContent(db),
   ];
 }
 
@@ -1516,6 +1518,7 @@ async function readOutside(db: DB, viewer: { known: boolean }) {
 }
 
 async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
+  if (ctx.subPath.startsWith('/together')) return together.panel(ctx);
   if (ctx.method === 'GET' && ctx.subPath === '/state') {
     const client = await homeAssistant();
     return json(anonymousPanelState(ctx.db, client));
@@ -1689,9 +1692,16 @@ export const map: BurrowModule = {
       name: 'map/014_settings.sql',
       sql: readFileSync(join(import.meta.dir, 'migrations', '014_settings.sql'), 'utf8'),
     },
+    {
+      name: 'map/015_together.sql',
+      sql: readFileSync(join(import.meta.dir, 'migrations', '015_together.sql'), 'utf8'),
+    },
   ],
 
+  start: together.start,
+
   routes: [
+    ...together.routes,
     dinnerRoute,
     ...houseControlRoutes({ homeAssistant, current: currentHomeAssistant, person: mine,
       actor: ctx => actorKey(ctx.actor), spells: visibleMapSpells,
@@ -1907,7 +1917,10 @@ export const map: BurrowModule = {
     },
   ],
 
-  widget: (_ctx: ViewCtx) => ({ candles: 0, quiet: true }),
+  widget: (ctx: ViewCtx) => ({
+    candles: 0, quiet: true,
+    ...(!ctx.seenAs && ctx.userId && together.available(ctx.db, ctx.userId) ? { together: true } : {}),
+  }),
 
   season: holidaySeason,
 
@@ -1917,7 +1930,7 @@ export const map: BurrowModule = {
     const house = settings.readSettings(ctx.db);
     const shown = anonymousPanelState(ctx.db, client, ctx.today);
     // The weather is lane D3's (`weather.ts`); while it is off the block is the house state alone.
-    return withLaneFields(shown, [
+    return withLaneFields(together.available(ctx.db, null, ctx.ip) ? { ...shown, together: true } : shown, [
       ['weather', weather, () => weather.panelWeather(ctx.db, client, ctx.today)],
       ['outside', outside, () => outside.outsideView(house, client, shown.devices, { known: outside.onTheWallsNetwork(ctx.ip) }, ctx.today)],
       ['care', care, () => (house.wall_verse ? undefined : care.panelCare(ctx.db, ctx.today))],
@@ -1929,8 +1942,9 @@ export const map: BurrowModule = {
 
   exportContent: exportMap,
   restore: (db, files, people) => db.transaction(() => {
-    restoreMap(db, files.filter((file) => file.path !== care.CARE_EXPORT_PATH && file.path !== settings.SETTINGS_EXPORT_PATH));
+    restoreMap(db, files.filter((file) => file.path !== care.CARE_EXPORT_PATH && file.path !== settings.SETTINGS_EXPORT_PATH && file.path !== together.EXPORT_PATH));
     care.restoreCare(db, files, (id) => people.hasId(id));
     settings.restoreSettings(db, files);
+    together.restore(db, files, people);
   })(),
 };

@@ -49,6 +49,8 @@ import { WallSettings } from './screens/wall-settings/WallSettings.tsx';
 import { wallSettingsPage } from './screens/wall-settings/sections.ts';
 import { Music } from './screens/Music.tsx';
 import { Pensieve } from './screens/Pensieve.tsx';
+import { Together } from './screens/together/Together.tsx';
+import { sectionOf } from './screens/together/words.ts';
 import './grocery.css';
 import './calendar.css';
 import { BASE_SEASON, SEASON_THEMES, seasonOfTheme, type SeasonPayload, type SeasonTheme } from '../../shared/christmas.ts';
@@ -413,6 +415,7 @@ export function App() {
   const active = (href: string) => navHrefIsActive(href, path);
   const wallSettings = wallSettingsPage(path, me.role);
   const visibleNav = nav;
+  const houseName = branding?.houseName ?? 'The Burrow';
   const { groups: navGroups, keeper: keeperNav } = groupNavigation(visibleNav);
 
   const routed = (door ? (
@@ -426,6 +429,8 @@ export function App() {
       <Owlery me={me} />
     ) : path === '/map' ? (
       <MapDoor />
+    ) : (path === '/together' || sectionOf(path)) && me.role === 'admin' ? (
+      <Together key={me.id} path={path} house={houseName} go={go} />
     ) : path === '/music' && me.role !== 'guest' ? (
       <Music key={me.id} me={me} go={go} />
     ) : path === '/pensieve' && me.role !== 'guest' ? (
@@ -462,7 +467,6 @@ export function App() {
     </HomeDoor>
   );
   const screenKey = `${me.id}|${impersonating?.real.id ?? '-'}|${impersonating?.as.id ?? '-'}|${me.role}|${screenGen}`;
-  const houseName = branding?.houseName ?? 'The Burrow';
 
   return (
     <div className="app">

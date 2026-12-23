@@ -409,6 +409,8 @@ button.home-hrow:focus-visible {
   .home-hk { width: 52px; }
 }
 .home-right > .kt-home-line { margin-top: var(--section-gap); }
+/* The Tasks card opens a section of its own under the couple's row (TogetherDoor). */
+.home-right > .home-section + .tasks-phone { margin-top: var(--sp-6); }
 @media (max-width: 1099px) {
   /* Only the wordmark shares the owl's row; the greeting keeps the shell clearance.
      Phone pass (2026-11-01, D-owl): the owl sits in the 44 px row under the

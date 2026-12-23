@@ -73,6 +73,7 @@ const NEVER_KEPT: readonly AddressRule[] = [
   { prefix: '/api/m/prayer/folders/', suffix: '/deck' },                       // a prayer folder's own deck (#151): it deals on read
   { path: '/api/m/prayer/gc' }, { prefix: '/api/m/prayer/gc/' },               // the parents' GC list
   { path: '/api/m/map/state' }, { path: '/api/m/map/outside' }, { path: '/api/m/map/controls' }, { prefix: '/api/m/map/music/' },  // live devices, catalogue
+  { path: '/api/m/map/together' }, { prefix: '/api/m/map/together/' },         // the two adults' pages: whereabouts, letters
   { prefix: '/api/m/map/snapshot/' }, { prefix: '/api/m/map/stream/' },        // camera frames
   { path: '/api/m/music/rooms' },                                              // the speakers' play state
   { path: '/api/m/school/draft' },                                             // a School draft (its rev)
@@ -880,7 +881,7 @@ const AGGREGATES: readonly string[] = [
 /** §4.1 rule 3, by module word. A row is added only with a write-effect matrix row or an inventory pair as proof. */
 const ALSO: Readonly<Record<string, readonly string[]>> = {
   margins: ['/api/m/devotions/'],
-  map: ['/api/m/music/'],
+  map: ['/api/m/music/', '/api/m/grocery/'],       // Together's meals set tonight's dinner and fill the shopping list
   music: ['/api/m/map/'],
   scriptorium: ['/api/admin/illuminator'],
 };

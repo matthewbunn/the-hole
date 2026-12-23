@@ -75,6 +75,15 @@ const KOIN_PHONE_ONLY = [
   'POST /api/m/tasks/koin/items', 'PATCH /api/m/tasks/koin/items/:id', 'POST /api/m/tasks/koin/items/:id/archive',
   'POST /api/m/tasks/koin/requests/:seq/yes', 'POST /api/m/tasks/koin/requests/:seq/no',
 ];
+// Together is private to the two people signed in, including photos and individual votes.
+const TOGETHER_PHONE_ONLY = [
+  'GET /api/m/map/together',
+  'GET /api/m/map/together/:section',
+  'GET /api/m/map/together/notes/:id',
+  'GET /api/m/map/together/memories/:kind/:id',
+  'GET /api/m/map/together/tonight/poster/:id',
+  'POST /api/m/map/together/:section',
+];
 const isKoinPhoneOnly = (row: { method: string; path: string }): boolean => KOIN_PHONE_ONLY.includes(`${row.method} ${row.path}`);
 
 /**
@@ -179,7 +188,7 @@ describe('the agent-reach audit', () => {
     expect(ADMIN_ROUTES.every((route) => route.path.startsWith('/api/admin/'))).toBe(true);
   });
 
-  test('a Keeper-bound token reaches everything except core admin, the log, Pat voice doors and Koin phone-only routes', async () => {
+  test('a Keeper-bound token reaches everything except core admin, the log, Pat voice doors and Koin and Together phone-only routes', async () => {
     const result = await sweep();
     expect(result.rows.length).toBeGreaterThanOrEqual(MIN_ROUTES);
     expect(result.networkAttempts).toBe(0);
@@ -189,11 +198,10 @@ describe('the agent-reach audit', () => {
     expect(result.grantedKeeperScopes.length).toBe(MODULES.length);
     expect(result.missingKeeperScopes).toEqual([]);
 
-    // Pat's voice doors (PAT_ALONE) and Burrow Koin's phone-only routes
-    // (KOIN_PHONE_ONLY), each with its reason above, are the only additional closed routes.
+    // Beyond core admin, only the explicit private and voice-only routes are closed.
     const closed = result.keeperBlocked.map((row) => `${row.method} ${row.path}`).sort();
     const expected = result.rows
-      .filter(row => isCoreAdmin(row) || isPatAlone(row) || isKoinPhoneOnly(row))
+      .filter(row => isCoreAdmin(row) || isPatAlone(row) || isKoinPhoneOnly(row) || TOGETHER_PHONE_ONLY.includes(`${row.method} ${row.path}`))
       .map((row) => `${row.method} ${row.path}`)
       .sort();
     expect(expected.length).toBeGreaterThanOrEqual(22);
@@ -208,10 +216,16 @@ describe('the agent-reach audit', () => {
     expect(
       result.keeperBlocked.filter((row) => !isCoreAdmin(row)).map((row) => `${row.method} ${row.path}`).sort(),
     ).toEqual([
+      'GET /api/m/map/together',
+      'GET /api/m/map/together/:section',
+      'GET /api/m/map/together/memories/:kind/:id',
+      'GET /api/m/map/together/notes/:id',
+      'GET /api/m/map/together/tonight/poster/:id',
       'PATCH /api/m/tasks/koin/items/:id',
       'POST /api/m/calendar/countdowns/voice',
       'POST /api/m/calendar/events/voice',
       'POST /api/m/grocery/dinner/voice',
+      'POST /api/m/map/together/:section',
       'POST /api/m/tasks/koin/hand',
       'POST /api/m/tasks/koin/items',
       'POST /api/m/tasks/koin/items/:id/archive',
@@ -227,10 +241,16 @@ describe('the agent-reach audit', () => {
         .map((row) => `${row.method} ${row.path} → ${row.keeper}`)
         .sort(),
     ).toEqual([
+      'GET /api/m/map/together → 403',
+      'GET /api/m/map/together/:section → 403',
+      'GET /api/m/map/together/memories/:kind/:id → 403',
+      'GET /api/m/map/together/notes/:id → 403',
+      'GET /api/m/map/together/tonight/poster/:id → 403',
       'PATCH /api/m/tasks/koin/items/:id → 403',
       'POST /api/m/calendar/countdowns/voice → 403',
       'POST /api/m/calendar/events/voice → 403',
       'POST /api/m/grocery/dinner/voice → 403',
+      'POST /api/m/map/together/:section → 403',
       'POST /api/m/tasks/koin/hand → 403',
       'POST /api/m/tasks/koin/items → 403',
       'POST /api/m/tasks/koin/items/:id/archive → 403',

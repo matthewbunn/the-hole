@@ -1,0 +1,49 @@
+.tg-meter-art {
+  display: block;
+  align-self: center;
+  width: min(100%, 560px);
+  stroke: var(--map-ink);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  pointer-events: none;
+  fill: none;
+}
+.tg-meter-ok { color: var(--accent-2); }
+.tg-meter-attention { color: var(--accent-ink); }
+.tg-meter-unknown { color: var(--ink-2); }
+.tg-meter-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .6em;
+  padding: .53em 0;
+  border-top: 1px solid var(--line-soft);
+  overflow-wrap: anywhere;
+  position: relative;
+}
+.tg-meter-line > :nth-child(2) { text-align: right; }
+.tg-meter-track { position:absolute; bottom: 0; width:100%; height:4px; background:var(--surface-3); }
+.tg-meter-used { display:block; height:100%; background:var(--gold-ink); }
+.tg-meter-picker, .tg-meter-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: center;
+}
+.tg-meter-title { font-size: 1.2em; flex: 1; }
+.tg-meter-total {
+  color: var(--on-bg);
+  background: var(--bg);
+  padding: .6em .9em;
+  border-radius: var(--radius);
+}
+.tg-meter-total strong { font-size: 1.6em; font-weight: 500; white-space: nowrap; }
+.tg-meter-total span { text-align: right; }
+.tg-meter-focus { display: grid; gap: 12px; align-items: center; }
+.tg-meter-plan { display: block; max-width: 275px; width: 100%; margin: auto; pointer-events: none; }
+.tg-wall .tg-meter-focus { grid-template-columns: 36% 1fr; }
+.tg-wall .tg-meter-line { font-size: 22px; }
+.tg-wall .tg-meter-line > * { overflow: clip; text-overflow: ellipsis; white-space: nowrap; }
+.tg-wall .tg-meter-line > :nth-child(2) { max-width: 52%; flex: none; }
