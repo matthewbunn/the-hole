@@ -121,12 +121,11 @@ function Picker({ data, act, busy, open, say }: Props) {
 
 function Book({ data, act, busy, say }: Props) {
   function download(plan: Plan) {
-    const url = URL.createObjectURL(new Blob([plan.ical], { type: 'text/calendar;charset=utf-8' }));
     const link = document.createElement('a');
-    link.href = url;
+    link.href = URL.createObjectURL(new Blob([plan.ical], { type: 'text/calendar;charset=utf-8' }));
     link.download = `date-${plan.day}.ics`;
     link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), FILE_MS);
+    window.setTimeout(() => URL.revokeObjectURL(link.href), FILE_MS);
     say('That is your own copy. It stays in your calendar if you cancel the date here.');
   }
   return (
