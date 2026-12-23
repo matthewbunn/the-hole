@@ -127,6 +127,26 @@ describe('wall settings menu', () => {
     }
   });
 
+  test('the Outside switches are off until BURROW_OUTSIDE or the menu says so, and a wrong quality is refused', async () => {
+    const a = app();
+    const token = await unlocked(a);
+    const before = process.env.BURROW_OUTSIDE;
+    try {
+      delete process.env.BURROW_OUTSIDE;
+      expect((await post(a, 'read', { token })).body.settings).toMatchObject({ outside_page: false, outside_board: false, outside_rest: false, outside_motion: true, outside_quality: 'auto' });
+      process.env.BURROW_OUTSIDE = 'page,rest';
+      expect((await post(a, 'read', { token })).body.settings).toMatchObject({ outside_page: true, outside_board: false, outside_rest: true });
+      const saved = await post(a, 'save', { token, patch: { outside_page: false, outside_board: true, outside_quality: 'low', outside_motion: false } });
+      expect(saved.body.settings).toMatchObject({ outside_page: false, outside_board: true, outside_rest: true, outside_quality: 'low', outside_motion: false });
+      for (const patch of [{ outside_quality: 'best' }, { outside_page: 'yes' }, { outside_rest: 1 }]) expect((await post(a, 'save', { token, patch })).status).toBe(400);
+      expect(readSettings(a.db)).toEqual({ outside_page: false, outside_board: true, outside_quality: 'low', outside_motion: false });
+      await post(a, 'save', { token, patch: { outside_page: null } });
+      expect((await post(a, 'read', { token })).body.settings.outside_page).toBe(true);
+    } finally {
+      if (before === undefined) delete process.env.BURROW_OUTSIDE; else process.env.BURROW_OUTSIDE = before;
+    }
+  });
+
   test('saved pets win over the pets file', async () => {
     setPetsForTest(null);
     const a = app();

@@ -72,7 +72,7 @@ const NEVER_KEPT: readonly AddressRule[] = [
   { prefix: '/api/m/prayer/session/pray-for/' },                               // a read sent as POST that deals cards
   { prefix: '/api/m/prayer/folders/', suffix: '/deck' },                       // a prayer folder's own deck (#151): it deals on read
   { path: '/api/m/prayer/gc' }, { prefix: '/api/m/prayer/gc/' },               // the parents' GC list
-  { path: '/api/m/map/state' }, { path: '/api/m/map/controls' }, { prefix: '/api/m/map/music/' },  // live devices, catalogue
+  { path: '/api/m/map/state' }, { path: '/api/m/map/outside' }, { path: '/api/m/map/controls' }, { prefix: '/api/m/map/music/' },  // live devices, catalogue
   { prefix: '/api/m/map/snapshot/' }, { prefix: '/api/m/map/stream/' },        // camera frames
   { path: '/api/m/music/rooms' },                                              // the speakers' play state
   { path: '/api/m/school/draft' },                                             // a School draft (its rev)

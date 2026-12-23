@@ -153,25 +153,36 @@ export function readingNow(state: HAState | undefined, houseFresh: boolean, at: 
 }
 
 /**
- * The days ahead, from the held forecast: none if it was read over two hours
- * ago (or never); otherwise one entry per house day from today on, the first
- * Home Assistant gives for that day, at most FORECAST_DAYS. A day with no sky,
- * no high and no low says nothing and is left out; an unknown sky is ''.
+ * The held forecast by house day: none if it was read over two hours ago (or
+ * never); otherwise one entry per day from today on, the first Home Assistant
+ * gives for that day, at most FORECAST_DAYS. A day with no sky, no high and no
+ * low says nothing and is left out.
  */
-export function daysAhead(days: readonly HAForecastDay[], fetchedAt: number | null, at: Date): WeatherDayView[] {
+function daysHeld(days: readonly HAForecastDay[], fetchedAt: number | null, at: Date): (HAForecastDay & { day: string })[] {
   if (fetchedAt === null || at.getTime() - fetchedAt > WEATHER_MAX_AGE_MS || fetchedAt - at.getTime() > 60_000) return [];
   const today = houseDayOf(at);
-  const out: WeatherDayView[] = [];
+  const out: (HAForecastDay & { day: string })[] = [];
   const seen = new Set<string>();
   for (const item of days) {
     const day = houseDayOf(new Date(item.datetime));
     if (day < today || seen.has(day)) continue;
     if (item.condition === null && item.temperature === null && item.templow === null) continue;
     seen.add(day);
-    out.push({ day, condition: item.condition ?? '', high: item.temperature, low: item.templow });
+    out.push({ ...item, day });
     if (out.length === FORECAST_DAYS) break;
   }
   return out.sort((a, b) => a.day.localeCompare(b.day));
+}
+
+/** The days ahead as the wall draws them; an unknown sky is ''. */
+export function daysAhead(days: readonly HAForecastDay[], fetchedAt: number | null, at: Date): WeatherDayView[] {
+  return daysHeld(days, fetchedAt, at).map(({ day, condition, temperature, templow }) => ({ day, condition: condition ?? '', high: temperature, low: templow }));
+}
+
+/** The chance of rain or snow on each of those days that has one, by house day, for the Outside page. */
+export function chancesAhead(client: HomeAssistantClient, entity: string, at: Date): Record<string, number> {
+  const { days, fetchedAt } = heldFor(client, entity);
+  return Object.fromEntries(daysHeld(days, fetchedAt, at).flatMap(({ day, chance }) => (chance === null ? [] : [[day, chance]])));
 }
 
 /** The wall's weather from what the house client holds, or undefined while dormant. */

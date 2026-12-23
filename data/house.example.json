@@ -1,0 +1,18 @@
+{
+  "lights": {
+    "front": "light.outside_walls",
+    "porch": "light.front_porch",
+    "living": "light.living_room",
+    "kitchen": "light.kitchen",
+    "bedroom": "light.bedroom",
+    "holiday": "switch.holiday_lights"
+  },
+  "labels": [
+    { "place": "living", "light": "living" },
+    { "place": "bedroom", "light": "bedroom" },
+    { "place": "garage", "name": "Garage door", "entity": "cover.garage_door" },
+    { "place": "door", "name": "Front door", "entity": "lock.front_door" },
+    { "place": "car", "name": "Car", "entity": "binary_sensor.car_charging", "also": "sensor.car_battery" },
+    { "place": "power", "name": "House", "entity": "sensor.house_power" }
+  ]
+}

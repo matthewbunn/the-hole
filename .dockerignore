@@ -11,3 +11,7 @@ client/dist
 *.log
 *.sqlite*
 data/family.local.json
+
+data/pets.local.json
+data/house.local.json
+data/house

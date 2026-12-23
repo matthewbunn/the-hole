@@ -45,6 +45,7 @@ import {
 import { firstPanelAnswer, withLaneFields } from '../../lib/lane-seams.ts';
 import * as timerStart from './timer-start.ts';
 import * as weather from './weather.ts';
+import * as outside from './outside.ts';
 import * as care from './care.ts';
 import * as tonight from './tonight.ts';
 import * as settings from './settings.ts';
@@ -1505,10 +1506,23 @@ function panelDevice(db: DB, entityId: unknown): void {
   }
 }
 
+/** Outside and the weather it goes with, for a screen that reads the two on their own; not found while its page is off. */
+async function readOutside(db: DB, viewer: { known: boolean }) {
+  const client = await homeAssistant();
+  const at = new Date();
+  const view = outside.outsideView(settings.readSettings(db), client, mapEntities(db, true), viewer, at);
+  if (!view?.page) throw notFound('the Outside page is off');
+  return { weather: weather.panelWeather(db, client, at) ?? null, outside: view };
+}
+
 async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
   if (ctx.method === 'GET' && ctx.subPath === '/state') {
     const client = await homeAssistant();
     return json(anonymousPanelState(ctx.db, client));
+  }
+
+  if (ctx.method === 'GET' && ctx.subPath === '/outside') {
+    return json(await readOutside(ctx.db, { known: outside.onTheWallsNetwork(ctx.ip) }));
   }
 
   if (ctx.method === 'POST' && ctx.subPath === '/toggle') {
@@ -1586,7 +1600,7 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
   }
 
   // The lanes' wall routes, each only while its lane is on (wall beats Skylight, foundation A-R1).
-  return firstPanelAnswer(ctx, () => null, [[timerStart, timerStart.timerStartPanelApi], [care, care.careApi], [settings, settings.settingsApi]]);
+  return firstPanelAnswer(ctx, () => null, [[timerStart, timerStart.timerStartPanelApi], [care, care.careApi], [settings, settings.settingsApi], [outside, outside.outsideApi]]);
 }
 
 export const map: BurrowModule = {
@@ -1691,7 +1705,29 @@ export const map: BurrowModule = {
         mine(ctx);
         const house = await homeAssistant();
         const dinner = dinnerControl(ctx, house);
-        return { ...state(ctx.db, house, new Date(), isAdmin(ctx.actor)), ...(dinner ? { dinner } : {}) };
+        return {
+          ...state(ctx.db, house, new Date(), isAdmin(ctx.actor)),
+          ...(dinner ? { dinner } : {}),
+          ...(outside.pageIsOn(settings.readSettings(ctx.db)) ? { outside: true } : {}),
+        };
+      },
+    },
+    {
+      method: 'GET',
+      path: '/outside',
+      scope: 'map:read',
+      handler: (ctx) => {
+        mine(ctx);
+        return readOutside(ctx.db, { known: true });
+      },
+    },
+    {
+      method: 'GET',
+      path: '/house/:file',
+      scope: 'map:read',
+      handler: (ctx) => {
+        mine(ctx);
+        return outside.houseAnswer(ctx.params.file!);
       },
     },
     {
@@ -1879,13 +1915,11 @@ export const map: BurrowModule = {
     warmHomeAssistant();
     const client = currentHomeAssistant();
     const house = settings.readSettings(ctx.db);
+    const shown = anonymousPanelState(ctx.db, client, ctx.today);
     // The weather is lane D3's (`weather.ts`); while it is off the block is the house state alone.
-    return withLaneFields(anonymousPanelState(
-      ctx.db,
-      client,
-      ctx.today,
-    ), [
+    return withLaneFields(shown, [
       ['weather', weather, () => weather.panelWeather(ctx.db, client, ctx.today)],
+      ['outside', outside, () => outside.outsideView(house, client, shown.devices, { known: outside.onTheWallsNetwork(ctx.ip) }, ctx.today)],
       ['care', care, () => (house.wall_verse ? undefined : care.panelCare(ctx.db, ctx.today))],
       ['tonight', tonight, () => (house.wall_verse ? undefined : tonight.panelTonight(ctx.today, house))],
     ]);
