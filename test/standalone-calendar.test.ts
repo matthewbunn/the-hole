@@ -31,7 +31,7 @@ const savedEnv = new Map<string, string | undefined>();
 const openDbs: ReturnType<typeof openDb>[] = [];
 
 beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-standalone-cal-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-standalone-cal-'));
 });
 
 beforeEach(() => {
@@ -80,7 +80,7 @@ describe('Standalone Calendar Durability, Wall Add Button & Local Edit/Delete (I
     const app = freshApp('panel-adds');
 
     process.env.BURROW_DEMO_MODE = 'on';
-    const demoOnRes = await app.fetch(new Request('http://burrow.local/api/panel'), '127.0.0.1');
+    const demoOnRes = await app.fetch(new Request('http://hearth.local/api/panel'), '127.0.0.1');
     expect(demoOnRes.status).toBe(200);
     const demoOnBody = (await demoOnRes.json()) as {
       blocks: { calendar: { adds?: { allowed: boolean; left_this_hour: number }; voice_add?: unknown } };
@@ -90,7 +90,7 @@ describe('Standalone Calendar Durability, Wall Add Button & Local Edit/Delete (I
     expect('voice_add' in demoOnBody.blocks.calendar).toBe(true);
 
     process.env.BURROW_DEMO_MODE = 'off';
-    const demoOffRes = await app.fetch(new Request('http://burrow.local/api/panel'), '127.0.0.1');
+    const demoOffRes = await app.fetch(new Request('http://hearth.local/api/panel'), '127.0.0.1');
     expect(demoOffRes.status).toBe(200);
     const demoOffBody = (await demoOffRes.json()) as {
       blocks: { calendar: { adds?: { allowed: boolean; left_this_hour: number }; voice_add?: unknown } };
@@ -103,12 +103,12 @@ describe('Standalone Calendar Durability, Wall Add Button & Local Edit/Delete (I
   test('creating a standalone event via POST /api/panel/m/calendar/wall/events, exporting via collectExport(db), and restoring into a fresh DB via calendar.restore preserves full title, dates/times, and added_by in calendar_events', async () => {
     process.env.BURROW_DEMO_MODE = 'off';
     const app = freshApp('export-restore-src');
-    const panelRes = await app.fetch(new Request('http://burrow.local/api/panel'), '127.0.0.1');
+    const panelRes = await app.fetch(new Request('http://hearth.local/api/panel'), '127.0.0.1');
     const todayDate = ((await panelRes.json()) as { blocks: { calendar: { date: string } } }).blocks.calendar.date;
 
     const noraSession = wallPinSession(app, 'Nora', false);
     const addTimedRes = await app.fetch(
-      new Request('http://burrow.local/api/panel/m/calendar/wall/events', {
+      new Request('http://hearth.local/api/panel/m/calendar/wall/events', {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
@@ -136,7 +136,7 @@ describe('Standalone Calendar Durability, Wall Add Button & Local Edit/Delete (I
     expect(timedCreated.event?.added_by).toEqual({ name: 'Nora' });
 
     const addAllDayRes = await app.fetch(
-      new Request('http://burrow.local/api/panel/m/calendar/wall/events', {
+      new Request('http://hearth.local/api/panel/m/calendar/wall/events', {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
@@ -196,12 +196,12 @@ describe('Standalone Calendar Durability, Wall Add Button & Local Edit/Delete (I
   test('running replaceWindow with an empty Google list and missing lookup preserves the standalone event in calendar_events', async () => {
     process.env.BURROW_DEMO_MODE = 'off';
     const app = freshApp('preserve-sync');
-    const panelRes = await app.fetch(new Request('http://burrow.local/api/panel'), '127.0.0.1');
+    const panelRes = await app.fetch(new Request('http://hearth.local/api/panel'), '127.0.0.1');
     const todayDate = ((await panelRes.json()) as { blocks: { calendar: { date: string } } }).blocks.calendar.date;
 
     const session = wallPinSession(app, 'Nora', false);
     const createRes = await app.fetch(
-      new Request('http://burrow.local/api/panel/m/calendar/wall/events', {
+      new Request('http://hearth.local/api/panel/m/calendar/wall/events', {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
@@ -250,7 +250,7 @@ describe('Standalone Calendar Durability, Wall Add Button & Local Edit/Delete (I
   test('editing (PATCH) and removing (DELETE) a standalone event with the adder or parent PIN succeeds locally', async () => {
     process.env.BURROW_DEMO_MODE = 'off';
     const app = freshApp('edit-delete');
-    const panelRes = await app.fetch(new Request('http://burrow.local/api/panel'), '127.0.0.1');
+    const panelRes = await app.fetch(new Request('http://hearth.local/api/panel'), '127.0.0.1');
     const todayDate = ((await panelRes.json()) as { blocks: { calendar: { date: string } } }).blocks.calendar.date;
 
     const noraSession = wallPinSession(app, 'Nora', false);
@@ -258,7 +258,7 @@ describe('Standalone Calendar Durability, Wall Add Button & Local Edit/Delete (I
     const alexParentSession = wallPinSession(app, 'Alex', true);
 
     const createRes = await app.fetch(
-      new Request('http://burrow.local/api/panel/m/calendar/wall/events', {
+      new Request('http://hearth.local/api/panel/m/calendar/wall/events', {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
@@ -280,9 +280,9 @@ describe('Standalone Calendar Durability, Wall Add Button & Local Edit/Delete (I
     expect(created.state).toBe('saved');
     const encodedId = encodeURIComponent(created.id);
 
-    // Another child cannot edit it
+    // Another member cannot edit it
     const forbiddenRes = await app.fetch(
-      new Request(`http://burrow.local/api/panel/m/calendar/wall/events/${encodedId}`, {
+      new Request(`http://hearth.local/api/panel/m/calendar/wall/events/${encodedId}`, {
         method: 'PATCH',
         headers: {
           'content-type': 'application/json',
@@ -302,7 +302,7 @@ describe('Standalone Calendar Durability, Wall Add Button & Local Edit/Delete (I
 
     // Adder can edit it locally
     const patchByAdderRes = await app.fetch(
-      new Request(`http://burrow.local/api/panel/m/calendar/wall/events/${encodedId}`, {
+      new Request(`http://hearth.local/api/panel/m/calendar/wall/events/${encodedId}`, {
         method: 'PATCH',
         headers: {
           'content-type': 'application/json',
@@ -335,7 +335,7 @@ describe('Standalone Calendar Durability, Wall Add Button & Local Edit/Delete (I
 
     // Parent can remove it locally
     const deleteByParentRes = await app.fetch(
-      new Request(`http://burrow.local/api/panel/m/calendar/wall/events/${encodedId}`, {
+      new Request(`http://hearth.local/api/panel/m/calendar/wall/events/${encodedId}`, {
         method: 'DELETE',
         headers: {
           'x-burrow-wall-session': alexParentSession,

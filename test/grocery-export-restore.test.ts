@@ -104,7 +104,7 @@ function populateGrocery(db: DB): void {
 }
 
 beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-grocery-export-test-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-grocery-export-test-'));
 });
 
 afterAll(() => {

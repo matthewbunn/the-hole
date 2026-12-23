@@ -27,7 +27,7 @@ export function TaskRecord({record,person,people,busy,onPardon,onSendBack,onBack
       </tr>)}</tbody></table>
     </div><div className="tasks-key">{Object.entries(WORDS).map(([key,word])=><span key={key}><b><DayMark state={key as Cell['state']}/></b> {word}</span>)}</div></div>
     <section className="card tasks-record-notes" aria-label="Record notes">{record.tasks.flatMap(task=>task.cells.filter(cell=>cell.state==='pardoned'||cell.state==='sent_back').map(cell=><p key={`${task.id}:${cell.day}`}>
-      {task.name} · {taskDayLabel(cell.day,true)} · {cell.state==='pardoned'?`pardoned by ${people.find(p=>p.id===cell.pardon?.by_person)?.name??'a parent'}`:`sent back${cell.parts.filter(p=>p.sent_back&&p.note).map(p=>`: ${p.note}`).join('')}`}
+      {task.name} · {taskDayLabel(cell.day,true)} · {cell.state==='pardoned'?`pardoned by ${people.find(p=>p.id===cell.pardon?.by_person)?.name??'a Keeper'}`:`sent back${cell.parts.filter(p=>p.sent_back&&p.note).map(p=>`: ${p.note}`).join('')}`}
     </p>))}<p className="tasks-meta">A pardon keeps the record and restores the streak. Undo removes the pardon. Scroll the record sideways to see every day.</p></section>
   </section>;
 }

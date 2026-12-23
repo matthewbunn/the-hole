@@ -1,12 +1,12 @@
 /**
- * The parents' wall settings, the countdowns a parent adds, removes or hides
+ * The Keeper's wall settings, the countdowns a Keeper adds, removes or hides
  * (run ISA wall-kit F4, ISC-35): lane D4's file, one section
- * of /wall-settings (WallSettings.tsx). A parent signed in on a phone sets it
+ * of /wall-settings (WallSettings.tsx). A Keeper signed in on a phone sets it
  * here; nothing in it is reachable from the wall.
  *
- * The approved mockup (beats-9-parents.html, screens 9 and 10): every
+ * The approved mockup (beats-9-keeper.html, screens 9 and 10): every
  * countdown coming, nearest first, each with its date tile, its name, the time
- * left and where it came from in words, and Remove for one a parent or Pat
+ * left and where it came from in words, and Remove for one a Keeper or Pat
  * added or Hide for one that came by itself (Show brings a hidden one back).
  * "Add a countdown" opens the second screen: tap something already on the
  * calendar, or type a name and pick a day.
@@ -35,7 +35,7 @@ function BackButton({ label, onBack }: { label: string; onBack: () => void }) {
   );
 }
 
-/** One countdown: its day, its name, the time left, where it came from, and what a parent may do with it. */
+/** One countdown: its day, its name, the time left, where it came from, and what a Keeper may do with it. */
 export function CountdownRow({ row, busy, onRemove, onHide, onShow }: {
   row: Row;
   busy: boolean;

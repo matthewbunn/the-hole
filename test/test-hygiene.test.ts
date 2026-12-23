@@ -12,7 +12,7 @@ test.each([
     '--preload', join(import.meta.dir, 'fixtures/refuse-test-server.ts'), 'test/request-body-binary.test.ts',
   ], 1],
 ] as const)('B1016-ISC-3 %s leave no temporary entries behind', (_name, args, exitCode) => {
-  const root = mkdtempSync(join(tmpdir(), 'burrow-test-hygiene-'));
+  const root = mkdtempSync(join(tmpdir(), 'hearth-test-hygiene-'));
   try {
     const result = Bun.spawnSync([
       process.execPath, 'test', ...args,

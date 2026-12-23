@@ -266,7 +266,7 @@ describe('the note store: every finished line reaches the house, once (ISC-54, I
 describe('the store against the real house: lines, a lost answer, a clear and its Undo', () => {
   let tmp: string;
   const before = process.env.BURROW_WALL_NETS;
-  beforeAll(() => { tmp = mkdtempSync(join(tmpdir(), 'burrow-wall-note-')); process.env.BURROW_WALL_NETS = '192.0.2.0/24'; });
+  beforeAll(() => { tmp = mkdtempSync(join(tmpdir(), 'hearth-wall-note-')); process.env.BURROW_WALL_NETS = '192.0.2.0/24'; });
   afterAll(() => {
     rmSync(tmp, { recursive: true, force: true });
     if (before === undefined) delete process.env.BURROW_WALL_NETS;
@@ -279,8 +279,8 @@ describe('the store against the real house: lines, a lost answer, a clear and it
     let loseNextAnswer = false;
     const r = rig(async (op) => {
       const { path, body } = opRequest(op);
-      const response = await app.fetch(new Request(`http://burrow.local${path}`, {
-        method: 'POST', headers: { host: 'burrow.local', 'content-type': 'application/json' }, body: JSON.stringify(body),
+      const response = await app.fetch(new Request(`http://hearth.local${path}`, {
+        method: 'POST', headers: { host: 'hearth.local', 'content-type': 'application/json' }, body: JSON.stringify(body),
       }), '192.0.2.42');
       const answer = await response.json();
       if (!response.ok) throw { status: response.status, message: answer.message };

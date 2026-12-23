@@ -125,7 +125,7 @@ export async function runWallMedia(deps: WallMediaDeps): Promise<void> {
   }
 }
 
-/** Every slide the wall's memories viewer can open: the board's slides plus any extra Daily Burrow Live Photo slides. */
+/** Every slide the wall's memories viewer can open: the board's slides plus any extra Daily Hearth Live Photo slides. */
 export function wallOpenableSlides(pensieve: PensievePanelBlock | null | undefined): PensieveSlide[] {
   const base = wallSlides(pensieve);
   const seen = new Set(base.map((slide) => slide.src));
@@ -163,7 +163,7 @@ function WallStage() {
   const [board, setBoard] = useState<{ panel: WallPanel; asked: number } | null>(null);
   // The house season: it starts as the theme the server stamped into this
   // document and is read again with every wall refresh, so an open wall
-  // follows a parent's switch on its next read.
+  // follows a Keeper's switch on its next read.
   const [season, setSeason] = useState<SeasonPayload>(() => seasonFromDocument());
   // Paint the house's season as it changes (a holiday starting or ending while the wall stays open).
   useEffect(() => {
@@ -232,7 +232,7 @@ function WallStage() {
   }, []);
 
   // Every change of view closes the memories viewer: a door, a ring, the idle
-  // return and Zone Mode's takeover all come through here.
+  // return all come through here.
   const setView = useCallback((next: WallView, person: string | null = null) => {
     viewNow.current = next;
     // The viewer opens through openMemories, on a photo, never from here: asked for by name, nothing changes.
@@ -385,9 +385,9 @@ function WallStage() {
               houseAnswer={houseAnswer}
             />
           )}
-        {/* Holiday trim, the greeting, the day's hidden find and the visitors: over the cards, under the Daily Burrow. */}
+        {/* Holiday trim, the greeting, the day's hidden find and the visitors: over the cards, under the Daily Hearth. */}
         {view === 'home' && !memories ? <HolidayOver season={season.name} now={now} /> : null}
-        {/* The Daily Burrow (lane F): a layer over the home board, only on home with the viewer closed, under Pat and the timers. */}
+        {/* The Daily Hearth (lane F): a layer over the home board, only on home with the viewer closed, under Pat and the timers. */}
         {FRONT_PAGE_READY && view === 'home' && !memories
           ? <FrontPage panel={panel} now={now} lost={lost} patActive={pat.active} openPhoto={openMemories} />
           : null}

@@ -5,9 +5,7 @@
  *
  * - The wall's idle return (views/auto-view.ts) asks `stayFor()` before it
  *   leaves the note board, so it never leaves while a finger is down or within
- *   90 seconds of the last line, and leaves once that is over. Zone Mode does
- *   not ask: started by a person, it takes the wall at once, and the board
- *   finishes and saves the line under the finger as it closes (ISC-115).
+ *   90 seconds of the last line, and leaves once that is over.
  * - The board's busy hold (hold.ts) lapses four minutes after its last touch,
  *   so the board touches it whenever this says `renew`: as a finger lands, as
  *   a line is finished, and every NOTE_RENEW_MS while a finger stays down, so a

@@ -11,10 +11,10 @@
  * no event and keeps checking by the same key, and "not saved" says why and
  * keeps what was written so Try again sends the same key (one event, never
  * two). An event the wall added can be changed or removed from the same page,
- * behind the PIN of the person who added it or a parent's.
+ * behind the PIN of the person who added it or a Keeper's.
  *
  * Each person on Who is drawn by the person mark (people/PersonMark.tsx): the
- * face a parent chose for them, from the panel the shell hands the faces
+ * face a Keeper chose for them, from the panel the shell hands the faces
  * provider, or their letter when none is chosen or it would not load.
  *
  * While the page is open it holds the wall (`useWallHold`), so the wall never
@@ -144,7 +144,7 @@ export function WallAddEvent({ onDone }: WallAddEventProps) {
     } catch {
       if (stale()) return;
       setPin('');
-      setPinWords('The wall could not reach the Burrow. Try again.');
+      setPinWords('The wall could not reach the Hearth. Try again.');
     }
   };
 
@@ -248,7 +248,7 @@ export function WallAddEvent({ onDone }: WallAddEventProps) {
               : step === 'who' ? (
                 <div className="wall-add-who">
                   <div className="wall-add-people" role="group" aria-label="Who is adding it?">
-                    <span className="wall-kit-ask">{target ? 'Who added it, or a parent?' : 'Who is adding it?'}</span>
+                    <span className="wall-kit-ask">{target ? 'Who added it, or a Keeper?' : 'Who is adding it?'}</span>
                     <div className="wall-add-faces">
                       {(people ?? []).map((one) => (
                         <button type="button" key={one.id} className={`wall-add-face${person?.id === one.id ? ' is-on' : ''}`} aria-pressed={person?.id === one.id}

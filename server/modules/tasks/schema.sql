@@ -55,10 +55,6 @@ CREATE TABLE tasks_pardons (
   at TEXT NOT NULL,
   PRIMARY KEY(task_id,user_id,day)
 );
-CREATE TABLE tasks_people (
-  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-  read_aloud INTEGER NOT NULL CHECK(read_aloud IN (0,1))
-);
 CREATE TABLE tasks_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE tasks_pins (
   user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,

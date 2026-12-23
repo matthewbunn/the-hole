@@ -28,7 +28,7 @@ const MUTATION_TABLES = [
 let tmp: string;
 
 beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-grocery-agent-lane-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-grocery-agent-lane-'));
 });
 
 afterAll(() => {
@@ -45,10 +45,10 @@ function request(
   path: string,
   init: { method?: string; body?: unknown; bearer?: string } = {},
 ): Request {
-  const headers: Record<string, string> = { host: 'burrow.local' };
+  const headers: Record<string, string> = { host: 'hearth.local' };
   if (init.bearer) headers.authorization = `Bearer ${init.bearer}`;
   if (init.body !== undefined) headers['content-type'] = 'application/json';
-  return new Request(`http://burrow.local${path}`, {
+  return new Request(`http://hearth.local${path}`, {
     method: init.method ?? 'GET',
     headers,
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
@@ -177,7 +177,7 @@ describe('Groceries person-bound agent lane', () => {
       { method: 'POST', route: '/items/:id/open', path: '/items/missing/open' },
       { method: 'PATCH', route: '/items/:id', path: '/items/missing', body: { name: 'No binding' } },
       { method: 'DELETE', route: '/items/:id', path: '/items/missing' },
-      // Dinner (wall beats Skylight F10): a parent's two routes, and Pat's door, which needs a bound person too.
+      // Dinner (wall beats Skylight F10): a Keeper's two routes, and Pat's door, which needs a bound person too.
       { method: 'PUT', route: '/dinner/:day', path: '/dinner/2026-11-22', body: { dish: 'No binding' } },
       { method: 'DELETE', route: '/dinner/:day', path: '/dinner/2026-11-22' },
       { method: 'POST', route: '/dinner/voice', path: '/dinner/voice', body: { dish: 'No binding' } },

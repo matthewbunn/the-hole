@@ -21,7 +21,7 @@ import { seedUsers, userId } from '../../server/seed.ts';
 
 export const FAMILY_ID = 'family-cal@group.calendar.google.com';
 export const WALL_ACCOUNT = 'wall@example.test';
-export const WORK_ACCOUNT = 'dad-work@example.test';
+export const WORK_ACCOUNT = 'alex-work@example.test';
 export const EVENTS = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(FAMILY_ID)}/events`;
 export const PROOF = `${EVENTS}?maxResults=1&fields=accessRole`;
 export const WALL_IP = '192.0.2.42';
@@ -154,7 +154,7 @@ export function wallHouse(opts: { connected?: boolean; allow?: boolean } = {}) {
   }) as unknown as typeof fetch;
   const google = new FakeGoogle();
   setCalendarFetch(google.fetch);
-  dir ??= mkdtempSync(join(tmpdir(), 'burrow-wall-write-'));
+  dir ??= mkdtempSync(join(tmpdir(), 'hearth-wall-write-'));
   const app = createApp(join(dir, `${rid('wall')}.sqlite`));
   seedUsers(app.db);
   seedFeeds(app.db, Date.now());
@@ -176,14 +176,14 @@ export function wallHouse(opts: { connected?: boolean; allow?: boolean } = {}) {
     return `${COOKIE}=${raw}`;
   };
   const add = (body: Record<string, unknown>, opts2: { session?: string; ip?: string; headers?: Record<string, string> } = {}) =>
-    app.fetch(new Request('http://burrow.local/api/panel/m/calendar/wall/events', {
+    app.fetch(new Request('http://hearth.local/api/panel/m/calendar/wall/events', {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(opts2.session ? { 'x-burrow-wall-session': opts2.session } : {}), ...opts2.headers },
       body: JSON.stringify(body),
     }), opts2.ip ?? WALL_IP);
   /** Any calendar wall route: `/wall/events/<id>` for a change or a removal, `/wall/people` and `/wall/events` to read. */
   const wall = (method: string, path: string, opts2: { session?: string; ip?: string; body?: unknown } = {}) =>
-    app.fetch(new Request(`http://burrow.local/api/panel/m/calendar${path}`, {
+    app.fetch(new Request(`http://hearth.local/api/panel/m/calendar${path}`, {
       method,
       headers: { 'content-type': 'application/json', ...(opts2.session ? { 'x-burrow-wall-session': opts2.session } : {}) },
       ...(opts2.body === undefined ? {} : { body: JSON.stringify(opts2.body) }),

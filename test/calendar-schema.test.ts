@@ -29,7 +29,7 @@ import {
 } from '../server/modules/calendar/feeds.ts';
 import { seedUsers, userId } from '../server/seed.ts';
 
-// The mirror's two, since Phase 56 lane D4 the countdowns a parent or Pat added and the hides of those that come by themselves,
+// The mirror's two, since Phase 56 lane D4 the countdowns a Keeper or Pat added and the hides of those that come by themselves,
 // and since lane H (calendar H1) the wall's own events by id, the adding switch and the write rows.
 const EXPECTED_TABLES = [
   'calendar_countdown_hidden', 'calendar_countdowns', 'calendar_events', 'calendar_feeds',
@@ -59,7 +59,7 @@ function clearCalendarEnv(): void {
 let tmp: string;
 
 beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-calendar-schema-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-calendar-schema-'));
   clearCalendarEnv();
 });
 
@@ -135,24 +135,24 @@ describe('The Calendar registers, and unregisters, cleanly', () => {
       { method: 'POST', path: '/feeds/:id/pause', scope: 'calendar:write', admin: true },
       { method: 'POST', path: '/feeds/:id/resume', scope: 'calendar:write', admin: true },
       { method: 'POST', path: '/feeds/:id/sync', scope: 'calendar:write', admin: true },
-      // Lane D4 (Phase 56): a parent's countdowns on a phone, and Pat's one voice door.
+      // Lane D4 (Phase 56): a Keeper's countdowns on a phone, and Pat's one voice door.
       { method: 'GET', path: '/countdowns', scope: 'calendar:read', admin: true },
       { method: 'POST', path: '/countdowns', scope: 'calendar:write', admin: true },
       { method: 'DELETE', path: '/countdowns/:id', scope: 'calendar:write', admin: true },
       { method: 'PUT', path: '/countdowns/hidden/:id', scope: 'calendar:write', admin: true },
       { method: 'DELETE', path: '/countdowns/hidden/:id', scope: 'calendar:write', admin: true },
       { method: 'POST', path: '/countdowns/voice', scope: 'calendar:write', admin: undefined },
-      // Lane H (calendar H1): the parents' view of the wall's adding, its switch and its check.
+      // Lane H (calendar H1): the Keepers' view of the wall's adding, its switch and its check.
       { method: 'GET', path: '/wall', scope: 'calendar:read', admin: true },
       { method: 'POST', path: '/wall/switch', scope: 'calendar:write', admin: true },
       { method: 'POST', path: '/wall/check', scope: 'calendar:write', admin: true },
-      // Lane H (calendar H3): Pat's voice add, behind her one gate (`patDoor`), not a parent's route.
+      // Lane H (calendar H3): Pat's voice add, behind her one gate (`patDoor`), not a Keeper's route.
       { method: 'POST', path: '/events/voice', scope: 'calendar:write', admin: undefined },
     ]);
     expect(typeof calendar.widget).toBe('function');
     expect(typeof calendar.panel).toBe('function');
     expect(typeof calendar.start).toBe('function');
-    // One login-free wall read, the kitchen wall's month (run ISA burrow-wall-command-center,
+    // One login-free wall read, the kitchen wall's month (run ISA wall-command-center,
     // ISC-107); test/wall-month.test.ts holds what it may say and that it answers the LAN only.
     expect(calendar.panelApi).toBe(calendarPanelApi);
     expect(tables).toEqual(EXPECTED_TABLES);
@@ -223,7 +223,7 @@ describe('who may look at The Calendar', () => {
 
     for (const path of ['/api/m/calendar/state', '/api/m/calendar/today']) {
       const res = await app.fetch(
-        new Request(`http://burrow.local${path}`, { headers: { cookie } }),
+        new Request(`http://hearth.local${path}`, { headers: { cookie } }),
       );
       expect(res.status).toBe(200);
     }
@@ -243,7 +243,7 @@ describe('who may look at The Calendar', () => {
     expect(guestPaths).not.toHaveLength(0);
     for (const [method, path] of guestPaths) {
       const res = await app.fetch(
-        new Request(`http://burrow.local${path}`, { method, headers: { cookie: guestCookie } }),
+        new Request(`http://hearth.local${path}`, { method, headers: { cookie: guestCookie } }),
       );
       expect({ path, status: res.status }).toEqual({ path, status: 403 });
     }
@@ -252,13 +252,13 @@ describe('who may look at The Calendar', () => {
     setGrants(app.db, userId('Nora'), ['calendar']);
     const grantedCookie = sessionFor(app, 'Nora');
     const open = await app.fetch(
-      new Request('http://burrow.local/api/m/calendar/today', {
+      new Request('http://hearth.local/api/m/calendar/today', {
         headers: { cookie: grantedCookie },
       }),
     );
     expect(open.status).toBe(200);
     const keeper = await app.fetch(
-      new Request('http://burrow.local/api/m/calendar/keeper', {
+      new Request('http://hearth.local/api/m/calendar/keeper', {
         headers: { cookie: grantedCookie },
       }),
     );
@@ -285,7 +285,7 @@ describe('an unconfigured Calendar is honest, not broken', () => {
     const cookie = sessionFor(app, 'Alex');
 
     const state = await app
-      .fetch(new Request('http://burrow.local/api/m/calendar/state', { headers: { cookie } }))
+      .fetch(new Request('http://hearth.local/api/m/calendar/state', { headers: { cookie } }))
       .then((res) => res.json());
     expect(state.feeds.map((feed: { id: string; state: string }) => [feed.id, feed.state]))
       .toEqual([
@@ -298,7 +298,7 @@ describe('an unconfigured Calendar is honest, not broken', () => {
     expect(state.tz).toBe('America/Chicago');
 
     const today = await app
-      .fetch(new Request('http://burrow.local/api/m/calendar/today', { headers: { cookie } }))
+      .fetch(new Request('http://hearth.local/api/m/calendar/today', { headers: { cookie } }))
       .then((res) => res.json());
     expect(today.events).toEqual([]);
     expect(today.pill.kind).toBe('unknown');
@@ -312,18 +312,18 @@ describe('an unconfigured Calendar is honest, not broken', () => {
   });
 
   test("BURROW_CAL_WORK_LABEL is the family's word, and it reaches both the pill and the feed", async () => {
-    process.env.BURROW_CAL_WORK_LABEL = 'Dad';
+    process.env.BURROW_CAL_WORK_LABEL = 'Alex';
     const app = freshApp();
     const cookie = sessionFor(app, 'Alex');
 
     const today = await app
-      .fetch(new Request('http://burrow.local/api/m/calendar/today', { headers: { cookie } }))
+      .fetch(new Request('http://hearth.local/api/m/calendar/today', { headers: { cookie } }))
       .then((res) => res.json());
-    expect(today.pill.label).toBe('Dad');
-    expect(today.pill.text).toBe('Not sure about Dad — not connected');
+    expect(today.pill.label).toBe('Alex');
+    expect(today.pill.text).toBe('Not sure about Alex — not connected');
     expect(today.feeds.map((feed: { label: string }) => feed.label)).toEqual([
       'Family',
-      'Dad · work',
+      'Alex · work',
     ]);
 
     app.db.close();
@@ -338,7 +338,7 @@ describe('an unconfigured Calendar is honest, not broken', () => {
     const cookie = sessionFor(app, 'Alex');
 
     const keeper = await app
-      .fetch(new Request('http://burrow.local/api/m/calendar/keeper', { headers: { cookie } }))
+      .fetch(new Request('http://hearth.local/api/m/calendar/keeper', { headers: { cookie } }))
       .then((res) => res.json());
     const work = keeper.feeds.find((feed: { id: string }) => feed.id === 'work');
     expect(work.state).toBe('disconnected');
@@ -355,7 +355,7 @@ describe('an unconfigured Calendar is honest, not broken', () => {
 
     // The family surface knows it is unsure; it is not told the reason.
     const state = await app
-      .fetch(new Request('http://burrow.local/api/m/calendar/state', { headers: { cookie } }))
+      .fetch(new Request('http://hearth.local/api/m/calendar/state', { headers: { cookie } }))
       .then((res) => res.json());
     expect(state.feeds.every((feed: { last_error: unknown }) => feed.last_error === null)).toBe(true);
     expect(state.stale).toBe(true);
@@ -496,7 +496,7 @@ describe('the range route refuses what it cannot answer', () => {
     const cookie = sessionFor(app, 'Alex');
     const ask = (query: string) =>
       app.fetch(
-        new Request(`http://burrow.local/api/m/calendar/events?${query}`, {
+        new Request(`http://hearth.local/api/m/calendar/events?${query}`, {
           headers: { cookie },
         }),
       );
@@ -530,7 +530,7 @@ describe('the range route refuses what it cannot answer', () => {
 /**
  * Seeding races a second writer.
  *
- * The Burrow's DB is opened with `busy_timeout` precisely because more than one
+ * The Hearth's DB is opened with `busy_timeout` precisely because more than one
  * process can hold the same file, and every GET on The Calendar — including
  * `/api/panel`, which takes no login at all — calls `ensureFeeds`, which seeds
  * when it finds fewer than two rows. So "read the row, find nothing, INSERT it"

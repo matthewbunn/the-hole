@@ -22,7 +22,7 @@ function freshDb(): DB {
 }
 
 beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-map-export-test-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-map-export-test-'));
 });
 
 afterAll(() => {

@@ -1,6 +1,6 @@
 /**
- * The parents' Faces page (run ISA wall-kit F1, ISC-11,
- * ISC-12; approved mockup beats-9-parents.html, screens 7 and 8, plus one line
+ * The Keeper's Faces page (run ISA wall-kit F1, ISC-11,
+ * ISC-12; approved mockup beats-9-keeper.html, screens 7 and 8, plus one line
  * of names under each person on Alex's call of 2026-11-22): the family with a
  * face or a letter each, the library chooser, and the names line. Mounted in
  * the hook harness against a stubbed `facesApi`. Every name and id is made up.
@@ -14,14 +14,14 @@ import { Chooser, FacesSection, NamesLine, READY as SECTION } from '../client/sr
 import { facesApi, lineFromNames, namesFromLine, type FacesPage } from '../client/src/screens/wall-settings/faces-api.ts';
 import { WALL_SETTINGS_SECTIONS, wallSettingsPage } from '../client/src/screens/wall-settings/sections.ts';
 import type { FacesPage as ServerFacesPage } from '../server/modules/pensieve/faces.ts';
-import { element, mounted } from './fixtures/prayer-session-harness.ts';
+import { element, mounted } from './fixtures/mounted.ts';
 import { installTinyDom } from './fixtures/tiny-dom.ts';
 
 const ROOT = join(import.meta.dir, '..');
 const source = (path: string) => readFileSync(join(ROOT, path), 'utf8');
 
-describe('the section is on, for a parent only', () => {
-  test('the hub lists Faces and its address is a page for a parent alone', () => {
+describe('the section is on, for a Keeper only', () => {
+  test('the hub lists Faces and its address is a page for a Keeper alone', () => {
     expect(SECTION).toBe(true);
     expect(WALL_SETTINGS_SECTIONS.find((section) => section.id === 'faces')?.ready).toBe(true);
     expect(wallSettingsPage('/wall-settings', 'admin')).toBe('hub');
@@ -57,7 +57,7 @@ function harness(answers: { page?: () => Promise<FacesPage> } = {}) {
   return { sent, went, ui, restore: () => Object.assign(facesApi, real) };
 }
 
-describe('the parents\' Faces page (ISC-11, ISC-12)', () => {
+describe('the Keepers\' Faces page (ISC-11, ISC-12)', () => {
   test('its answer is the server\'s page, typed the same on both sides', () => {
     expect(SAME).toBe(true);
   });
@@ -108,9 +108,9 @@ describe('the parents\' Faces page (ISC-11, ISC-12)', () => {
     try {
       h.ui.render();
       await h.ui.flush();
-      facesApi.names = async () => { throw new Error('"Mom" is everyone\'s mom, so it never picks out one person.'); };
+      facesApi.names = async () => { throw new Error('"Sam" is everyone\'s mom, so it never picks out one person.'); };
       const line = element(h.ui.render(), (c) => c.type === NamesLine && c.props.person.id === 'u-cora')!;
-      expect(await line.props.onSave('Mom')).toContain('never picks out one person');
+      expect(await line.props.onSave('Sam')).toContain('never picks out one person');
     } finally {
       h.restore();
       h.ui.close();

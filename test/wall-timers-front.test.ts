@@ -1,5 +1,5 @@
 /**
- * THE TIMERS' READ-ONLY FRONT VIEW (run ISA burrow-wall-command-center, F8: ISC-213).
+ * THE TIMERS' READ-ONLY FRONT VIEW (run ISA wall-command-center, F8: ISC-213).
  *
  * A reader outside the timers' folder gets the timers only through `useTimersFront()`. Every state here is a real
  * one, made by driving `timersStep` with the voice feed's frames, and the words are compared with what the header

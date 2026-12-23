@@ -2,13 +2,13 @@
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in **The Burrow**, please report it responsibly through **[GitHub Private Vulnerability Reporting](https://github.com/theNetworkChuck/the-burrow/security/advisories/new)** rather than opening a public issue.
+If you discover a security vulnerability in **The Hearth**, please report it responsibly through **[GitHub Private Vulnerability Reporting](https://github.com/theNetworkChuck/the-burrow/security/advisories/new)** rather than opening a public issue.
 
 We inspect every report promptly and will coordinate a fix and disclosure timeline with you.
 
 ## Security Model & LAN Isolation
 
-The Burrow is designed as a **local-first, self-hosted family command center** that runs on your home network (laptop, mini PC, NAS, Docker host, VM, or Raspberry Pi).
+The Hearth is designed as a **local-first, self-hosted family command center** that runs on your home network (laptop, mini PC, NAS, Docker host, VM, or Raspberry Pi).
 
 By default, the server binds `0.0.0.0:7780` (`BURROW_HOST=0.0.0.0`, `BURROW_PORT=7780`) so tablets, phones, and wall displays on your local machine or home LAN can reach it. **Never port-forward port `7780` directly to the public internet or expose `/panel` on an untrusted network.**
 
@@ -24,7 +24,7 @@ To prevent accidental exposure of the login-free wall over a public tunnel or un
 
 ### 2. Trusted Wall Subnets (`BURROW_WALL_NETS`)
 
-`BURROW_WALL_NETS` enforces the source-address fence across **all login-free wall writes** — including Note pad saves (`POST /api/panel/m/owlery/note`), Timers (`POST /api/panel/m/map/timers/*`), Burrow Koin requests (`POST /api/panel/m/tasks/koin/requests`), Calendar wall adds, Map/Music device controls, and Pat voice webhooks — as well as full photo memories (`/api/panel/m/pensieve/memories`) and motion clips:
+`BURROW_WALL_NETS` enforces the source-address fence across **all login-free wall writes** — including Note pad saves (`POST /api/panel/m/owlery/note`), Timers (`POST /api/panel/m/map/timers/*`), Calendar wall adds, Map/Music device controls, and Pat voice webhooks — as well as full photo memories (`/api/panel/m/pensieve/memories`) and motion clips:
 
 - When `BURROW_WALL_NETS` is unset, it defaults to loopback (`127.0.0.1,::1`) so a local browser on the host machine works out of the box while requests from other network addresses are refused until configured.
 - To allow a physical kitchen wall tablet or Raspberry Pi on your home LAN to perform wall writes and browse full photo memories, set `BURROW_WALL_NETS` to a comma-separated list of trusted LAN IPv4 addresses or CIDR blocks (for example, `127.0.0.1,::1,192.168.1.1/24`).
@@ -32,7 +32,7 @@ To prevent accidental exposure of the login-free wall over a public tunnel or un
 
 ### 3. Secrets, Fork Privacy & Exports
 
-- Personal family rosters belong in `data/family.local.json` (which is gitignored and preferred automatically by `server/seed.ts`), so public GitHub forks never commit real children's names, birthdays, or PINs.
+- Personal family rosters belong in `data/family.local.json` (which is gitignored and preferred automatically by `server/seed.ts`), so public GitHub forks never commit real names, birthdays, or PINs.
 - Password hashes (`users.secret_hash`), 4-digit wall PIN hashes (`tasks_pins`), active session tokens (`sessions`), and agent tokens (`agent_tokens`) are never included in `bun run export` markdown/JSON snapshots.
 - File uploads verify media content by magic bytes rather than trusting filename extensions.
 - All incoming request bodies pass through `server/lib/request-body.ts`, which rejects malformed Unicode before any SQLite write.

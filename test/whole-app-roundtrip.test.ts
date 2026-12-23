@@ -47,12 +47,12 @@ function durableTablesByModule(): Map<string, string[]> {
 
 /** A fresh house with something in every exporting module, not yet exported. */
 function everyModuleHouse(): { db: DB; dir: string } {
-  const root = mkdtempSync(join(tmpdir(), 'burrow-whole-roundtrip-'));
+  const root = mkdtempSync(join(tmpdir(), 'hearth-whole-roundtrip-'));
   roots.push(root);
   const db = openDb(join(root, 'seeded.sqlite'), allMigrations());
   dbs.push(db);
   const dir = join(root, 'export');
-  populateEveryModule(db, dir);
+  populateEveryModule(db);
   return { db, dir };
 }
 

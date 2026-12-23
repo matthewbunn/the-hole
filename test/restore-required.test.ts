@@ -25,11 +25,11 @@ afterEach(() => {
 function exportingModules(): Set<string> {
   const empty = openDb(':memory:', allMigrations());
   dbs.push(empty);
-  const root = mkdtempSync(join(tmpdir(), 'burrow-restore-required-'));
+  const root = mkdtempSync(join(tmpdir(), 'hearth-restore-required-'));
   roots.push(root);
   const full = openDb(join(root, 'house.sqlite'), allMigrations());
   dbs.push(full);
-  populateEveryModule(full, join(root, 'export'));
+  populateEveryModule(full);
   return new Set(
     MODULES.filter((m) => [empty, full].some((db) => m.exportContent(db, new TextNormalization()).length > 0))
       .map((m) => m.id),

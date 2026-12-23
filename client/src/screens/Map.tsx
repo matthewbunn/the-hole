@@ -173,12 +173,6 @@ export type MapPresentationProps = {
   onCloseCard?: () => void;
   spellStrip?: ReactNode;
   dinnerControl?: ReactNode;
-  /**
-   * The family Map's Christmas hiding places (masthead, parchment, legend).
-   * Only `MapView`, the family screen, passes them: the wall's and the
-   * Keeper's maps never host a sticker (ISC-49).
-   */
-  stickerSpots?: { masthead: ReactNode; parchment: ReactNode; legend: ReactNode };
 };
 
 type MapPosition = CSSProperties & {
@@ -1981,7 +1975,6 @@ export function MapPresentation({
   onCloseCard,
   spellStrip,
   dinnerControl,
-  stickerSpots,
 }: MapPresentationProps) {
   const [localRoomId, setLocalRoomId] = useState<string | null>(null);
   const [selectedFloor, setSelectedFloor] = useState<1 | 2>(() => {
@@ -2066,11 +2059,9 @@ export function MapPresentation({
         <p className="map-subtitle">
           being a true &amp; faithful survey of the house, its candles &amp; its comforts
         </p>
-        {stickerSpots?.masthead}
       </header>
 
       <div className="map-parchment">
-        {stickerSpots?.parchment}
         {dinnerControl}
         <div ref={floorSwitchRef} className="map-floor-switch" role="group" aria-label="Map floor">
           <button type="button" aria-pressed={selectedFloor === 1} onClick={() => chooseFloor(1)}>First floor</button>
@@ -2112,7 +2103,6 @@ export function MapPresentation({
           <span><i className="map-legend-gramophone" aria-hidden="true" />music lives here</span>
           <span><i className="map-legend-footprint" aria-hidden="true" />someone is about</span>
         </div>
-        {stickerSpots?.legend}
       </div>
       {unfold ? <div
         className="map-unfold"

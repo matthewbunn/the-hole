@@ -29,7 +29,7 @@ import { resetPageRegionForTests } from '../client/src/page-region.tsx';
 import { FakeTab, hooks, settle } from './fixtures/smooth-history.ts';
 
 const ROOT = join(import.meta.dir, '..');
-const STAMP_KEYS = ['burrow', 'entry', 'index', 'opened'];
+const STAMP_KEYS = ['hearth', 'entry', 'index', 'opened'];
 
 let tab: FakeTab;
 let restore: () => void;
@@ -109,7 +109,7 @@ describe('stamps and scroll memory', () => {
   test('install stamps the first entry, sets manual restoration and pushes stamp every door', () => {
     expect(tab.scrollRestoration).toBe('manual');
     const first = state();
-    expect(first.burrow).toBe(1);
+    expect(first.hearth).toBe(1);
     expect(first.index).toBe(0);
     expect(first.entry).toMatch(/^[0-9a-f]{24}$/);
     go('/owlery');
@@ -117,8 +117,8 @@ describe('stamps and scroll memory', () => {
     expect(state().index).toBe(1);
     expect(state().entry).not.toBe(first.entry);
     expect(renders).toEqual(['/owlery']);
-    expect(typeof (globalThis as any).window.__burrowKept?.stats).toBe('function');
-    expect((globalThis as any).window.__burrowKept.stats).toBe(keptStats);   // the store's own reader, closed or open
+    expect(typeof (globalThis as any).window.__hearthKept?.stats).toBe('function');
+    expect((globalThis as any).window.__hearthKept.stats).toBe(keptStats);   // the store's own reader, closed or open
   });
 
   test('a tap lands at the top; Back and Forward land on each entry\'s own spot', async () => {
@@ -164,17 +164,17 @@ describe('stamps and scroll memory', () => {
     expect(tab.scrollY).toBe(640);
   });
 
-  test('FORGET_SCROLL is empty: /prayer and /prayer/today restore their spot on Back like every door (ISC-41)', async () => {
+  test('/grocery and /tasks/list restore their spot on Back like every door (ISC-41)', async () => {
     expect([...FORGET_SCROLL]).toEqual([]);
-    go('/prayer'); tab.scrollY = 700;
+    go('/grocery'); tab.scrollY = 700;
     go('/owlery');
     await tab.travel(-1);
-    expect(tab.url.pathname).toBe('/prayer');
+    expect(tab.url.pathname).toBe('/grocery');
     expect(tab.scrollY).toBe(700);
-    go('/prayer/today'); tab.scrollY = 420;
+    go('/tasks/list'); tab.scrollY = 420;
     go('/owlery');
     await tab.travel(-1);
-    expect(tab.url.pathname).toBe('/prayer/today');
+    expect(tab.url.pathname).toBe('/tasks/list');
     expect(tab.scrollY).toBe(420);
   });
 
@@ -193,7 +193,7 @@ describe('stamps and scroll memory', () => {
       nav.install({ go });
       go('/owlery'); tab.scrollY = 600;
       go('/tasks');
-      go('/remembrall');
+      go('/calendar');
       go('/');
       go('/grocery');
       await tab.travel(-1);                         // the browser's own Back (the phone's edge swipe)
@@ -209,8 +209,8 @@ describe('stamps and scroll memory', () => {
     expect(moves.map((m) => [m.direction, m.scrollTo, m.motion])).toEqual([
       ['forward', 0, true],    // / → /owlery: later in the bar
       ['back', 0, true],       // /owlery → /tasks: earlier in the bar
-      ['back', 0, true],       // /tasks → /remembrall
-      ['back', 0, true],       // /remembrall → /
+      ['back', 0, true],       // /tasks → /calendar
+      ['back', 0, true],       // /calendar → /
       ['forward', 0, true],    // / → /grocery: not a bar door
       ['back', 0, false],      // a Back the app did not start plays no motion (ISC-49)
       ['forward', 0, false],
@@ -235,7 +235,7 @@ describe('ruling 6: the door already showing', () => {
   });
 
   test('a different query or hash is a real visit', () => {
-    go('/admin#bread');
+    go('/admin#agents');
     go('/admin#tasks');
     go('/tasks/keeper?user=a');
     go('/tasks/keeper?user=b');
@@ -252,38 +252,38 @@ describe('ruling 6: the door already showing', () => {
 });
 
 describe('plain links', () => {
-  const here = { origin: 'http://127.0.0.1:7825', pathname: '/videos', search: '' };
+  const here = { origin: 'http://127.0.0.1:7825', pathname: '/pensieve', search: '' };
   const click = (href: string, extra: Partial<Parameters<typeof interceptedHref>[0]> = {}) =>
     interceptedHref({ button: 0, defaultPrevented: false, modified: false, href, target: '', download: false, ...extra }, here);
 
   test('same-origin in-app links become go() addresses, path + search + hash, never absolute', () => {
     const corpus = [
-      ['http://127.0.0.1:7825/videos/shelf', '/videos/shelf'],
-      ['/videos/person/someone?x=1', '/videos/person/someone?x=1'],
-      ['/remembrall/cards#deck', '/remembrall/cards#deck'],
-      ['/videos?start=abc', '/videos?start=abc'],
-      ['/videos', '/videos'],
+      ['http://127.0.0.1:7825/pensieve/shelf', '/pensieve/shelf'],
+      ['/pensieve/person/someone?x=1', '/pensieve/person/someone?x=1'],
+      ['/calendar/week#deck', '/calendar/week#deck'],
+      ['/pensieve?start=abc', '/pensieve?start=abc'],
+      ['/pensieve', '/pensieve'],
     ] as const;
     expect(corpus.length).toBeGreaterThan(0);
     for (const [href, address] of corpus) expect(click(href), href).toBe(address);
   });
 
   test('handled, modified, downloaded, targeted, foreign, api, asset, arcade and same-page hash links are left alone', () => {
-    expect(click('/videos/shelf', { defaultPrevented: true })).toBeNull();
-    expect(click('/videos/shelf', { modified: true })).toBeNull();
-    expect(click('/videos/shelf', { button: 1 })).toBeNull();
-    expect(click('/videos/shelf', { download: true })).toBeNull();
-    expect(click('/videos/shelf', { target: '_blank' })).toBeNull();
-    expect(click('/videos/shelf', { target: '_self' })).toBe('/videos/shelf');
-    expect(click('https://example.org/videos')).toBeNull();
-    expect(click('http://127.0.0.1:7826/videos')).toBeNull();
-    expect(click('/api/m/scriptorium/anki/open?page=decks')).toBeNull();
+    expect(click('/pensieve/shelf', { defaultPrevented: true })).toBeNull();
+    expect(click('/pensieve/shelf', { modified: true })).toBeNull();
+    expect(click('/pensieve/shelf', { button: 1 })).toBeNull();
+    expect(click('/pensieve/shelf', { download: true })).toBeNull();
+    expect(click('/pensieve/shelf', { target: '_blank' })).toBeNull();
+    expect(click('/pensieve/shelf', { target: '_self' })).toBe('/pensieve/shelf');
+    expect(click('https://example.org/pensieve')).toBeNull();
+    expect(click('http://127.0.0.1:7826/pensieve')).toBeNull();
+    expect(click('/api/m/map/snapshot/porch')).toBeNull();
     expect(click('/assets/index.js')).toBeNull();
     expect(click('/arcade')).toBeNull();
     expect(click('/arcade/house')).toBeNull();
     expect(click('/arcadeish')).toBe('/arcadeish');
     expect(click('#top')).toBeNull();
-    expect(click('/videos#top')).toBeNull();
+    expect(click('/pensieve#top')).toBeNull();
     expect(click('mailto:someone@example.org')).toBeNull();
   });
 
@@ -302,7 +302,7 @@ describe('plain links', () => {
     expect(listeners?.size).toBe(1);
     const listener = [...listeners!][0]!;
     const anchor = {
-      href: 'http://127.0.0.1:7825/videos/shelf', target: '', hasAttribute: () => false,
+      href: 'http://127.0.0.1:7825/pensieve/shelf', target: '', hasAttribute: () => false,
       closest(selector: string) { return selector === 'a[href]' ? anchor : null; },
     };
     let prevented = 0;
@@ -313,7 +313,7 @@ describe('plain links', () => {
     listener(event(true));                        // a nav anchor's own onClick already went
     expect(gone).toEqual([]);
     listener(event(false));                       // a plain link
-    expect(gone).toEqual(['/videos/shelf']);
+    expect(gone).toEqual(['/pensieve/shelf']);
     expect(prevented).toBe(1);
     expect(tab.entries).toHaveLength(2);
     const source = readFileSync(join(ROOT, 'client/src/navigation.ts'), 'utf8');
@@ -326,7 +326,7 @@ describe('upload hold', () => {
   const urls = () => tab.entries.map((entry) => entry.url);
 
   test('a held Back restores a stamped entry with no render; cancel leaves the history exactly as it was', async () => {
-    go('/videos');
+    go('/pensieve');
     go('/owlery');
     await tab.travel(-1);                        // the Feed showing, the Owlery ahead
     tab.scrollY = 250;
@@ -336,9 +336,9 @@ describe('upload hold', () => {
     await tab.travel(-1);
     expect(heldPops).toBe(1);                    // one ask: the shell's own way back is not asked about again
     expect(renders).toEqual([]);                 // no render for the held pop
-    expect(tab.url.pathname).toBe('/videos');    // the left entry is back: the same entry, not a copy
+    expect(tab.url.pathname).toBe('/pensieve');    // the left entry is back: the same entry, not a copy
     expect(state()).toEqual(left);
-    expect(urls()).toEqual(['/', '/videos', '/owlery']);   // nothing pushed, nothing ahead cut off
+    expect(urls()).toEqual(['/', '/pensieve', '/owlery']);   // nothing pushed, nothing ahead cut off
     expect(tab.at).toBe(1);
     expect(tab.scrollY).toBe(250);
     // Cancel: nothing else happens. A later Forward still reaches the Owlery, a later Back still reaches Today.
@@ -349,11 +349,11 @@ describe('upload hold', () => {
     expect(tab.scrollY).toBe(250);
     await tab.travel(-1);
     expect(tab.url.pathname).toBe('/');
-    expect(renders).toEqual(['/owlery', '/videos', '/']);
+    expect(renders).toEqual(['/owlery', '/pensieve', '/']);
   });
 
   test('proceeding after the prompt is one stamped push and one remount', async () => {
-    go('/videos');
+    go('/pensieve');
     held = true;
     await tab.travel(-1);                        // held: the left entry is put back
     held = false;
@@ -361,13 +361,13 @@ describe('upload hold', () => {
     push('/', render);                           // App's follow(): the person chose to leave
     expect(renders.length).toBe(rendersBefore + 1);
     expect(renders.at(-1)).toBe('/');
-    expect(urls()).toEqual(['/', '/videos', '/']);
-    expect(tab.entries.every((entry) => (entry.state as EntryState).burrow === 1)).toBe(true);
+    expect(urls()).toEqual(['/', '/pensieve', '/']);
+    expect(tab.entries.every((entry) => (entry.state as EntryState).hearth === 1)).toBe(true);
     expect(state().index).toBe(2);
   });
 
   test('the same for Forward', async () => {
-    go('/videos');
+    go('/pensieve');
     go('/owlery');
     await tab.travel(-1);
     const left = state();
@@ -376,9 +376,9 @@ describe('upload hold', () => {
     await tab.travel(1);
     expect(heldPops).toBe(1);
     expect(renders).toEqual([]);
-    expect(tab.url.pathname).toBe('/videos');
+    expect(tab.url.pathname).toBe('/pensieve');
     expect(state()).toEqual(left);               // the entry it left, not a new one after the Owlery
-    expect(urls()).toEqual(['/', '/videos', '/owlery']);
+    expect(urls()).toEqual(['/', '/pensieve', '/owlery']);
     expect(tab.at).toBe(1);
     held = false;
     await tab.travel(-1);                        // cancel: the next Back goes where it went before the hold
@@ -387,7 +387,7 @@ describe('upload hold', () => {
   });
 
   test('a leave chosen before the way back has landed waits for it: still one stamped push and one remount', async () => {
-    go('/videos');
+    go('/pensieve');
     held = true;
     tab.history.go(-1);                          // the Back
     await new Promise((resolve) => setTimeout(resolve, 0));   // its pop ran and asked; the way back is still queued
@@ -397,7 +397,7 @@ describe('upload hold', () => {
     await settle();
     expect(renders.length).toBe(rendersBefore + 1);
     expect(renders.at(-1)).toBe('/');
-    expect(urls()).toEqual(['/', '/videos', '/']);
+    expect(urls()).toEqual(['/', '/pensieve', '/']);
     expect(tab.at).toBe(2);
     expect(state().index).toBe(2);
   });
@@ -405,7 +405,7 @@ describe('upload hold', () => {
   test('a held pop onto an entry with no stamp is undone by traversal: the history is exactly as it was; its spot survives', async () => {
     tab.entries.unshift({ state: null, url: '/from-before' });
     tab.at += 1;
-    go('/videos');
+    go('/pensieve');
     tab.scrollY = 320;
     const before = snapshot();
     const writes = tab.writes.length;
@@ -415,26 +415,26 @@ describe('upload hold', () => {
     await waitMs(RETURN_SETTLE_MS);
     expect(heldPops).toBe(1);
     expect(renders).toEqual([]);
-    expect(tab.url.pathname).toBe('/videos');
-    expect(state().burrow).toBe(1);
+    expect(tab.url.pathname).toBe('/pensieve');
+    expect(state().hearth).toBe(1);
     expect(snapshot()).toEqual(before);          // the same entries, states and position: nothing pushed or replaced
     expect(tab.writes.length).toBe(writes);
     held = false;                                // cancel, then leave by a door and come Back
     go('/owlery');
     expect(tab.scrollY).toBe(0);
     await tab.travel(-1);
-    expect(tab.url.pathname).toBe('/videos');
+    expect(tab.url.pathname).toBe('/pensieve');
     expect(tab.scrollY).toBe(320);
   });
 
-  /** The audit's walk (Sol's second read, R2): Today, Videos, Prayer with GC picked, Back to Videos, an upload sending,
-   *  Forward, "Keep sending". `pick` is how the Prayer entry's address is changed. */
-  async function heldForwardOntoPrayer(pick: () => void) {
-    go('/videos');
-    go('/prayer');
+  /** The audit's walk (Sol's second read, R2): Today, Videos, Outside with a place picked, Back to Videos, an upload sending,
+   *  Forward, "Keep sending". `pick` is how the Outside entry's address is changed. */
+  async function heldForwardOntoOutside(pick: () => void) {
+    go('/pensieve');
+    go('/grocery');
     pick();
     await tab.travel(-1);                        // Back to Videos
-    expect(tab.url.pathname).toBe('/videos');
+    expect(tab.url.pathname).toBe('/pensieve');
     const before = snapshot();
     const writes = tab.writes.length;
     renders = [];
@@ -446,32 +446,32 @@ describe('upload hold', () => {
     held = false;                                // "Keep sending"
     expect(snapshot()).toEqual(before);          // the whole history, exactly as it was
     expect(tab.writes.length).toBe(writes);      // nothing pushed, nothing replaced
-    expect(urls()).toEqual(['/', '/videos', '/prayer?view=gc']);
+    expect(urls()).toEqual(['/', '/pensieve', '/grocery?view=gc']);
     expect(tab.at).toBe(1);
     await tab.travel(-1);                        // the next Back lands on Today
     expect(`${tab.url.pathname}${tab.url.search}`).toBe('/');
     await tab.travel(1);
-    await tab.travel(1);                         // and the next Forwards on Videos, then Prayer with GC
-    expect(`${tab.url.pathname}${tab.url.search}`).toBe('/prayer?view=gc');
-    expect(renders).toEqual(['/', '/videos', '/prayer']);
+    await tab.travel(1);                         // and the next Forwards on Videos, then Outside with a place
+    expect(`${tab.url.pathname}${tab.url.search}`).toBe('/grocery?view=gc');
+    expect(renders).toEqual(['/', '/pensieve', '/grocery']);
   }
 
-  test('the audit\'s walk with Prayer\'s GC pick through the shell: Keep sending leaves the history exactly as it was', async () => {
-    await heldForwardOntoPrayer(() => {
-      replaceAddress('/prayer?view=gc');         // Prayer's choose('gc') (Prayer.tsx), through the shell
-      expect(state().burrow).toBe(1);            // the entry keeps its stamp
+  test('the audit\'s walk with Outside\'s place pick through the shell: Keep sending leaves the history exactly as it was', async () => {
+    await heldForwardOntoOutside(() => {
+      replaceAddress('/grocery?view=gc');         // a page's own filter, through the shell
+      expect(state().hearth).toBe(1);            // the entry keeps its stamp
     });
   });
 
-  test('the same walk when something outside the shell wiped the Prayer entry\'s stamp: still a traversal, never a push', async () => {
-    await heldForwardOntoPrayer(() => {
-      (globalThis as any).window.history.replaceState(null, '', '/prayer?view=gc');   // what Prayer.tsx:889 used to write
+  test('the same walk when something outside the shell wiped the Outside entry\'s stamp: still a traversal, never a push', async () => {
+    await heldForwardOntoOutside(() => {
+      (globalThis as any).window.history.replaceState(null, '', '/grocery?view=gc');   // what a page used to write itself
     });
   });
 
   test('a held Forward onto the browser\'s own fragment entry steps back onto the entry it left', async () => {
-    go('/videos');
-    (globalThis as any).window.history.pushState(null, '', '/videos#later');   // the browser's fragment entry
+    go('/pensieve');
+    (globalThis as any).window.history.pushState(null, '', '/pensieve#later');   // the browser's fragment entry
     await tab.travel(-1);                        // the shell never heard of it: Back lands on the page showing
     const before = snapshot();
     held = true;
@@ -480,27 +480,27 @@ describe('upload hold', () => {
     held = false;
     expect(heldPops).toBe(1);
     expect(snapshot()).toEqual(before);
-    expect(`${tab.url.pathname}${tab.url.hash}`).toBe('/videos');
+    expect(`${tab.url.pathname}${tab.url.hash}`).toBe('/pensieve');
   });
 
   test('a leave chosen while the way back is still looking waits for it, then leaves from the entry it kept', async () => {
-    go('/videos');
-    go('/prayer');
-    (globalThis as any).window.history.replaceState(null, '', '/prayer?view=gc');
+    go('/pensieve');
+    go('/grocery');
+    (globalThis as any).window.history.replaceState(null, '', '/grocery?view=gc');
     await tab.travel(-1);
     held = true;
     await tab.travel(1);                         // the way back's first step asks past the end: it waits
     held = false;
     push('/', render);                           // "Stop and leave" before the way back has found Videos
-    expect(urls()).toEqual(['/', '/videos', '/prayer?view=gc']);   // nothing yet
+    expect(urls()).toEqual(['/', '/pensieve', '/grocery?view=gc']);   // nothing yet
     await waitMs(RETURN_SETTLE_MS);
-    expect(urls()).toEqual(['/', '/videos', '/']);                 // one push, from Videos
+    expect(urls()).toEqual(['/', '/pensieve', '/']);                 // one push, from the Pensieve
     expect(tab.at).toBe(2);
     expect(state().index).toBe(2);
   });
 
   test('a jump of several steps onto entries the shell never stamped: when the way back cannot find the entry, a replace, never a push', async () => {
-    go('/videos');
+    go('/pensieve');
     for (const url of ['/x', '/y', '/z']) (globalThis as any).window.history.pushState(null, '', url);   // never stamped
     await tab.travel(-3);                        // back onto the page showing (the shell never heard of the three)
     const pushes = tab.writes.filter((write) => write.kind === 'push').length;
@@ -511,9 +511,9 @@ describe('upload hold', () => {
     held = false;
     expect(heldPops).toBe(1);
     expect(renders).toEqual([]);
-    expect(urls()).toEqual(['/', '/videos', '/x', '/videos', '/z']);   // the entry it ended on names the page showing
+    expect(urls()).toEqual(['/', '/pensieve', '/x', '/pensieve', '/z']);   // the entry it ended on names the page showing
     expect(tab.at).toBe(3);
-    expect(state().burrow).toBe(1);
+    expect(state().hearth).toBe(1);
     expect(tab.writes.filter((write) => write.kind === 'push').length).toBe(pushes);
     const left = tab.entries[1]!.state as EntryState;
     expect(state().entry).not.toBe(left.entry);  // never two entries with one token
@@ -528,26 +528,26 @@ describe('upload hold', () => {
 
   test('App lets its own way back through and delegates popstate to popped', () => {
     const app = readFileSync(join(ROOT, 'client/src/App.tsx'), 'utf8');
-    expect(app).toContain('popped(event, () => { setPath(routedPath()); setScreenGen((n) => n + 1); });');
+    expect(app).toContain('popped(event, () => { setPath(pathNow()); setScreenGen((n) => n + 1); });');
     const onPop = app.slice(app.indexOf('const onPop = (event: PopStateEvent) => {'), app.indexOf("window.addEventListener('popstate', onPop);"));
     expect(onPop.indexOf('if (ownReturn()) return;')).toBeGreaterThan(0);
     expect(onPop.indexOf('if (ownReturn()) return;')).toBeLessThan(onPop.indexOf('popped('));
   });
 
   test('a leave confirmed toward a hash-selected Keeper area lands on that area', async () => {
-    go('/admin#bread');
-    go('/videos');
+    go('/admin#agents');
+    go('/pensieve');
     held = true;
     await tab.travel(-1);
     held = false;
-    expect(heldTarget).toBe('/admin#bread');         // what the onPop captured when the held Back landed there
+    expect(heldTarget).toBe('/admin#agents');         // what the onPop captured when the held Back landed there
     push(heldTarget, render);                    // follow()
-    expect(`${tab.url.pathname}${tab.url.hash}`).toBe('/admin#bread');
+    expect(`${tab.url.pathname}${tab.url.hash}`).toBe('/admin#agents');
   });
 });
 
 describe('restamp', () => {
-  const REDIRECTS = ['/admin', '/illuminator', '/calendar/keeper'];
+  const REDIRECTS = ['/admin', '/calendar/keeper'];
 
   test('after each of the redirects and HomeDoor\'s land, the entry keeps its token and index', () => {
     for (const door of [...REDIRECTS, '/a-door-nobody-may-open']) {
@@ -557,7 +557,7 @@ describe('restamp', () => {
       });
       const after = state();
       const pushed = tab.writes.filter((write) => write.kind === 'push').at(-1)!.state as EntryState;
-      expect(after, door).toEqual({ burrow: 1, entry: pushed.entry, index: pushed.index });
+      expect(after, door).toEqual({ hearth: 1, entry: pushed.entry, index: pushed.index });
       expect(tab.url.pathname, door).toBe('/');
     }
   });
@@ -565,7 +565,7 @@ describe('restamp', () => {
   test('App.tsx: restamp() follows each pinned replaceState and HomeDoor\'s land; no pushState left in App', () => {
     const app = readFileSync(join(ROOT, 'client/src/App.tsx'), 'utf8');
     const wipes = [...app.matchAll(/window\.history\.replaceState\(\{\}, '', placed\('\/'\)\);\n(\s*)(\S[^\n]*)/g)];
-    expect(wipes.length).toBe(3);
+    expect(wipes.length).toBe(2);
     for (const wipe of wipes) expect(wipe[2]).toBe('restamp();');
     expect(app).toContain("if (path !== '/') landRef.current();\n    restamp();");
     expect(app).toContain("<HomeDoor path={path} land={() => { window.history.replaceState({}, '', placed('/')); setPath('/'); }}>");
@@ -765,7 +765,7 @@ describe('no trace', () => {
     for (const write of tab.writes) {
       const written = write.state as Record<string, unknown>;
       expect(Object.keys(written).every((key) => STAMP_KEYS.includes(key)), JSON.stringify(written)).toBe(true);
-      expect(written.burrow).toBe(1);
+      expect(written.hearth).toBe(1);
       const text = JSON.stringify(written) + write.url;
       for (const secret of secrets) expect(text).not.toContain(secret);
       for (const kind of (written.opened as string[] | undefined) ?? []) expect(kind).toMatch(/^[a-z-]+:[a-z-]+$/);
@@ -797,7 +797,7 @@ describe('no dead back', () => {
     expect(renders).toEqual(['/']);
   });
 
-  test('a tab opened straight onto a door: after a reload with an opened thing, Back leaves the Burrow', async () => {
+  test('a tab opened straight onto a door: after a reload with an opened thing, Back leaves the Hearth', async () => {
     startAt('/owlery');
     const letter = mountOpened('owlery:letter');
     letter.open('letter-1');
@@ -822,7 +822,7 @@ describe('no dead back', () => {
     await tab.travel(-1);                          // to the forgotten letter: its door's list shows
     expect(tab.url.pathname).toBe('/owlery');
     expect(renders).toEqual(['/owlery']);
-    expect(tab.at).toBe(0);                        // walked onto the list entry: the next Back leaves the Burrow
+    expect(tab.at).toBe(0);                        // walked onto the list entry: the next Back leaves the Hearth
     expect(state().opened).toBeUndefined();
   });
 
@@ -859,7 +859,7 @@ describe('no dead back', () => {
     expect(tab.entries).toHaveLength(107);
     expect(tab.writes.filter((write) => write.kind === 'push').length).toBe(pushes);
     expect(tab.writes.at(-1)).toMatchObject({ kind: 'replace', url: '/' });
-    expect(state()).toMatchObject({ burrow: 1, index: 5 });
+    expect(state()).toMatchObject({ hearth: 1, index: 5 });
   });
 
   test('a tab opened straight onto a door: a Back over entries that change nothing, with nothing behind, goes to Today', async () => {
@@ -876,7 +876,7 @@ describe('no dead back', () => {
     expect(tab.writes.at(-1)).toMatchObject({ kind: 'replace', url: '/' });
   });
 
-  test('a skip toward an entry of another document is a Back that leaves the Burrow: nothing is replaced', async () => {
+  test('a skip toward an entry of another document is a Back that leaves the Hearth: nothing is replaced', async () => {
     startAt('/owlery');
     go('/owlery?to=a'); replaceAddress('/owlery');
     renders = [];
@@ -951,7 +951,7 @@ describe('no dead back', () => {
     // The browser's own fragment navigation: a new entry with no state, then a popstate.
     (globalThis as any).window.history.pushState(null, '', '/owlery#later');
     for (const listener of tab.windowListeners.get('popstate') ?? []) listener({ state: null });
-    expect(state().burrow).toBe(1);
+    expect(state().hearth).toBe(1);
     expect(state().index).toBe(2);
     await tab.travel(-1);
     expect(tab.url.pathname + tab.url.hash).toBe('/owlery');
@@ -970,7 +970,7 @@ describe('no dead back', () => {
     go('/owlery');
     await tab.travel(-2);
     expect(tab.url.pathname).toBe('/from-before');
-    expect(state().burrow).toBe(1);
+    expect(state().hearth).toBe(1);
     expect(tab.scrollY).toBe(0);
   });
 });
@@ -1003,7 +1003,7 @@ describe('no-op where history.pushState is missing', () => {
   test('the hand-built test windows: push and popped only render, the rest do nothing', () => {
     restore();
     const saved = (globalThis as any).window;
-    (globalThis as any).window = { location: { pathname: '/prayer', search: '', hash: '' }, history: {} };
+    (globalThis as any).window = { location: { pathname: '/grocery', search: '', hash: '' }, history: {} };
     try {
       resetNavigationForTests();
       const calls: string[] = [];
@@ -1012,7 +1012,7 @@ describe('no-op where history.pushState is missing', () => {
       restamp();
       undoPop();
       replaceAddress('/y');
-      expect(showingAlready('/prayer')).toBe(false);
+      expect(showingAlready('/grocery')).toBe(false);
       expect(install({ go: () => undefined })()).toBeUndefined();
       expect(calls).toEqual(['push', 'pop']);
     } finally {

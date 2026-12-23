@@ -19,13 +19,6 @@ const PATHS = {
       <path d="M12 6v13.5" />
     </>
   ),
-  orb: (
-    <>
-      <circle cx="12" cy="11" r="7" />
-      <path d="M8.6 9.6a3.8 3.8 0 0 1 2.9-2.5" />
-      <path d="M8 20.5h8" />
-    </>
-  ),
   candle: (
     <>
       <path d="M8.5 21h7" />
@@ -45,20 +38,6 @@ const PATHS = {
       <path d="M6 21V4h12v17" />
       <path d="M3.5 21h17" />
       <path d="M14.5 12.5h.01" />
-    </>
-  ),
-  quill: (
-    <>
-      <path d="M20 4C13 5 9 10 7 17" />
-      <path d="M20 4c-1 6-5 10-11 11" />
-      <path d="M4 20l3-3" />
-    </>
-  ),
-  school: (
-    <>
-      <path d="M2 9l10-4 10 4-10 4z" />
-      <path d="M6 11v5c3 2 9 2 12 0v-5" />
-      <path d="M22 9v5" />
     </>
   ),
   tv: (
@@ -86,12 +65,6 @@ const PATHS = {
     </>
   ),
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
-  gear: (
-    <>
-      <path d="M10 2h4l.5 2.1 1.6.7 1.9-1.1 2.8 2.8-1.1 1.9.7 1.6L22 10v4l-2.1.5-.7 1.6 1.1 1.9-2.8 2.8-1.9-1.1-1.6.7L14 22h-4l-.5-2.1-1.6-.7-1.9 1.1-2.8-2.8 1.1-1.9-.7-1.6L2 14v-4l2.1-.5.7-1.6-1.1-1.9 2.8-2.8 1.9 1.1 1.6-.7z" />
-      <circle cx="12" cy="12" r="3" />
-    </>
-  ),
   dots: <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3" strokeLinecap="round" />,
   close: <path d="M5 5l14 14M19 5L5 19" />,
   keys: (
@@ -125,13 +98,6 @@ const PATHS = {
     </>
   ),
   lift: <path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12" />,
-  arcade: (
-    <>
-      <rect x="3" y="8" width="18" height="10" rx="4" />
-      <path d="M8 11v4M6 13h4" />
-      <path d="M16 12h.01M17.5 14.5h.01" />
-    </>
-  ),
   people: (
     <>
       <circle cx="9" cy="8" r="3" />
@@ -148,14 +114,6 @@ const PATHS = {
   ),
   chev: <path d="M9 6l6 6-6 6" />,
   chevLeft: <path d="M15 6l-6 6 6 6" />,
-  /** Gringotts: a columned bank vault. */
-  vault: (
-    <>
-      <path d="M3 10l9-6 9 6" />
-      <path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8" />
-      <path d="M3 20h18" />
-    </>
-  ),
   /** The Pensieve: a stone basin on two feet, memory rising out of it. */
   basin: (
     <>
@@ -195,19 +153,12 @@ const PATHS = {
     </>
   ),
   /** The quiet fallback for a place the menu has not been taught a drawing for. */
-  // The Christmas door (2026-11-10): a small fir, in the same line weight as every other door.
-  tree: (
-    <>
-      <path d="M12 3l-5 7h3l-4 6h12l-4-6h3z" />
-      <path d="M12 16v4" />
-    </>
-  ),
   dot: <circle cx="12" cy="12" r="4" />,
-  // tracked issue: the urgent mark (always with the word "Urgent"), a tick for Prayed, a clock for the last day.
+  // tracked issue: the urgent mark (always with the word "Urgent"), a tick, a clock for the last day.
   flag: <><path d="M5 21V4" /><path d="M5 4.5h12l-2.5 4 2.5 4H5" /></>,
   check: <path d="M20 6L9 17l-5-5" />,
   clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
-  // tracked issue (design/prayer-folders-mockup.html): a folder on each folder tab, a lock on who can see it.
+  // tracked issue: a folder and a lock.
   folder: <path d="M3 7.5V18a1.5 1.5 0 0 0 1.5 1.5h15A1.5 1.5 0 0 0 21 18V9a1.5 1.5 0 0 0-1.5-1.5h-7L10 5H4.5A1.5 1.5 0 0 0 3 6.5z" />,
   lock: <><rect x="5" y="10.5" width="14" height="9.5" rx="1.5" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /></>,
 } as const;

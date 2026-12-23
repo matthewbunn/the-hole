@@ -1,5 +1,5 @@
 /* ============================================================
-   THE BURROW — design tokens
+   THE HEARTH — design tokens
    Direction 2 · ILLUMINATED — chosen by Alex 2026-07-26.
    Directions 1, 3 and 4 are kept in design/spike.html for reference only;
    this file is the single source of truth for the build.
@@ -55,7 +55,7 @@
   --body:    'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
   --track: .26em;   /* letterspacing for caps labels */
 
-  /* The hand a child writes in — Owlery letter content only. Ships on every
+  /* The hand a letter is written in — Owlery letter content only. Ships on every
      Apple device in the house; zero external fetches, same reasoning as Iowan. */
   --hand: 'Bradley Hand', 'Chalkboard SE', 'Marker Felt', 'Comic Sans MS', cursive;
 
@@ -79,13 +79,13 @@
   --press-property: scale;
   --press-in-property: scale;
 
-  /* The kitchen wall (run ISA burrow-wall-command-center, pass 1). Identical in
+  /* The kitchen wall (run ISA wall-command-center, pass 1). Identical in
      every theme, so they live here and never in a theme block: the wall's
      look follows the season through the theme tokens it reads, and these
      only carry the approved mockup's fixed light, shade and Pat's glow.
      The wall draws in one stack: P052 is the Palatino-style face the Pi has. */
   --wall-serif: 'Iowan Old Style', P052, 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
-  --wall-foil:    #ffe9a6;               /* the gold foil's bright stop on THE BURROW */
+  --wall-foil:    #ffe9a6;               /* the gold foil's bright stop on THE HEARTH */
   --wall-speck-1: rgba(255,255,255,.10); /* the ground's flecks, and the doors' top light */
   --wall-speck-2: rgba(255,255,255,.07);
   --wall-speck-3: rgba(255,255,255,.06);
@@ -109,7 +109,7 @@
   --pat-orb-halo:  rgba(246,201,90,.8);
 
   /* The wall's kit (run ISA wall-kit, approved mockups beats-1 and beats-4).
-     The same in every look: the note is written on cream paper and Burrow Koin is gold in
+     The same in every look: the note is written on cream paper and gold is gold in
      every season, so a look changes neither (the ground behind them still follows it).
      The note's inks are told apart by name as well as colour (ISC-53); these name them. */
   --kit-note-black: #1f2422;
@@ -117,11 +117,9 @@
   --kit-note-blue:  #1d4f91;
   --kit-note-green: #1f6b45;
   --kit-note-gold:  #94700f;
-  --kit-koin-1:     #fff6d6;               /* the balance pill's light top */
-  --kit-koin-2:     #f3e2b0;               /* and its foot */
-  --kit-koin-edge:  rgba(115,86,20,.18);   /* the pill's pressed lip */
+  --kit-gold-light: #fff6d6;               /* where the light catches a round gold button */
   --kit-ring-dark:  #5a4310;               /* a face ring's outer keyline */
-  /* The Daily Burrow's newsprint (approved mockup beats-3): its own paper and ink, the same in every look. */
+  /* The Daily Hearth's newsprint (approved mockup beats-3): its own paper and ink, the same in every look. */
   --news-paper:   #f6ecd4;
   --news-paper-2: #efe2c3;                 /* the back of a turning page */
   --news-ink:     #231a12;
@@ -159,7 +157,7 @@
   --wx-t-65:     #a8d86c;
   --wx-t-80:     #f5c04a;
   --wx-t-95:     #f0824a;
-  /* The wall Map's iron-gall ink (run ISA burrow-wall-map ISC-15): a hand-inked plan on the
+  /* The wall Map's iron-gall ink (run ISA wall-map ISC-15): a hand-inked plan on the
      parchment, the same in every look as the newsprint's ink is. Both are card inks (the
      parchment paints its own background); --map-ink also letters the room names. */
   --map-ink:      #3a2213;                 /* walls, doors, stairs, the ribbons and the names */
@@ -580,7 +578,7 @@
 }
 
 /* ---------------- CHRISTMAS · Fireside red ----------------
-   Christmas in the Burrow (run ISA christmas-season, F2; D-theme). Three
+   Christmas in the Hearth (run ISA christmas-season, F2; D-theme). Three
    looks, one block each, every block self-contained so a sweep that reads one
    block reads a whole theme. Each carries every token Everyday carries, plus
    the season's own (--xmas-*): the painted header, the snow, the gold foil,
@@ -809,12 +807,8 @@
    1. No component may hardcode a colour. Every colour is a token above.
    2. Pick the ink scale by asking "does this element paint its own
       background?" — yes → --ink*, no → --on-*.
-   3. Scripture and prayer surfaces use print-craft language only:
-      illuminated-manuscript, letterpress, gold leaf. No wands, spells,
-      potions or witches anywhere near them. Enforced by grep in CI.
-   4. The Scriptorium review card is the one surface that carries NO ornament.
-      Ornament lives in the chrome and in celebration moments.
-   5. Any new theme adds a [data-theme="…"] block of the same shape and
+   3. Ornament lives in the chrome and in celebration moments.
+   4. Any new theme adds a [data-theme="…"] block of the same shape and
       touches nothing else. If a theme needs a layout change, the design
       is wrong, not the theme.
    ============================================================ */

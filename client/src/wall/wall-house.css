@@ -1,4 +1,4 @@
-/* The verse slot's house card (home/HouseCard.tsx): pet care and New tonight. Same box as .wall-verse. */
+/* The house card (home/HouseCard.tsx): pet care and New tonight. */
 .wall-house-card { left: 1340px; top: 560px; width: 536px; height: 280px; padding: 20px 28px; display: flex; flex-direction: column; overflow: hidden; }
 .wall-house-card .wall-label em { font-style: italic; letter-spacing: .02em; font-weight: 400; color: var(--ink-2); margin-left: 8px; }
 .wall-care { display: grid; gap: 12px; margin-top: 10px; }
@@ -20,3 +20,4 @@
 .wall-tonight-row b { flex: none; min-width: 80px; font-size: 20px; color: var(--gold-ink); }
 .wall-tonight-row span { overflow: hidden; text-overflow: ellipsis; }
 .wall-tonight-none span { color: var(--ink-2); font-style: italic; }
+.wall-house-none { margin: 14px 0 0; font-size: 26px; line-height: 1.3; color: var(--ink-2); }

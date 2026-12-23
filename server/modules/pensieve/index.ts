@@ -1,14 +1,14 @@
 /**
- * PENSIEVE — the family's photos, in the house, in the Burrow.
+ * PENSIEVE — the family's photos, in the house, in the Hearth.
  *
  * Machine id `pensieve`. A read-only window onto the family photo library in
  * the house Immich: today's memories on the home row and
  * the kitchen wall, and a page where anyone in the family finds a photo by
- * what is in it. Run ISA: `MEMORY/WORK/burrow-pensieve/ISA.md`.
+ * what is in it. Run ISA: `MEMORY/WORK/pensieve/ISA.md`.
  *
  * THE SHAPE OF THIS MODULE, against the house rule that shared content
  * carries per-person interaction: the shared content is Immich's and stays
- * there. The Burrow owns one thing, who is who (`pensieve_people`), and that
+ * there. The Hearth owns one thing, who is who (`pensieve_people`), and that
  * is the only thing it exports. Removing this module loses no photo.
  *
  * The key lives only in the server's environment (`deploy/pensieve-key.sh`);
@@ -24,13 +24,13 @@ import { badRequest, forbidden, json, notFound } from '../../lib/http.ts';
 import { firstPanelAnswer, laneFiles, laneList, unclaimedFiles, withLaneFields } from '../../lib/lane-seams.ts';
 import { inNets } from '../../lib/nets.ts';
 import type { TextNormalization } from '../../lib/text.ts';
-import type { BurrowModule, Ctx, ExportFile, PanelApiCtx, RestorePeople } from '../../module.ts';
+import type { HearthModule, Ctx, ExportFile, PanelApiCtx, RestorePeople } from '../../module.ts';
 import * as faces from './faces.ts';
 import * as front from './front.ts';
 import * as motion from './motion.ts';
 import { assetImageResponse, faceResponse, videoResponse } from './bytes.ts';
 import { uuid } from './items.ts';
-import { exportMapping, familyPerson, mappingRows, requireParent, restoreMapping, setMapping } from './mapping.ts';
+import { exportMapping, familyPerson, mappingRows, requireKeeper, restoreMapping, setMapping } from './mapping.ts';
 import { startPensieve } from './sync.ts';
 import {
   dayView, libraryView, mappingView, memoriesView, panelView, peopleList, peopleView, personView, searchView, slidesView, todayView, wallDayHolds,
@@ -112,7 +112,7 @@ function restorePensieve(db: DB, files: readonly ExportFile[], people: RestorePe
   })();
 }
 
-export const pensieve: BurrowModule = {
+export const pensieve: HearthModule = {
   id: 'pensieve',
   title: 'Pensieve',
   nav: { label: 'Pensieve', glyph: '🌀', href: '/pensieve', order: 77 },
@@ -177,11 +177,11 @@ export const pensieve: BurrowModule = {
       return videoResponse(ctx.db, ctx.params.id, ctx.req);
     } },
     { method: 'GET', path: '/mapping', scope: 'pensieve:read', admin: true, handler: ctx => {
-      requireParent(ctx);
+      requireKeeper(ctx);
       return mappingView(ctx.db);
     } },
     { method: 'PUT', path: '/mapping/:personId', scope: 'pensieve:write', admin: true, handler: async ctx => {
-      requireParent(ctx);
+      requireKeeper(ctx);
       const personId = uuid(ctx.params.personId);
       if (!personId) throw notFound('no such person');
       const body = await ctx.body<unknown>();

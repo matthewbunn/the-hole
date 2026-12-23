@@ -1,8 +1,8 @@
-import type { BurrowModule, DailyHabitsCtx, ProvidedHabit } from './module.ts';
+import type { HearthModule, DailyHabitsCtx, ProvidedHabit } from './module.ts';
 
 /**
  * The seam between Tasks and the modules that keep a daily habit themselves (the contract's
- * `dailyHabits` hook; the Remembrall task P9).
+ * `dailyHabits` hook).
  *
  * Tasks cannot import the registry: the registry imports Tasks, and a cycle there leaves the
  * registry's array half built. So the registry hands this file a reader of itself when it is
@@ -10,10 +10,10 @@ import type { BurrowModule, DailyHabitsCtx, ProvidedHabit } from './module.ts';
  * its habit with it, as every other part of the contract does.
  */
 
-let registered: () => readonly BurrowModule[] = () => [];
+let registered: () => readonly HearthModule[] = () => [];
 
 /** Called once by the registry, with the registry itself. */
-export function habitsFrom(modules: () => readonly BurrowModule[]): void {
+export function habitsFrom(modules: () => readonly HearthModule[]): void {
   registered = modules;
 }
 

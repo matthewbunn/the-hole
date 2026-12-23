@@ -22,7 +22,7 @@ for (const route of WALL_WRITE_ROUTES) {
     const h = wallHouse({ allow: true });
     configureWall();
     const session = h.pin('Alex', true);
-    const ask = (ip: string, headers: Record<string, string> = {}) => h.app.fetch(new Request(`http://burrow.local/api/panel/m/calendar${route.path}`, {
+    const ask = (ip: string, headers: Record<string, string> = {}) => h.app.fetch(new Request(`http://hearth.local/api/panel/m/calendar${route.path}`, {
       method: route.method,
       headers: { 'content-type': 'application/json', 'x-burrow-wall-session': session, ...headers },
       body: JSON.stringify(picnic()),

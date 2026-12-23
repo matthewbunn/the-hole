@@ -2,7 +2,7 @@
  * The wall's weather, server side (run ISA wall-kit F3):
  * ISC-30 the reading now, ISC-31 the days ahead with their high and low,
  * ISC-32 nothing unavailable or over two hours old handed on as current,
- * ISC-33 through the Burrow's server from the house's Home Assistant.
+ * ISC-33 through the Hearth's server from the house's Home Assistant.
  *
  * Every answer here is made up: the recorded forecast in
  * test/fixtures/ha-weather-forecasts.json and a house client whose only
@@ -245,7 +245,7 @@ describe('through the house client: the forecast kept in memory', () => {
 describe('on the wall panel', () => {
   let tmp: string;
   const before = process.env.BURROW_WEATHER_ENTITY;
-  beforeAll(() => { tmp = mkdtempSync(join(tmpdir(), 'burrow-weather-')); });
+  beforeAll(() => { tmp = mkdtempSync(join(tmpdir(), 'hearth-weather-')); });
   afterEach(() => {
     configureHomeAssistant(null);
     if (before === undefined) delete process.env.BURROW_WEATHER_ENTITY; else process.env.BURROW_WEATHER_ENTITY = before;
@@ -253,7 +253,7 @@ describe('on the wall panel', () => {
   afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
   const panel = async (app: ReturnType<typeof createApp>) =>
-    (await (await app.fetch(new Request('http://burrow.local/api/panel'), '192.0.2.42')).json()).blocks.map;
+    (await (await app.fetch(new Request('http://hearth.local/api/panel'), '192.0.2.42')).json()).blocks.map;
 
   test('with an entity named, the Map block carries the weather; the next read its days', async () => {
     expect(weather.READY).toBe(true);
@@ -303,7 +303,7 @@ describe('on the wall panel', () => {
     const app = createApp(join(tmp, `${rid('wx')}.sqlite`));
     seedUsers(app.db);
     try {
-      const res = await app.fetch(new Request('http://burrow.local/api/panel', { headers: { 'cf-connecting-ip': '203.0.113.9' } }), '192.0.2.42');
+      const res = await app.fetch(new Request('http://hearth.local/api/panel', { headers: { 'cf-connecting-ip': '203.0.113.9' } }), '192.0.2.42');
       expect(res.status).toBe(404);
     } finally { app.db.close(); }
   });

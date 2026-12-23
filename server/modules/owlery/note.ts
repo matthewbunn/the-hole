@@ -19,7 +19,7 @@
  *   when that setting is unset. The public door's refusal (`cf-connecting-ip`)
  *   is the app's and comes first. Reading the note needs no such fence: it is
  *   on the wall panel every LAN client already reads.
- * - A parent brings back the last cleared note from a signed-in phone, for a
+ * - A Keeper brings back the last cleared note from a signed-in phone, for a
  *   day after it was cleared (`RESTORE_FOR_MS`).
  * - The note has a stated size: `MAX_NOTE_STROKES` lines, `MAX_STROKE_POINTS`
  *   points in one line, `MAX_NOTE_BYTES` of ink in all. A full note refuses
@@ -52,7 +52,7 @@ export type NoteWidth = (typeof NOTE_WIDTHS)[number];
 export type NoteStroke = { id: string; p: [number, number][]; c: NoteInk; w: NoteWidth };
 /** The note as the wall reads it: the Owlery ink type, plus its revision. */
 export type NoteView = { ink: { strokes: NoteStroke[] }; updated_at: string; rev: number };
-/** The last cleared note, while a parent may still bring it back. */
+/** The last cleared note, while a Keeper may still bring it back. */
 export type ClearedView = { sheet: string; cleared_at: string; until: string; ink: { strokes: NoteStroke[] } };
 
 /** The most lines one note holds. */
@@ -63,7 +63,7 @@ export const MAX_STROKE_POINTS = 2_000;
 export const MAX_NOTE_BYTES = 160 * 1024;
 /** How long after a clear lands the wall's Undo may still bring the note back (the wall offers 10 s; this covers a slow link). */
 export const WALL_UNCLEAR_MS = 30_000;
-/** How long a parent may bring back the last cleared note from a phone. */
+/** How long a Keeper may bring back the last cleared note from a phone. */
 export const RESTORE_FOR_MS = 24 * 60 * 60 * 1000;
 
 const NOTE_FILE = 'owlery/note.json';
@@ -208,7 +208,7 @@ export function noteView(db: DB): NoteView | null {
   return { ink: { strokes: strokesOf(db, sheet.id) }, updated_at: sheet.updated_at, rev: sheet.rev };
 }
 
-/** The last cleared note, while a parent may still bring it back (a day after it was cleared). */
+/** The last cleared note, while a Keeper may still bring it back (a day after it was cleared). */
 export function clearedView(db: DB, at: Date): ClearedView | null {
   const sheet = sheetIn(db, 'cleared');
   if (!sheet?.cleared_at) return null;
@@ -305,7 +305,7 @@ function bringBack(db: DB, cleared: SheetRow, swapOp: string, iso: string): void
  * The wall's Undo of a clear, named by that clear's id. False when there is
  * nothing of it left to undo (already undone, or the clear found no line), and
  * when a line was written on the clean sheet since: writing ends the offer, so
- * the new line stays and the cleared note waits for a parent's phone. Refused
+ * the new line stays and the cleared note waits for a Keeper's phone. Refused
  * once the clear landed more than `WALL_UNCLEAR_MS` ago.
  */
 export function unclearNote(db: DB, clearOp: string, op: string, at: Date): boolean {
@@ -315,7 +315,7 @@ export function unclearNote(db: DB, clearOp: string, op: string, at: Date): bool
       .get(clearOp);
     if (!cleared?.cleared_at) return false;
     if (at.getTime() - Date.parse(cleared.cleared_at) > WALL_UNCLEAR_MS) {
-      throw badRequest('too late to undo the clear here: a parent can bring the note back from a phone today');
+      throw badRequest('too late to undo the clear here: a Keeper can bring the note back from a phone today');
     }
     const current = sheetIn(db, 'current');
     if (current && db.query('SELECT 1 FROM owlery_note_strokes WHERE sheet = ?').get(current.id)) return false;
@@ -324,7 +324,7 @@ export function unclearNote(db: DB, clearOp: string, op: string, at: Date): bool
   }).immediate();
 }
 
-/** A parent's phone: bring back the last cleared note, for a day after it was cleared. */
+/** A Keeper's phone: bring back the last cleared note, for a day after it was cleared. */
 export function restoreCleared(db: DB, sheetId: string, at: Date): void {
   db.transaction(() => {
     const cleared = sheetIn(db, 'cleared');
@@ -380,7 +380,7 @@ export async function notePanelApi(ctx: PanelApiCtx): Promise<Response | null> {
   return null;
 }
 
-/** A parent's phone: the note and the last cleared one, and bringing that one back. */
+/** A Keeper's phone: the note and the last cleared one, and bringing that one back. */
 export const NOTE_ROUTES: Route[] = [
   {
     method: 'GET',

@@ -2,7 +2,7 @@
  * THE WALL'S OWN EVENTS: lane H's file (run ISA wall-kit F7,
  * ISC-62, ISC-65, ISC-69, ISC-117, ISC-118, ISC-143).
  *
- * Which events the wall added, by id, and the parents' switch. Ids only: no
+ * Which events the wall added, by id, and the Keepers' switch. Ids only: no
  * title, location, account or time ever reaches the table or the export, so
  * after a restore the wall still knows its own events from their ids alone and
  * the next sync brings back what they say.

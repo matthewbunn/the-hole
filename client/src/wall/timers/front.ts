@@ -1,5 +1,5 @@
 /**
- * The timers' front view: what a reader outside this folder may see of them (run ISA burrow-wall-command-center,
+ * The timers' front view: what a reader outside this folder may see of them (run ISA wall-command-center,
  * F8, ISC-213). Read-only and pure. It carries the words and figures the pills and the list draw, built from the
  * model's own helpers at the model's own clock, so it is never a second apart from them. It carries no action and
  * none of the model's inner state (the wait, the done card, the list, the replay window).

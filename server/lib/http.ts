@@ -31,12 +31,12 @@ export function errorResponse(err: unknown): Response {
   if (err instanceof HttpError) {
     return json({ error: err.code, message: err.message }, { status: err.status });
   }
-  console.error('[burrow] unhandled', err);
+  console.error('[hearth] unhandled', err);
   return json({ error: 'internal', message: 'something broke in here' }, { status: 500 });
 }
 
 /**
- * Match `/api/m/scriptorium/decks/:slug/cards` style patterns.
+ * Match `/api/m/grocery/items/:id/check` style patterns.
  * Returns the captured params, or null when the pattern does not match.
  */
 export function matchPath(pattern: string, path: string): Record<string, string> | null {

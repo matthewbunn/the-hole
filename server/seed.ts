@@ -2,13 +2,6 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { openDb, defaultDbPath, type DB } from './db.ts';
 import { allMigrations } from './modules/index.ts';
-import {
-  addMember,
-  ensureStates,
-  ensureVerseStates,
-  upsertDeck,
-  upsertNote,
-} from './modules/scriptorium/index.ts';
 import { did, now, slugify } from './lib/ids.ts';
 import { setSecret } from './auth.ts';
 import { seedTasks } from './modules/tasks/seed.ts';
@@ -17,21 +10,12 @@ function repoRoot(): string {
   return resolve(import.meta.dir, '..');
 }
 
-export type RawFamilyRole = 'admin' | 'member' | 'parent' | 'child' | 'guest';
+export type RawFamilyRole = 'admin' | 'member' | 'guest';
 
 export function normalizeFamilyRole(role: unknown): 'admin' | 'member' | 'guest' {
+  // Family files written for an older Hearth may still say 'parent'.
   if (role === 'admin' || role === 'parent') return 'admin';
-  if (role === 'guest') return 'guest';
-  if (role === 'member' || role === 'child') return 'member';
-  return 'member';
-}
-
-export function normalizePronoun(pronoun: unknown): 'her' | 'him' | null {
-  if (typeof pronoun !== 'string') return null;
-  const p = pronoun.trim().toLowerCase();
-  if (p === 'him' || p === 'he' || p === 'he/him' || p === 'his') return 'him';
-  if (p === 'her' || p === 'she' || p === 'she/her' || p === 'hers') return 'her';
-  return null;
+  return role === 'guest' ? 'guest' : 'member';
 }
 
 export function resolveFamilyConfigPath(): string {
@@ -51,9 +35,6 @@ export function familyConfigPath(): string {
   return resolveFamilyConfigPath();
 }
 
-const VERSES = join(repoRoot(), 'data', 'family-verses.md');
-const CATECHISM = join(repoRoot(), 'data', 'family-catechism.md');
-
 export type SeedUser = {
   name: string;
   username: string;
@@ -63,39 +44,30 @@ export type SeedUser = {
   birthday: string | null;
   blurb: string;
   sort: number;
-  deck: boolean;
-  pronoun?: 'him' | 'her' | null;
-  called?: string;
   pin?: string;
-  earnsKoin?: boolean;
 };
 
 export type FamilyConfig = {
   houseName: string;
   dailyTitle: string;
-  coinName: string;
   members: SeedUser[];
   zones: [string, string[]][];
-  habits: [string, number, number][];
-  shop: [string, number][];
+  habits: [string, number][];
 };
 
 export type HouseBranding = {
   houseName: string;
   dailyTitle: string;
-  coinName: string;
 };
 
 export function readFamilyConfig(configPath = resolveFamilyConfigPath()): FamilyConfig {
   const raw = JSON.parse(readFileSync(configPath, 'utf8')) as Partial<FamilyConfig> & {
-    members?: (Partial<SeedUser> & { role?: RawFamilyRole; pronoun?: string | null })[];
+    members?: (Partial<SeedUser> & { role?: RawFamilyRole })[];
   };
   return {
-    houseName: typeof raw.houseName === 'string' && raw.houseName.trim() ? raw.houseName.trim() : 'The Burrow',
-    dailyTitle: typeof raw.dailyTitle === 'string' && raw.dailyTitle.trim() ? raw.dailyTitle.trim() : 'The Daily Burrow',
-    coinName: typeof raw.coinName === 'string' && raw.coinName.trim() ? raw.coinName.trim() : 'Burrow Koin',
+    houseName: typeof raw.houseName === 'string' && raw.houseName.trim() ? raw.houseName.trim() : 'The Hearth',
+    dailyTitle: typeof raw.dailyTitle === 'string' && raw.dailyTitle.trim() ? raw.dailyTitle.trim() : 'The Daily Hearth',
     members: (raw.members ?? []).map((m, idx) => {
-      const pronoun = normalizePronoun(m.pronoun);
       return {
         name: String(m.name ?? ''),
         username: String(m.username ?? ''),
@@ -105,16 +77,11 @@ export function readFamilyConfig(configPath = resolveFamilyConfigPath()): Family
         birthday: m.birthday ?? null,
         blurb: typeof m.blurb === 'string' ? m.blurb : '',
         sort: typeof m.sort === 'number' ? m.sort : (idx + 1) * 10,
-        deck: m.deck ?? true,
-        ...(pronoun ? { pronoun } : {}),
-        ...(m.called ? { called: m.called } : {}),
         ...(m.pin ? { pin: m.pin } : {}),
-        ...(m.earnsKoin !== undefined ? { earnsKoin: m.earnsKoin } : {}),
       };
     }),
     zones: raw.zones ?? [],
     habits: raw.habits ?? [],
-    shop: raw.shop ?? [],
   };
 }
 
@@ -123,7 +90,6 @@ export function readBranding(configPath?: string): HouseBranding {
   return {
     houseName: process.env.BURROW_HOUSE_NAME?.trim() || cfg.houseName,
     dailyTitle: process.env.BURROW_DAILY_TITLE?.trim() || cfg.dailyTitle,
-    coinName: process.env.BURROW_COIN_NAME?.trim() || cfg.coinName,
   };
 }
 
@@ -143,13 +109,8 @@ export function userId(name: string): string {
  */
 export function seedUsers(db: DB): void {
   const members = readFamilyConfig().members;
-  // Older schemas (rehearsed by the migration tests) predate core 012's words.
-  const words = db
-    .query<{ name: string }, []>('PRAGMA table_info(users)')
-    .all()
-    .some((column) => column.name === 'called');
   for (const u of members) {
-    const created = db.query(
+    db.query(
       `INSERT INTO users (id, slug, username, name, role, auth_kind, secret_hash, glyph, birthday, blurb, sort, created_at)
        VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO NOTHING`,
@@ -165,13 +126,7 @@ export function seedUsers(db: DB): void {
       u.blurb,
       u.sort,
       now(),
-    ).changes;
-    // Only on the bootstrap insert, so a Keeper's later edit is never undone.
-    const pronoun = normalizePronoun(u.pronoun);
-    if (created && words && (pronoun || u.called)) {
-      db.query('UPDATE users SET pronoun = ?, called = ? WHERE id = ?')
-        .run(pronoun ?? 'her', u.called ?? null, userId(u.name));
-    }
+    );
   }
   seedTasks(db);
 }
@@ -191,7 +146,7 @@ export function readExportText(escaped: boolean, text: string): string {
   return escaped ? unescapeExportText(text) : text;
 }
 
-/** Parse the `## Reference` / body shape used by the verse list. */
+/** Parse the `## Heading` / body shape the export writes. */
 export function parseSections(markdown: string, allowEmptyHeading = false): { heading: string; body: string }[] {
   return markdown
     .split(/^## /m)
@@ -203,87 +158,14 @@ export function parseSections(markdown: string, allowEmptyHeading = false): { he
     .filter((s) => (s.heading || allowEmptyHeading) && s.body);
 }
 
-/**
- * The catechism file writes its questions as `**1. Question?**`, not `## `.
- * A single shared parser returned zero for it and the zero was swallowed by a
- * catch meant for a missing file — so both got their own handling.
- */
-export function parseCatechism(markdown: string): { heading: string; body: string }[] {
-  // A capturing split yields [prefix, q1, body1, q2, body2, …].
-  const parts = markdown.split(/^\*\*\s*(?:\d+\.\s*)?(.+?)\s*\*\*\s*$/gm);
-  const out: { heading: string; body: string }[] = [];
-  for (let i = 1; i + 1 < parts.length; i += 2) {
-    const heading = parts[i]?.trim();
-    const body = parts[i + 1]?.trim();
-    if (heading && body) out.push({ heading, body });
-  }
-  return out;
-}
-
-export function seedContent(db: DB): { verses: number; catechism: number } {
-  const members = readFamilyConfig().members;
-  const verseDeck = upsertDeck(
-    db,
-    'Family Verses',
-    'What the family is memorising together.',
-  );
-  const sections = parseSections(readFileSync(VERSES, 'utf8'));
-  sections.forEach((s, i) => {
-    upsertNote(db, verseDeck, {
-      reference: s.heading,
-      text: s.body.replace(/\s+/g, ' ').trim(),
-      kind: 'verse',
-      source: 'family-verses.md',
-      sort: i,
-    });
-  });
-
-  // The catechism file may legitimately be absent. It may NOT be present and
-  // silently parse to nothing — that swallowed a real bug the first time.
-  let catechism = 0;
-  let catechismRaw: string | null = null;
-  try {
-    catechismRaw = readFileSync(CATECHISM, 'utf8');
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
-  }
-  if (catechismRaw !== null) {
-    const qs = parseCatechism(catechismRaw);
-    if (qs.length === 0) {
-      throw new Error(`${CATECHISM} exists but no questions parsed out of it — check the format`);
-    }
-    const catDeck = upsertDeck(db, 'Catechism', 'Questions and answers.');
-    qs.forEach((s, i) => {
-      upsertNote(db, catDeck, {
-        prompt: s.heading,
-        text: s.body.replace(/\s+/g, ' ').trim(),
-        kind: 'basic',
-        source: 'family-catechism.md',
-        sort: i,
-      });
-      catechism++;
-    });
-    for (const u of members.filter((f) => f.deck)) addMember(db, catDeck, userId(u.name));
-  }
-
-  for (const u of members.filter((f) => f.deck)) {
-    addMember(db, verseDeck, userId(u.name));
-    ensureStates(db, userId(u.name));
-    ensureVerseStates(db, userId(u.name));
-  }
-
-  return { verses: sections.length, catechism };
-}
-
-export function seed(db: DB): { verses: number; catechism: number } {
+export function seed(db: DB): void {
   seedUsers(db);
-  return seedContent(db);
 }
 
 // ── first-run credentials ────────────────────────────────────────────────────
 
 export const PASSPHRASE_WORDS = [
-  'burrow',
+  'ember',
   'kestrel',
   'lantern',
   'harbour',
@@ -364,7 +246,7 @@ if (import.meta.main) {
       .query<{ id: string; name: string }, [string]>('SELECT id, name FROM users WHERE slug = ?')
       .get(slugify(slug));
     if (!row) {
-      console.error(`no one called "${slug}" lives here`);
+      console.error(`nobody named "${slug}" lives here`);
       process.exit(1);
     }
     await setSecret(db, row.id, value);
@@ -373,18 +255,15 @@ if (import.meta.main) {
   }
 
   const members = readFamilyConfig().members;
-  const counts = seed(db);
+  seed(db);
   const issued = await issueSecrets(db);
 
-  console.log(`Seeded ${members.length} people, ${counts.verses} verses, ${counts.catechism} catechism questions.`);
-  const cards = db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM cards').get()?.n ?? 0;
-  const states = db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM review_state').get()?.n ?? 0;
-  console.log(`${cards} shared cards → ${states} personal review states.`);
+  console.log(`Seeded ${members.length} people.`);
 
   if (issued.length) {
     const credentialsPath = initialCredentialsPath(dbPath);
     const body =
-      `The Burrow — first-run sign-ins, generated ${now()}\n\n` +
+      `The Hearth — first-run sign-ins, generated ${now()}\n\n` +
       `Deliver these passwords securely, then delete this file. They are hashed in the database;\n` +
       `this is the only plain copy. Change any of them with:\n` +
       `  bun server/seed.ts --set-secret <name> <secret>\n\n` +

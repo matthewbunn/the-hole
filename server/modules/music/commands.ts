@@ -112,7 +112,7 @@ function confirmationNeeded(raw: unknown, who: string | null, intent: string, sn
  * The rooms a command touches: the chosen rooms and every speaker grouped with them. For the
  * kitchen wall (`user` null) a speaker the house cannot reach that is only listed in a chosen
  * room's group is left out, so one unplugged Sonos never stops the rooms that answer
- * (run ISA burrow-wall-command-center ISC-66; a join that names it fails for the whole group).
+ * (run ISA wall-command-center ISC-66; a join that names it fails for the whole group).
  * A chosen room the house cannot reach is still refused by the caller.
  */
 function groupRooms(client: HomeAssistantClient, players: Map<string, string>, selected: string[], user: string | null): string[] {
@@ -123,7 +123,7 @@ function groupRooms(client: HomeAssistantClient, players: Map<string, string>, s
 const unknown = (affected: string[]) => ({ outcome: 'unknown' as const, affected, message: 'The command was sent; the speaker result is unknown. Check the rooms before trying again.' });
 /**
  * `user` is the family member playing, or `null` for the kitchen wall (run ISA
- * burrow-wall-command-center F5): the wall's music belongs to nobody, so it
+ * wall-command-center F5): the wall's music belongs to nobody, so it
  * leaves no play record, recent or last room, and asks before it replaces a
  * family member's music exactly as a person would.
  */
@@ -137,12 +137,12 @@ export async function playMusic(ctx: Ctx, user: string | null, raw: unknown) {
   const selected = chosen.map(roomId);
   // Covers bootstrap, queue reads, a cold MA play and confirmation within the router's 30 s.
   const signal = AbortSignal.any([ctx.req.signal, AbortSignal.timeout(25000)]);
-  const client = await sharedHomeAssistant(); if (!client) throw new HttpError(503, 'The house connection is not available. Ask a parent to check it.');
+  const client = await sharedHomeAssistant(); if (!client) throw new HttpError(503, 'The house connection is not available. Ask a Keeper to check it.');
   const players = await pairedMusicPlayers(client);
   if (!await client.observeMusicRooms(signal)) throw new HttpError(503, 'Room state could not be checked. Try again in a moment.');
   const affected = groupRooms(client, players, selected, user);
   if (affected.some(id => !Object.hasOwn(ROOM_NAMES, id))) throw badRequest('This group contains another speaker. Separate it in the house first.');
-  if (affected.some(id => !roomState(client, id, players.get(id) ?? null).playable)) throw badRequest("Can't reach a selected room. Check it's plugged in, or choose another room. Ask a parent if it still needs setting up.");
+  if (affected.some(id => !roomState(client, id, players.get(id) ?? null).playable)) throw badRequest("Can't reach a selected room. Check it's plugged in, or choose another room. Ask a Keeper if it still needs setting up.");
   const locks = busy.get(client) ?? new Set<string>(); busy.set(client, locks);
   if (affected.some(id => locks.has(id))) throw new HttpError(409, 'A command in these rooms is still being checked.');
   affected.forEach(id => locks.add(id));
@@ -231,7 +231,7 @@ export async function controlMusic(ctx: Ctx, raw: unknown) {
     || ['seek', 'volume'].includes(b.action) && (typeof b.value !== 'number' || !Number.isFinite(b.value) || b.value < 0 || b.value > (b.action === 'volume' ? 1 : 86400))
     || ['mute', 'shuffle'].includes(b.action) && typeof b.value !== 'boolean'
     || b.action === 'repeat' && (typeof b.value !== 'string' || !['off', 'all', 'one'].includes(b.value))) throw badRequest('That player control is not available.');
-  const client = await sharedHomeAssistant(); if (!client) throw new HttpError(503, 'The house connection is not available. Ask a parent to check it.');
+  const client = await sharedHomeAssistant(); if (!client) throw new HttpError(503, 'The house connection is not available. Ask a Keeper to check it.');
   const signal = AbortSignal.any([ctx.req.signal, AbortSignal.timeout(8000)]);
   if (!await client.observeEntities([room], signal)) throw new HttpError(503, 'That room could not be checked. Try again in a moment.');
   const before = roomState(client, room, (await pairedMusicPlayers(client)).get(room) ?? null);
@@ -271,13 +271,13 @@ export async function groupMusic(ctx: Ctx, user: string | null, raw: unknown) {
   const selected = b.ungroup ? [room] : b.rooms;
   if (!Array.isArray(selected) || !selected.length || selected.length > 8 || !selected.includes(room) || new Set(selected).size !== selected.length) throw badRequest('Choose the rooms to group.');
   selected.forEach(roomId);
-  const client = await sharedHomeAssistant(); if (!client) throw new HttpError(503, 'The house connection is not available. Ask a parent to check it.');
+  const client = await sharedHomeAssistant(); if (!client) throw new HttpError(503, 'The house connection is not available. Ask a Keeper to check it.');
   const signal = AbortSignal.any([ctx.req.signal, AbortSignal.timeout(8000)]);
   if (!await client.observeMusicRooms(signal)) throw new HttpError(503, 'Room state could not be checked. Try again in a moment.');
   const players = await pairedMusicPlayers(client);
   const affected = groupRooms(client, players, selected as string[], user);
   if (affected.some(id => !Object.hasOwn(ROOM_NAMES, id))) throw badRequest('This group contains another speaker. Separate it in the house first.');
-  if (affected.some(id => !roomState(client, id, players.get(id) ?? null).playable)) throw badRequest("Can't reach a selected room. Check it's plugged in, or choose another room. Ask a parent if it still needs setting up.");
+  if (affected.some(id => !roomState(client, id, players.get(id) ?? null).playable)) throw badRequest("Can't reach a selected room. Check it's plugged in, or choose another room. Ask a Keeper if it still needs setting up.");
   const locks = busy.get(client) ?? new Set<string>(); busy.set(client, locks);
   if (affected.some(id => locks.has(id))) throw new HttpError(409, 'A command in these rooms is still being checked.');
   affected.forEach(id => locks.add(id));

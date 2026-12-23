@@ -124,7 +124,7 @@ export function jsonArray(content: string, path: string): unknown[] {
 
 /**
  * The decoded rows of one export file's `<!-- <prefix>:<marker> -->` lines,
- * in file order (school, training). Every line that starts `<!-- <prefix>:`
+ * in file order . Every line that starts `<!-- <prefix>:`
  * must be exactly one marker: one that is not refuses the whole file with
  * `malformed` before any row is decoded, never skipped. A marker whose value
  * does not decode refuses with `undecodable(index)`.
@@ -176,7 +176,7 @@ export function nonBlank(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
-/** Text of at least one character, whitespace counting (school). */
+/** Text of at least one character, whitespace counting . */
 export function nonEmpty(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0;
 }
@@ -198,7 +198,7 @@ export function nullable(value: unknown): string | null {
 
 /**
  * Checks that a value is the id of someone already restored, first passing
- * `text` (school: nonEmpty, training: nonBlank). `nullableUser` also takes null.
+ * `text` (nonEmpty or nonBlank). `nullableUser` also takes null.
  */
 export function restoredUserChecks(people: RestorePeople, text: (value: unknown) => value is string) {
   const userExists = (value: unknown): value is string => text(value) && people.hasId(value);

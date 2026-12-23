@@ -43,7 +43,7 @@
 @keyframes hol-twinkle { 0%, 100% { transform: scale(.6) rotate(0deg); opacity: .15; } 50% { transform: scale(1.1) rotate(20deg); opacity: var(--o); } }
 
 /* ---------- Christmas: snow on the cards' tops ---------- */
-.wall[data-season="christmas"] .wall-home :is([data-wall-card="today"], [data-wall-card="music"], [data-wall-card="tasks"], [data-wall-card="verse"])::after {
+.wall[data-season="christmas"] .wall-home :is([data-wall-card="today"], [data-wall-card="music"], [data-wall-card="tasks"], [data-wall-card="house"])::after {
   content: ""; position: absolute; left: 0; right: 0; top: 0; height: 22px; z-index: 3; pointer-events: none;
   background:
     radial-gradient(circle at 13px 10px, var(--deco-1) 9px, transparent 10px) 0 3px / 26px 22px repeat-x,

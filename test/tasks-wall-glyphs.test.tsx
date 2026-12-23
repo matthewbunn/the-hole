@@ -2,7 +2,7 @@
  * No glyph on the wall's task screens (run ISA wall-kit F8, ISC-70, ISC-120; the polish run).
  *
  * The kitchen wall's Pi draws with one typeface, P052, and has no emoji or symbol font behind it: every character
- * P052 lacks is an empty box there. So nothing the wall's task screens and the Zone Mode scoreboard draw may print
+ * P052 lacks is an empty box there. So nothing the wall's task screens draw may print
  * such a character, nor a person's `glyph` field (an emoji the family chose): a person is drawn by TaskPersonMark (her
  * chosen face, or her letter in a gold ring), a task by its painted kit picture, a state by a word and a drawn shape.
  *
@@ -22,12 +22,9 @@ import { join } from 'node:path';
 import ts from 'typescript';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { TaskItem, TasksBoard, TasksKeeperPayload, TasksRecordPayload, TasksToday, ZoneModeView } from '../client/src/api.ts';
-import { zoneWallScreen, type ZoneLock, type ZoneSession } from '../client/src/zone-mode.ts';
-import { ZoneWall, type ZoneWallFoot } from '../client/src/screens/ZoneWall.tsx';
-import { ZoneDoneButton } from '../client/src/screens/ZoneMode.tsx';
+import type { TaskItem, TasksBoard, TasksKeeperPayload, TasksRecordPayload, TasksToday } from '../client/src/api.ts';
 import { TaskRow } from '../client/src/screens/TaskList.tsx';
-import { TaskParent } from '../client/src/screens/TaskParent.tsx';
+import { TaskOverview } from '../client/src/screens/TaskOverview.tsx';
 import { TaskEditor } from '../client/src/screens/TaskEditor.tsx';
 import { TaskRecord } from '../client/src/screens/TaskRecord.tsx';
 import { TasksBoardView } from '../client/src/screens/TasksBoard.tsx';
@@ -67,15 +64,14 @@ describe('the set itself', () => {
 
 /**
  * Files whose every string may reach the wall's screen: the task screens' wall-only files and what they alone draw
- * there. The shared screens (TaskList, TaskParent, TaskEditor, ZoneMode, zone-mode.ts) keep the phone's own glyphs
+ * there. The shared screens (TaskList, TaskOverview, TaskEditor) keep the phone's own glyphs
  * on the phone, so they are swept rendered as the wall draws them (2), never by their source.
  */
 const WALL_FILES = [
-  'client/src/screens/TasksWall.tsx', 'client/src/screens/TasksBoard.tsx', 'client/src/screens/ZoneWall.tsx',
+  'client/src/screens/TasksWall.tsx', 'client/src/screens/TasksBoard.tsx',
   'client/src/screens/TasksWallList.tsx', 'client/src/screens/TaskMarks.tsx', 'client/src/screens/TaskPin.tsx',
   'client/src/screens/TasksKeeper.tsx', 'client/src/screens/TaskRecord.tsx', 'client/src/screens/TaskTodayControls.tsx',
-  'client/src/screens/TaskRepeat.tsx', 'client/src/screens/ZoneSettings.tsx', 'shared/tasks-words.ts',
-  'client/src/wall/koin/KoinShop.tsx', 'client/src/wall/koin/KoinStory.tsx', 'client/src/wall/koin/koin-wall.ts',
+  'client/src/screens/TaskRepeat.tsx', 'shared/tasks-words.ts',
   'client/src/wall/kit/NumberPad.tsx', 'client/src/wall/kit/KitPicture.tsx',
 ];
 
@@ -147,14 +143,13 @@ const DAY = '2026-11-22';
 const item = (id: string, name: string, picture: string, part: TaskItem['part'], done = false, extra: Partial<TaskItem> = {}): TaskItem =>
   ({ id, name, picture, part, day: DAY, done, state: done ? 'done' : 'to_do', steps: [], note: null, habit: false, streak: null, your_turn: false, repeat: 'every day', ...extra });
 const ITEMS: TaskItem[] = [
-  item('a1', 'Feed the dogs', '🐶', 'afternoon', true, { pays: 2, steps: [{ id: 's1', name: 'Fill the bowl', done: true }, { id: 's2', name: 'Fresh water', done: false }] }),
-  item('a2', 'Practice piano', '🎹', 'afternoon', false, { pays: 5, your_turn: true }),
+  item('a1', 'Feed the dogs', '🐶', 'afternoon', true, { steps: [{ id: 's1', name: 'Fill the bowl', done: true }, { id: 's2', name: 'Fresh water', done: false }] }),
+  item('a2', 'Practice piano', '🎹', 'afternoon', false, { your_turn: true }),
   item('a3', 'Her own thing', '🦄', 'afternoon', false, { state: 'sent_back', note: 'once more' }),
   item('m1', 'Make your bed', '🛏️', 'morning', true),
   item('t1', 'Read a chapter', '📖', 'anytime', false, { habit: true, streak: 4 }),
-  item('t2', 'Verses', 'book', 'anytime', true, { href: '/remembrall' } as Partial<TaskItem>),
 ];
-const today = (items: TaskItem[], read_aloud = false): TasksToday => ({ day: DAY, current_part: 'afternoon', user_id: 'p-cora', read_aloud, items });
+const today = (items: TaskItem[]): TasksToday => ({ day: DAY, current_part: 'afternoon', user_id: 'p-cora', items });
 const textOf = (html: string) => html.replace(/<[^>]*>/g, ' ');
 
 /** The markup's drawn text holds only what P052 draws, and no planted glyph appears anywhere in it. */
@@ -172,39 +167,38 @@ describe('2. the shared screens, as the wall draws them', () => {
   });
 
   test('her rows on the wall\'s own Tasks page: a drawn tick, the streak in words, "Have another look" in words', () => {
-    const html = ITEMS.map((entry) => renderToStaticMarkup(createElement(TaskRow, { item: entry, readAloud: true, actions: { onMark: NOOP, onHear: NOOP }, links: false }))).join('');
+    const html = ITEMS.map((entry) => renderToStaticMarkup(createElement(TaskRow, { item: entry, actions: { onMark: NOOP }, links: false }))).join('');
     expectDrawable('TaskRow', html);
     expect(html.match(/<span class="tasks-box" data-tick="" aria-hidden="true"><\/span>/g)?.length).toBeGreaterThanOrEqual(3);
     expect(html).toContain('<span class="tasks-flame" aria-hidden="true">streak</span> <b>4</b>');
     expect(html).toContain('Have another look: once more');
   });
 
-  test('her open list, her card and the youngest\'s tiles, on a day half done and a day all done', () => {
-    const koin = { balance: 43, waiting: 0, newest: null };
-    const list = (t: TasksToday) => renderToStaticMarkup(createElement(TasksWallList, { person: GIRLS[2]!, today: t, koin, saving: () => false, onMark: NOOP, onHear: NOOP, onShop: NOOP }));
+  test('her open list and her card, on a day half done and a day all done', () => {
+    const list = (t: TasksToday) => renderToStaticMarkup(createElement(TasksWallList, { person: GIRLS[2]!, today: t, saving: () => false, onMark: NOOP }));
     const allDone = ITEMS.map((entry) => ({ ...entry, done: true, state: 'done' as const }));
-    for (const [name, html] of [['older', list(today(ITEMS))], ['older all done', list(today(allDone))], ['young', list(today(ITEMS, true))], ['young all done', list(today(allDone, true))]] as const) expectDrawable(name, html);
+    for (const [name, html] of [['older', list(today(ITEMS))], ['older all done', list(today(allDone))]] as const) expectDrawable(name, html);
     const session = { token: 't', parent: true, user: 'p-cora' };
-    for (const paged of [false, true]) expectDrawable(`OpenWallList ${paged}`, renderToStaticMarkup(createElement(OpenWallList, { session, person: GIRLS[2]!, request: async () => { throw new Error('no reads here'); }, left: 52, onClose: NOOP, onEdit: NOOP, onZoneStart: NOOP, paged, koin })));
+    for (const paged of [false, true]) expectDrawable(`OpenWallList ${paged}`, renderToStaticMarkup(createElement(OpenWallList, { session, person: GIRLS[2]!, request: async () => { throw new Error('no reads here'); }, left: 52, onClose: NOOP, onEdit: NOOP, paged })));
   });
 
-  test('FAMILY\'s board and the PIN pad, girl and parent', () => {
+  test('FAMILY\'s board and the PIN pad, member and parent', () => {
     const board: TasksBoard = { day: DAY, current_part: 'afternoon', lists: GIRLS.map((g) => ({ ...g, items: ITEMS.map((entry) => ({ ...entry, flame: entry.habit })) })) };
-    for (const compact of [false, true]) expectDrawable(`board ${compact}`, renderToStaticMarkup(createElement(TasksBoardView, { board, compact, fit: !compact, clock: '2:30 PM', onFace: NOOP, onParent: NOOP })));
+    for (const compact of [false, true]) expectDrawable(`board ${compact}`, renderToStaticMarkup(createElement(TasksBoardView, { board, compact, fit: !compact, clock: '2:30 PM', onFace: NOOP, onKeeper: NOOP })));
     expectDrawable('pin', renderToStaticMarkup(createElement(TaskPin, { person: GIRLS[0]!, onOpened: NOOP, onBack: NOOP })));
-    expectDrawable('parent pin', renderToStaticMarkup(createElement(TaskPin, { person: GIRLS[0]!, parentEntry: MAMA, onOpened: NOOP, onBack: NOOP })));
+    expectDrawable('parent pin', renderToStaticMarkup(createElement(TaskPin, { person: GIRLS[0]!, keeperEntry: MAMA, onOpened: NOOP, onBack: NOOP })));
   });
 
-  test('the parents\' area at the wall: the faces, the day, the editor and the two weeks', () => {
+  test('the Keepers\' area at the wall: the faces, the day, the editor and the two weeks', () => {
     const people = [...GIRLS, MAMA];
     const week = Array.from({ length: 7 }, (_, i) => ({ day: `2026-11-${22 + i}`, items: i ? ITEMS.slice(0, 2) : ITEMS }));
     const saved = { id: 'a1', name: 'Feed the dogs', picture: '🐶', who: ['p-cora'], archived_at: null, parts: 2, rule: { freq: 'daily', interval: 1 }, mode: 'each', steps: [{ id: 's1', name: 'Fill the bowl' }], habit: false };
-    const payload = { people, user_id: 'p-cora', today: today(ITEMS), week, tasks: [saved, { ...saved, id: 'x9', name: 'Fold the towels', picture: '🧺' }], read_aloud: false, pin_set: true } as unknown as TasksKeeperPayload;
-    const parent = renderToStaticMarkup(createElement(TaskParent, { payload, selectedDay: DAY, busy: false, onPick: NOOP, onDay: NOOP, onEdit: NOOP, onAdd: NOOP, onRecord: NOOP, onSendBack: NOOP, onPin: async () => {}, onRead: NOOP, wall: true }));
-    expectDrawable('TaskParent', parent);
+    const payload = { people, user_id: 'p-cora', today: today(ITEMS), week, tasks: [saved, { ...saved, id: 'x9', name: 'Fold the towels', picture: '🧺' }], pin_set: true } as unknown as TasksKeeperPayload;
+    const parent = renderToStaticMarkup(createElement(TaskOverview, { payload, selectedDay: DAY, busy: false, onPick: NOOP, onDay: NOOP, onEdit: NOOP, onAdd: NOOP, onRecord: NOOP, onSendBack: NOOP, onPin: async () => {}, wall: true }));
+    expectDrawable('TaskOverview', parent);
     for (const g of GIRLS) expect(parent).toContain(`<span class="tasks-person-mark" data-person="${g.id}" data-size="48" role="img" aria-label="${g.name}"><i>${g.name[0]}</i></span><span aria-hidden="true">${g.name}</span>`);
     expect(parent).toContain('Sent back: once more');
-    const editor = renderToStaticMarkup(createElement(TaskEditor, { person: GIRLS[2]!, people, saved: saved as never, readAloud: false, busy: false, onSave: async () => {}, onBack: NOOP, todayItems: [ITEMS[0]!], onMark: NOOP, onSendBack: NOOP, wall: true }));
+    const editor = renderToStaticMarkup(createElement(TaskEditor, { person: GIRLS[2]!, people, saved: saved as never, busy: false, onSave: async () => {}, onBack: NOOP, todayItems: [ITEMS[0]!], onMark: NOOP, onSendBack: NOOP, wall: true }));
     expectDrawable('TaskEditor', editor);
     expect(editor).toContain('data-size="40" role="img" aria-label="Mama"><i>M</i></span><span aria-hidden="true">Mama</span>');
     const cell = (day: string, state: TasksRecordPayload['tasks'][number]['cells'][number]['state']) => ({ day, state, parts: state === 'done' ? [{ part: 'afternoon', done: true, sent_back: false }] : [], pardon: state === 'pardoned' ? { by_person: 'p-mama', at: `${day}T20:00:00Z` } : null });
@@ -216,54 +210,6 @@ describe('2. the shared screens, as the wall draws them', () => {
     expect(history).toContain('4-day streak');
   });
 
-  // The scoreboard: a running session (every house state, a call banner, a finished girl), the lock, and both endings.
-  const MIN = 60_000, T0 = Date.parse('2026-11-22T20:00:00.000Z');
-  const iso = (ms: number) => new Date(ms).toISOString();
-  const session = (house: ZoneSession['house']): ZoneSession => ({
-    id: 'zone_1', part: 'evening', minutes: 30, started_at: iso(T0), ends_at: iso(T0 + 30 * MIN), now: iso(T0 + 15 * MIN + 5_000),
-    seconds_left: 15 * 60 - 5, started_by_name: 'Mama', via: 'wall', house,
-    girls: GIRLS.map((g, i) => ({ user_id: g.id, name: g.name, glyph: g.glyph, finished_at: i === 0 ? iso(T0 + 9 * MIN) : null,
-      open: i === 0 ? [] : [{ task_id: `z${i}`, name: 'Front Porch zone' }], done_count: i === 0 ? 2 : 1, total: 2 })),
-  });
-  const LOCK: ZoneLock = { state: 'locked', since: iso(T0), lifted_at: null, reason: null, lifted_by_name: null, house: 'ok',
-    open: GIRLS.slice(1).map((g) => ({ user_id: g.id, name: g.name, glyph: g.glyph, zones: ['Front Porch'] })) };
-  const ended = (outcome: 'swept' | 'buzzer', lock?: ZoneLock): ZoneModeView => ({ active: false, session: null, can_control: true, ...(lock ? { lock } : {}),
-    last: { id: 'zone_1', ended_at: iso(T0 + 30 * MIN), ends_at: iso(T0 + 30 * MIN), outcome, ended_by_name: null,
-      girls: GIRLS.map((g, i) => ({ name: g.name, glyph: g.glyph, finished_at: outcome === 'swept' || i === 0 ? iso(T0 + 9 * MIN) : null, open: outcome === 'swept' || i === 0 ? [] : [{ task_id: `z${i}`, name: 'Front Porch zone' }] })) } } as ZoneModeView);
-  const OUT: ZoneWallFoot = { parent: null, controls: [], busy: false, problem: 'Zone mode did not answer.', onAct: NOOP, onParent: NOOP };
-  const IN: ZoneWallFoot = { parent: { name: 'Mama', left: 52 }, controls: ['extend', 'restart', 'stop'], busy: false, problem: '', onAct: NOOP, onParent: NOOP, canDone: true, onDone: NOOP, canUnlock: true, onUnlock: NOOP };
-  const draw = (view: ZoneModeView, serverNow: number, foot: ZoneWallFoot) => {
-    const screen = zoneWallScreen(view, serverNow);
-    if (screen.kind === 'normal') throw new Error('expected a zone screen');
-    return renderToStaticMarkup(createElement(ZoneWall, { screen, serverNow, onFace: NOOP, foot }));
-  };
-
-  test('the Zone Mode scoreboard: girls as marks and names, the parents as marks and names, every mark drawn', () => {
-    const now = T0 + 15 * MIN + 5_000;
-    const screens: [string, string][] = [];
-    for (const house of [{ lights: 'ok', voice: 'failed', music: 'pending' }, { lights: 'off', voice: 'ok', music: 'off' }] as ZoneSession['house'][])
-      for (const foot of [OUT, IN]) screens.push([`running ${house.lights} ${foot.parent ? 'in' : 'out'}`, draw({ active: true, session: session(house), last: null, can_control: true }, now, foot)]);
-    screens.push(['locked out', draw({ active: false, session: null, last: null, can_control: true, lock: LOCK } as ZoneModeView, T0 + 40 * MIN, OUT)]);
-    screens.push(['locked in', draw({ active: false, session: null, last: null, can_control: true, lock: LOCK } as ZoneModeView, T0 + 40 * MIN, IN)]);
-    screens.push(['swept', draw(ended('swept'), T0 + 30 * MIN + 10_000, OUT)]);
-    screens.push(['buzzer locked', draw(ended('buzzer', LOCK), T0 + 30 * MIN + 10_000, IN)]);
-    for (const [name, html] of screens) expectDrawable(name, html);
-    const [, running] = screens[0]!;
-    // Every girl is her mark (letter in a ring) and her name, on the pips and on her card.
-    for (const g of GIRLS) expect(running.match(new RegExp(`data-person="${g.id}"`, 'g'))?.length).toBeGreaterThanOrEqual(2);
-    // The parents' doors read "Mommy" and "Daddy" (drawn and spoken); their ids stay mum and dad.
-    expect(running).toContain('<button class="zw-face" type="button" aria-label="Open with Mommy’s PIN"><span class="tasks-person-mark" data-person="mum" data-size="56" role="img" aria-label="Mommy"><i>M</i></span><span class="zw-face-name">Mommy</span></button>');
-    expect(running).toContain('<button class="zw-face" type="button" aria-label="Open with Daddy’s PIN"><span class="tasks-person-mark" data-person="dad" data-size="56" role="img" aria-label="Daddy"><i>D</i></span><span class="zw-face-name">Daddy</span></button>');
-    expect(running).not.toMatch(/>(Mum|Dad)</);
-    expect(running).toContain('<span class="zw-star" aria-hidden="true"></span>Halftime · 15 minutes left<span class="zw-star" aria-hidden="true"></span>');
-    // The house: a drawn tick and cross beside the words; the waiting and off states keep "…" and "–", which P052 draws.
-    expect(running).toContain('<svg class="i zw-house-i"');
-    const [, locked] = screens[5]!;
-    expect(locked).toContain('<svg class="i zw-lock-i"');
-    expect(locked).toMatch(/<button class="zbtn ground" type="button"><svg class="i"[^>]*>.*?<\/svg>Unlock<\/button>/);
-    // A parent's Done on the wall is the word and a drawn tick; the phone keeps its own.
-    expect(renderToStaticMarkup(createElement(ZoneDoneButton, { name: 'Alma', onDone: NOOP, wall: true }))).toMatch(/^<button class="zbtn quiet zone-done" type="button" aria-label="[^"]+">Done<svg class="i"/);
-  });
 });
 
 // ── 3. the CSS the wall's task screens load ────────────────────────────────
@@ -282,17 +228,16 @@ function contents(css: string): { selector: string; value: string }[] {
   return out;
 }
 /** The rules of a shared sheet the wall's task screens can match: by a wall class in their selector. */
-const WALL_SELECTOR = /\.(zw\b|zw-|twl|tasks-|koin-|wall-)/;
+const WALL_SELECTOR = /\.(twl|tasks-|wall-)/;
 
 describe('3. the CSS draws no character P052 lacks', () => {
   test('the sweep catches what it is for, escapes included', () => {
-    expect(contents(".a::before { content: '\\2713 '; } @media (x) { .zw-flag::before { content: \"★\"; } }").map((c) => offThePi(c.value))).toEqual([['✓ U+2713'], ['★ U+2605']]);
+    expect(contents(".a::before { content: '\\2713 '; } @media (x) { .twl-flag::before { content: \"★\"; } }").map((c) => offThePi(c.value))).toEqual([['✓ U+2713'], ['★ U+2605']]);
   });
 
   test('every content string the wall\'s task screens can draw', () => {
     const sheets: [string, (selector: string) => boolean][] = [
-      ['client/src/tasks.css', () => true], ['client/src/screens/tasks-wall-list.css', () => true], ['client/src/wall/koin/koin-wall.css', () => true], ['client/src/wall/kit/wall-kit.css', () => true],
-      ['client/src/zone.css', (selector) => /\.zw\b|\.zw-/.test(selector)],
+      ['client/src/tasks.css', () => true], ['client/src/screens/tasks-wall-list.css', () => true], ['client/src/wall/kit/wall-kit.css', () => true],
     ];
     let seen = 0;
     const found: string[] = [];
@@ -305,7 +250,7 @@ describe('3. the CSS draws no character P052 lacks', () => {
         if (odd.length) found.push(`${path} ${c.selector}: ${odd.join(', ')}`);
       }
     }
-    expect(seen).toBeGreaterThan(10);
+    expect(seen).toBeGreaterThan(5);
     expect(found).toEqual([]);
   });
 

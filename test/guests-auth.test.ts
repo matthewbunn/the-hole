@@ -10,7 +10,7 @@ import {
   KEEPER_SCOPES,
   listGrants,
   mintableScopes,
-  PARENTS_ONLY_MODULES,
+  KEEPERS_ONLY_MODULES,
   resolveActor,
   scopesForUser,
   setDisabled,
@@ -47,12 +47,12 @@ function createGuest(app: App, name = 'Nana'): User {
 
 function request(path: string, init: { method?: string; body?: unknown; cookie?: string } = {}) {
   const headers: Record<string, string> = {
-    origin: 'http://burrow.local',
-    host: 'burrow.local',
+    origin: 'http://hearth.local',
+    host: 'hearth.local',
   };
   if (init.body !== undefined) headers['content-type'] = 'application/json';
   if (init.cookie) headers.cookie = init.cookie;
-  return new Request(`http://burrow.local${path}`, {
+  return new Request(`http://hearth.local${path}`, {
     method: init.method ?? 'GET',
     headers,
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
@@ -92,7 +92,7 @@ async function login(app: App, username: string, secret: string, ip: string): Pr
 }
 
 beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-guests-auth-test-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-guests-auth-test-'));
 });
 
 afterAll(() => {
@@ -117,7 +117,7 @@ describe('guest authentication and grants', () => {
     const guest = createGuest(app);
 
     expect(actorFor(app, userId('Alex')).scopes).toEqual(['*']);
-    // A member holds the family vocabulary EXCEPT parents-only and keeper-by-proxy
+    // A member holds the family vocabulary EXCEPT Keepers-only and keeper-by-proxy
     // scopes: those exist only so an agent can act FOR a Keeper, and are not
     // part of any person's own access. This is narrower than the vocabulary,
     // never wider — and it is what makes `resolveActor`'s cap strip the scope
@@ -127,9 +127,9 @@ describe('guest authentication and grants', () => {
       scopesForUser(app.db, getUser(app.db, userId('Nora'))!),
     );
     expect(KEEPER_SCOPES.length).toBeGreaterThan(0);
-    expect(PARENTS_ONLY_MODULES.size).toBe(0);
-    expect(memberScopes.length).toBe(mintableScopes().length - KEEPER_SCOPES.length - PARENTS_ONLY_MODULES.size * 2);
-    for (const mod of PARENTS_ONLY_MODULES) {
+    expect(KEEPERS_ONLY_MODULES.size).toBe(0);
+    expect(memberScopes.length).toBe(mintableScopes().length - KEEPER_SCOPES.length - KEEPERS_ONLY_MODULES.size * 2);
+    for (const mod of KEEPERS_ONLY_MODULES) {
       expect(memberScopes.some(scope => scope.startsWith(`${mod}:`))).toBe(false);
     }
     for (const scope of KEEPER_SCOPES) expect(memberScopes).not.toContain(scope);

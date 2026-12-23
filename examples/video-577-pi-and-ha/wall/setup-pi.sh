@@ -2,7 +2,7 @@
 # ============================================================================
 # Optional Video 577 Reference Installer — Raspberry Pi 5 Kitchen Wall Kiosk
 # ============================================================================
-# NOTE: This hardware is 100% OPTIONAL. The Burrow runs on any computer, NAS,
+# NOTE: This hardware is 100% OPTIONAL. The Hearth runs on any computer, NAS,
 # or Docker host and displays on any iPad, tablet, browser, or monitor.
 #
 # Use this script ONLY if you are replicating the exact Raspberry Pi 5 +
@@ -46,7 +46,7 @@ run() {
   fi
 }
 
-echo "== The Burrow · Optional Video 577 Pi 5 Kiosk Setup (dry-run=$DRY_RUN)"
+echo "== The Hearth · Optional Video 577 Pi 5 Kiosk Setup (dry-run=$DRY_RUN)"
 echo "== Target Wall URL: $BURROW_WALL_URL"
 
 # 1. Enable wm8960-soundcard DTOverlay for Keyestudio ReSpeaker 2-Mic Pi HAT v1.0

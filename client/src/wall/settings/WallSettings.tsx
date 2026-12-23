@@ -350,10 +350,8 @@ function CardsSection({ saved, save }: Omit<SectionProps, 'edit'>) {
   return (
     <section>
       <Head title="Wall cards" sub="What the home wall shows. Changes show on the next refresh, within a minute." />
-      <Toggle on={saved.wall_adult_tasks === true} label="Grown-ups on the Tasks card" sub="Grown-ups show up when they have a task today."
+      <Toggle on={saved.wall_adult_tasks === true} label="Everyone on the Tasks card" sub="Keepers show up too when they have a task today."
         flip={() => void save({ wall_adult_tasks: !(saved.wall_adult_tasks === true) })} />
-      <Toggle on={saved.wall_verse === true} label="Verse card instead of pet care" sub="Hides the pet and New tonight card."
-        flip={() => void save({ wall_verse: !(saved.wall_verse === true) })} />
       <Toggle on={saved.holiday_looks !== false} label="Holiday looks" sub="Christmas, Halloween, Fourth of July and more change the colors on their dates."
         flip={() => void save({ holiday_looks: saved.holiday_looks === false })} />
     </section>

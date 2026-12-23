@@ -1,7 +1,7 @@
 import { agentPerson, getUser, keeperPerson } from '../../actor.ts';
 import { audit } from '../../audit.ts';
 import { forbidden, badRequest } from '../../lib/http.ts';
-import type { BurrowModule, Ctx } from '../../module.ts';
+import type { HearthModule, Ctx } from '../../module.ts';
 import { migrations, musicItem, personalItems, roomId, ROOM_NAMES } from './store.ts';
 import { musicWidget, roomView } from './state.ts';
 import { exportMusic, restoreMusic } from './export.ts';
@@ -17,7 +17,7 @@ export function musicPerson(ctx: Ctx): string {
   if (!person || person.disabled_at || person.role === 'guest') throw forbidden('Music is for the family.');
   return id;
 }
-export const music: BurrowModule = {
+export const music: HearthModule = {
   id: 'music', title: 'Music', nav: { label: 'Music', glyph: '♫', href: '/music', order: 61 }, migrations,
   routes: [
     { method: 'GET', path: '/search', scope: 'music:read', handler: async ctx => {
@@ -52,7 +52,7 @@ export const music: BurrowModule = {
     { method: 'GET', path: '/rooms', scope: 'music:read', handler: ctx => roomView(ctx.db, musicPerson(ctx)) },
     { method: 'GET', path: '/keeper', scope: 'music:read', admin: true, handler: ctx => {
       keeperPerson(ctx.db, ctx.actor);
-      // guests: Keeper-only route: GET /keeper is admin-only home-speaker settings, so a parent reads real names
+      // guests: Keeper-only route: GET /keeper is admin-only home-speaker settings, so a Keeper reads real names
       return { people: ctx.db.query('SELECT u.id,u.name,h.room FROM users u LEFT JOIN music_home_speakers h ON h.user_id=u.id WHERE u.disabled_at IS NULL AND u.role IN (\'member\',\'admin\') ORDER BY u.sort').all(), rooms: ROOM_NAMES };
     } },
     { method: 'POST', path: '/home-speaker', scope: 'music:write', admin: true, handler: async ctx => {
@@ -63,7 +63,7 @@ export const music: BurrowModule = {
     } },
     { method: 'POST', path: '/target', scope: 'music:write', handler: async ctx => {
       const user = musicPerson(ctx); const body = await ctx.body<{ room: unknown }>(); const room = roomId(body?.room);
-      const view = await roomView(ctx.db, user); if (!view.rooms.find(r => r.id === room)?.playable) throw badRequest("Can't reach that room. Check it's plugged in, or choose another room. Ask a parent if it still needs setting up.");
+      const view = await roomView(ctx.db, user); if (!view.rooms.find(r => r.id === room)?.playable) throw badRequest("Can't reach that room. Check it's plugged in, or choose another room. Ask a Keeper if it still needs setting up.");
       ctx.db.query('INSERT INTO music_last_room VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET room=excluded.room').run(user, room);
       audit(ctx.db, ctx.actor, 'music.target', null, { room }); return { ok: true };
     } },

@@ -1,0 +1,90 @@
+# ============================================================================
+# The Hearth — Optional Home Assistant Configuration (Video 577 Reference)
+# ============================================================================
+# NOTE: Home Assistant is 100% OPTIONAL. The Hearth works standalone out of
+# the box with built-in demo providers and local SQLite.
+#
+# If you run Home Assistant and want to wire up Pat's 3 voice webhook doors
+# (Dinner, Countdowns, Calendar Events):
+#
+# Copy the sections below into your Home Assistant `configuration.yaml` /
+# `automations.yaml`, and add `burrow_pat_token` to your Home Assistant
+# `secrets.yaml`.
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# 1. REST Commands: Pat Voice Doors -> The Hearth
+# ----------------------------------------------------------------------------
+# Mint one agent token in The Hearth (/admin):
+# - `burrow_pat_token`: bound to guest user `pat` with scopes `calendar:write`, `grocery:write`
+#   (and set BURROW_PAT_USERNAME=pat and BURROW_PAT_TOKEN_ID=<id> in The Hearth's .env)
+rest_command:
+  burrow_dinner_voice:
+    url: "http://192.168.1.1:7780/api/m/grocery/dinner/voice"
+    method: POST
+    headers:
+      Authorization: !secret burrow_pat_token
+      Content-Type: "application/json"
+    payload: '{"dish": {{ dish | to_json }}}'
+    timeout: 10
+
+  burrow_countdown_voice:
+    url: "http://192.168.1.1:7780/api/m/calendar/countdowns/voice"
+    method: POST
+    headers:
+      Authorization: !secret burrow_pat_token
+      Content-Type: "application/json"
+    payload: '{"name": {{ name | to_json }}, "day": {{ day | to_json }}}'
+    timeout: 10
+
+  burrow_calendar_event_voice:
+    url: "http://192.168.1.1:7780/api/m/calendar/events/voice"
+    method: POST
+    headers:
+      Authorization: !secret burrow_pat_token
+      Content-Type: "application/json"
+    payload: '{"key": "pat-event-{{ now().strftime(''%Y%m%d%H%M%S'') }}-{{ range(1000, 9999) | random }}", "title": {{ title | to_json }}, "day": {{ (day | default(now().strftime(''%Y-%m-%d''))) | to_json }}, "start": {{ (start | default(''09:00'')) | to_json }}, "end": {{ (end | default(''10:00'')) | to_json }}}'
+    timeout: 10
+
+# ----------------------------------------------------------------------------
+# 2. Example Assist Sentence Triggers
+# ----------------------------------------------------------------------------
+automation:
+  - id: burrow_dinner_by_voice
+    alias: "Pat Voice: Set Tonight's Dinner"
+    trigger:
+      - platform: conversation
+        command:
+          - "Set dinner tonight to {dish}"
+          - "Tonight's dinner is {dish}"
+    action:
+      - action: rest_command.burrow_dinner_voice
+        data:
+          dish: "{{ trigger.slots.dish }}"
+      - set_conversation_response: "Got it. I put {{ trigger.slots.dish }} on the board for dinner tonight."
+
+  - id: burrow_countdown_by_voice
+    alias: "Pat Voice: Add a Family Countdown"
+    trigger:
+      - platform: conversation
+        command:
+          - "Add a countdown for {name} on {day}"
+    action:
+      - action: rest_command.burrow_countdown_voice
+        data:
+          name: "{{ trigger.slots.name }}"
+          day: "{{ trigger.slots.day }}"
+      - set_conversation_response: "Countdown added for {{ trigger.slots.name }}."
+
+  - id: burrow_calendar_event_by_voice
+    alias: "Pat Voice: Add a Family Calendar Event"
+    trigger:
+      - platform: conversation
+        command:
+          - "Add {title} to the family calendar on {day}"
+    action:
+      - action: rest_command.burrow_calendar_event_voice
+        data:
+          title: "{{ trigger.slots.title }}"
+          day: "{{ trigger.slots.day }}"
+      - set_conversation_response: "Added {{ trigger.slots.title }} to the calendar. Tap Undo on the wall if you need to change it."

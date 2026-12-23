@@ -73,7 +73,7 @@ describe('C30 the kitchen wall fits its 1200×1920 screen whatever the day holds
     expect(shorter.style.zoom).toBeUndefined();
   });
 
-  // Retired pin, by the run ISA burrow-wall-command-center decision of
+  // Retired pin, by the run ISA wall-command-center decision of
   // 2026-11-21 15:30: the whole-page 1200x1920 zoom fit (Pensieve C30) left
   // with the tall layout. The wall is now one fixed 1920x1080 stage scaled to
   // the window; the zoom rule above lives on per pane behind the doors.

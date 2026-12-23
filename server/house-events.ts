@@ -1,5 +1,5 @@
 /**
- * HOUSE EVENTS: telling Home Assistant that something happened at the Burrow,
+ * HOUSE EVENTS: telling Home Assistant that something happened at the Hearth,
  * so an HA automation can send a phone alert ("Sam did: Take out trash").
  *
  * Off unless `BURROW_HA_EVENTS=on` and Home Assistant is configured
@@ -13,7 +13,7 @@
  *   burrow_task_undone    { task, for, by, day, part, via }
  *   burrow_event_added    { title, day, time, by, via }
  *
- * `examples/home-assistant/burrow-phone-alerts.yaml` turns them into phone
+ * `examples/home-assistant/hearth-phone-alerts.yaml` turns them into phone
  * notifications.
  */
 import type { DB } from './db.ts';

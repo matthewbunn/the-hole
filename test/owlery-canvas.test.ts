@@ -526,7 +526,7 @@ describe('owlery draggable parchment', () => {
 
   test('drag surfaces are HTML and updater callbacks never read live events or refs', () => {
     const source = readFileSync('client/src/screens/Owlery.tsx', 'utf8');
-    // The wall's post lives behind THE DAY on the 1920x1080 wall (run ISA burrow-wall-command-center).
+    // The wall's post lives behind THE DAY on the 1920x1080 wall (run ISA wall-command-center).
     const panelSource = readFileSync('client/src/wall/views/WallDay.tsx', 'utf8');
     const canvasCss = readFileSync('client/src/owlery-canvas.css', 'utf8');
 

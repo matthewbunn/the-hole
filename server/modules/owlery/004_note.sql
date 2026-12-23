@@ -3,7 +3,7 @@
 -- wall, in the Owlery's ink (D7). It belongs to the house: no row names who wrote it.
 --
 -- A sheet is the note itself. At most one sheet is 'current' (what the wall shows) and
--- at most one is 'cleared' (the last note cleared, which the wall's Undo or a parent's
+-- at most one is 'cleared' (the last note cleared, which the wall's Undo or a Keeper's
 -- phone can bring back); note.ts keeps that inside one transaction per write. `rev`
 -- grows on every change to the note, so the wall can tell an older answer from a newer.
 CREATE TABLE IF NOT EXISTS owlery_note_sheets (

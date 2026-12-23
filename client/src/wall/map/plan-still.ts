@@ -1,5 +1,5 @@
 /**
- * The plan's still layer (run ISA burrow-wall-map ISC-22; Alex, 2026-11-23: "it is slow to open and
+ * The plan's still layer (run ISA wall-map ISC-22; Alex, 2026-11-23: "it is slow to open and
  * it's not smooth"). The wall's Pi took about 0.4 s to build all 608 plan strokes and drew the
  * draw-in near 20 fps inking each of them. Only the house's walls and windows ink in stroke by
  * stroke now; the furniture's hair lines and the stair rails are one picture,

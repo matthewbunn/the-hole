@@ -26,13 +26,13 @@ function freshApp(): App {
 
 function req(path: string, init: RequestInit = {}): Request {
   const headers: Record<string, string> = {
-    origin: 'http://burrow.local',
-    host: init.host ?? 'burrow.local',
+    origin: 'http://hearth.local',
+    host: init.host ?? 'hearth.local',
     ...init.headers,
   };
   if (init.body !== undefined) headers['content-type'] = 'application/json';
   if (init.cookie) headers.cookie = init.cookie;
-  return new Request(`http://burrow.local${path}`, {
+  return new Request(`http://hearth.local${path}`, {
     method: init.method ?? 'GET',
     headers,
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
@@ -89,7 +89,7 @@ const personInput = (overrides: Record<string, unknown> = {}) => ({
 });
 
 beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-auth-door-test-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-auth-door-test-'));
 });
 
 afterAll(() => {
@@ -204,15 +204,15 @@ describe('the auth door', () => {
     const app = freshApp();
     const original = process.env.BURROW_ALLOWED_HOSTS;
     try {
-      process.env.BURROW_ALLOWED_HOSTS = 'BURROW.LOCAL:7780, public.example';
-      const refused = await app.fetch(req('/api/session', { host: 'burrow.local' }));
+      process.env.BURROW_ALLOWED_HOSTS = 'HEARTH.LOCAL:7780, public.example';
+      const refused = await app.fetch(req('/api/session', { host: 'hearth.local' }));
       expect(refused.status).toBe(421);
       expect(await responseJson<{ error: string; message: string }>(refused)).toEqual({
         error: 'misdirected_request',
         message: 'that host is not allowed',
       });
 
-      const allowed = await app.fetch(req('/api/session', { host: 'burrow.local:7780' }));
+      const allowed = await app.fetch(req('/api/session', { host: 'hearth.local:7780' }));
       expect(allowed.status).toBe(200);
 
       delete process.env.BURROW_ALLOWED_HOSTS;

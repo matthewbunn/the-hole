@@ -200,7 +200,7 @@ function openVoiceAdd(db: DB, payloadId: unknown, at: number): VoiceRow {
   const row = wallRow(db, id);
   if (!row || row.via !== 'voice') throw forbidden("the wall's Undo is only for what Pat just added");
   const add = voiceAdds(db, id)[0] ?? null;
-  if (!add || at > undoUntil(add)) throw new HttpError(409, 'Undo has closed. A parent can remove it from Add event.', 'conflict');
+  if (!add || at > undoUntil(add)) throw new HttpError(409, 'Undo has closed. A Keeper can remove it from Add event.', 'conflict');
   return add;
 }
 
@@ -237,7 +237,7 @@ export async function undoVoiceAdd(db: DB, payloadId: unknown, at: number): Prom
     if (error instanceof HttpError && error.status === 409) {
       const id = rawWallId(payloadId);
       if (wallRow(db, id)?.state === 'removed') return { status: 200, body: { state: 'removed', id: `family:${id}`, words: 'Already removed.' } };
-      return { status: 409, body: { state: 'not_removed', id: `family:${id}`, words: 'Undo has closed. A parent can remove it from Add event.' } };
+      return { status: 409, body: { state: 'not_removed', id: `family:${id}`, words: 'Undo has closed. A Keeper can remove it from Add event.' } };
     }
     throw error;
   }

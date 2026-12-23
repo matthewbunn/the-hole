@@ -3,7 +3,7 @@ import { HOUSE_TZ, houseDay } from './header.ts';
 
 /**
  * Which of today's events the wall's Today card shows, and what it says about
- * the calendar's own health (run ISA burrow-wall-command-center, ISC-14 to
+ * the calendar's own health (run ISA wall-command-center, ISC-14 to
  * ISC-16, ISC-90, ISC-91).
  *
  * Order on the card: all-day events first (never struck as past), then the

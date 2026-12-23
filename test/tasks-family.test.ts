@@ -10,7 +10,7 @@ import { tasks } from '../server/modules/tasks/index.ts';
 import { streakFor, taskById } from '../server/modules/tasks/model.ts';
 import { instantOf } from '../server/modules/calendar/time.ts';
 import { TasksFamilyView } from '../client/src/screens/TasksFamily.tsx';
-import { TaskParent } from '../client/src/screens/TaskParent.tsx';
+import { TaskOverview } from '../client/src/screens/TaskOverview.tsx';
 import type { TasksFamilyPayload, TasksKeeperPayload } from '../client/src/api.ts';
 
 afterEach(cleanupTasks);
@@ -30,10 +30,10 @@ test('family is today on the house clock, in wall order, with counts matching th
   expect(family.current_part).toBe('morning');
   expect(family.lists.map(p => p.name)).toEqual(['Maya', 'Leo', 'Nora', 'Eli']);
   expect(family.lists.map(p => p.id)).toEqual(board.lists.map((p: { id: string }) => p.id));
-  for (const girl of family.lists) {
-    const wall = board.lists.find((p: { id: string }) => p.id === girl.id);
-    expect(girl.total).toBe(wall.items.length);
-    expect(girl.done).toBe(wall.items.filter((item: { done: boolean }) => item.done).length);
+  for (const member of family.lists) {
+    const wall = board.lists.find((p: { id: string }) => p.id === member.id);
+    expect(member.total).toBe(wall.items.length);
+    expect(member.done).toBe(wall.items.filter((item: { done: boolean }) => item.done).length);
   }
   for (const [clock, day, part] of [
     ['2026-10-24T22:00:00Z', '2026-10-24', 'evening'],
@@ -46,27 +46,27 @@ test('family is today on the house clock, in wall order, with counts matching th
 });
 
 test('habits carry real streaks and ordered due parts; zones and open work are grouped on the server', async () => {
-  const { app, call } = house(), girl = userId('Nora');
+  const { app, call } = house(), member = userId('Nora');
   for (const part of ['morning', 'evening']) {
     await call('Nora', '/api/m/tasks/marks', 'POST', { task_id: 'task_seed_teeth', part, done: true });
   }
   setSystemTime(new Date('2026-10-25T16:00:00Z'));
   await call('Nora', '/api/m/tasks/marks', 'POST', { task_id: 'task_seed_teeth', part: 'morning', done: true });
   const add = async (name: string, parts = 0, habit = false) => {
-    const response = await call('Sam', '/api/m/tasks/tasks', 'POST', { name, parts, habit, who: [girl], worth: 99 });
+    const response = await call('Sam', '/api/m/tasks/tasks', 'POST', { name, parts, habit, who: [member] });
     expect(response.status).toBe(200);
     return await response.json();
   };
   const zone = await add('Living Room zone', 7), ordinary = await add('Feed the dog', 4), done = await add('Pack a bag');
   const dual = await add('Backyard ZONE', 5, true);
   await call('Nora', '/api/m/tasks/marks', 'POST', { task_id: zone.id, part: 'morning', done: true });
-  await call('Sam', '/api/m/tasks/send-backs', 'POST', { task_id: zone.id, user_id: girl, part: 'evening' });
-  await call('Sam', '/api/m/tasks/send-backs', 'POST', { task_id: ordinary.id, user_id: girl, part: 'evening' });
+  await call('Sam', '/api/m/tasks/send-backs', 'POST', { task_id: zone.id, user_id: member, part: 'evening' });
+  await call('Sam', '/api/m/tasks/send-backs', 'POST', { task_id: ordinary.id, user_id: member, part: 'evening' });
   await call('Nora', '/api/m/tasks/marks', 'POST', { task_id: done.id, done: true });
-  const value = await payload(call), nora = value.lists.find(p => p.id === girl)!;
+  const value = await payload(call), nora = value.lists.find(p => p.id === member)!;
   const teeth = nora.habits.find(h => h.id === 'task_seed_teeth')!;
   expect(teeth.streak).toBe(1);
-  expect(teeth.streak).toBe(streakFor(app.db, taskById(app.db, teeth.id), girl, value.day));
+  expect(teeth.streak).toBe(streakFor(app.db, taskById(app.db, teeth.id), member, value.day));
   expect(teeth.parts).toEqual([{ part: 'morning', state: 'done' }, { part: 'evening', state: 'to_do' }]);
   expect(nora.habits.find(h => h.id === dual.id)).toBeDefined();
   expect(nora.zones.find(z => z.id === dual.id)).toBeDefined();
@@ -85,13 +85,13 @@ test('habits carry real streaks and ordered due parts; zones and open work are g
 });
 
 test('family returns an empty list honestly when nothing is assigned', async () => {
-  const { call } = house(), girl = userId('Eli');
+  const { call } = house(), member = userId('Eli');
   const today = await (await call('Eli', '/api/m/tasks/today')).json();
   for (const id of new Set<string>(today.items.map((i: { id: string }) => i.id))) {
     const task = await (await call('Sam', `/api/m/tasks/tasks/${id}`, 'PATCH', { who: [] })).json();
     expect(task.id).toBe(id);
   }
-  expect((await payload(call)).lists.find(p => p.id === girl)).toMatchObject({ done: 0, total: 0, habits: [], zones: [], open: [] });
+  expect((await payload(call)).lists.find(p => p.id === member)).toMatchObject({ done: 0, total: 0, habits: [], zones: [], open: [] });
 });
 
 test('family follows recurrence, turns, completed one-offs, archives and disabled family members', async () => {
@@ -122,11 +122,11 @@ test('family follows recurrence, turns, completed one-offs, archives and disable
 test('family refuses children, guests, tokens without keeper scope, and a demoted parent immediately', async () => {
   const { app, call } = house();
   const guest = createUser(app.db, { name: 'Family Guest', username: 'family.guest', role: 'guest', auth_kind: 'password', glyph: '🧪' });
-  const tokenCall = (token: string) => app.fetch(new Request(`http://burrow.local${path}`, { headers: { authorization: `Bearer ${token}` } }));
+  const tokenCall = (token: string) => app.fetch(new Request(`http://hearth.local${path}`, { headers: { authorization: `Bearer ${token}` } }));
   expect((await call('Nora', path)).status).toBe(403);
   const raw = crypto.randomUUID();
   app.db.query("INSERT INTO sessions(id,user_id,created_at,expires_at) VALUES (?,?,?,'2099-01-01')").run(sha256(raw), guest.id, new Date().toISOString());
-  expect((await app.fetch(new Request(`http://burrow.local${path}`, { headers: { cookie: `${COOKIE}=${raw}` } }))).status).toBe(403);
+  expect((await app.fetch(new Request(`http://hearth.local${path}`, { headers: { cookie: `${COOKIE}=${raw}` } }))).status).toBe(403);
   for (const [name, scopes] of [
     ['Sam', ['tasks:read']], ['Nora', ['tasks:read']],
   ] as const) {
@@ -134,7 +134,7 @@ test('family refuses children, guests, tokens without keeper scope, and a demote
     expect((await tokenCall(token)).status).toBe(403);
   }
   expect(guest.role).toBe('guest');
-  expect(() => mintToken(app.db, 'Child cannot obtain keeper scope', ['tasks:read', 'tasks:keeper'], userId('Nora'))).toThrow();
+  expect(() => mintToken(app.db, 'Member cannot obtain keeper scope', ['tasks:read', 'tasks:keeper'], userId('Nora'))).toThrow();
   const keeper = mintToken(app.db, 'Parent family view', ['tasks:read', 'tasks:keeper'], userId('Sam')).token;
   expect((await tokenCall(keeper)).status).toBe(200);
   const staleActor = { kind: 'user' as const, user: getUser(app.db, userId('Sam'))!, scopes: ['*'] };
@@ -142,7 +142,7 @@ test('family refuses children, guests, tokens without keeper scope, and a demote
   expect((await call('Sam', path)).status).toBe(403);
   expect((await tokenCall(keeper)).status).toBe(403);
   const route = tasks.routes.find(r => r.method === 'GET' && r.path === '/family')!;
-  expect(() => route.handler({ db: app.db, actor: staleActor, req: new Request(`http://burrow.local${path}`), url: new URL(`http://burrow.local${path}`), ip: '127.0.0.1', params: {}, body: async <T>() => ({} as T) })).toThrow();
+  expect(() => route.handler({ db: app.db, actor: staleActor, req: new Request(`http://hearth.local${path}`), url: new URL(`http://hearth.local${path}`), ip: '127.0.0.1', params: {}, body: async <T>() => ({} as T) })).toThrow();
 });
 
 test('family cards render names, labelled part states, streaks, open work and honest finished/empty states', async () => {
@@ -155,7 +155,7 @@ test('family cards render names, labelled part states, streaks, open work and ho
   const render = () => renderToStaticMarkup(createElement(TasksFamilyView, { family, go: () => {} }));
   let html = render();
   expect(html.match(/class="card tasks-family-card"/g)).toHaveLength(4);
-  for (const girl of family.lists) expect(html).toContain(girl.name);
+  for (const member of family.lists) expect(html).toContain(member.name);
   expect(html).toContain('Habits'); expect(html).toContain('Zones'); expect(html).toContain('Open');
   expect(html).toContain('Morning'); expect(html).toContain('Evening');
   expect(html).toContain('day streak'); expect(html).toContain('□'); expect(html).toContain('✓');
@@ -168,12 +168,12 @@ test('family cards render names, labelled part states, streaks, open work and ho
   expect(html).toContain('↩'); expect(html).toContain('sent back');
 });
 
-test('family lists include a parent when they have tasks due today, after the four kids, and TaskParent ticks today items', async () => {
+test('family lists include a Keeper when they have tasks due today, after the four others, and TaskOverview ticks today items', async () => {
   const { app, call } = house(), alex = userId('Alex');
   const helper = mintToken(app.db, 'Helper', ['tasks:read', 'tasks:write', 'tasks:keeper'], userId('Sam')).token;
-  const created = await app.fetch(new Request('http://burrow.local/api/m/tasks/tasks', {
+  const created = await app.fetch(new Request('http://hearth.local/api/m/tasks/tasks', {
     method: 'POST',
-    headers: { host: 'burrow.local', authorization: `Bearer ${helper}`, 'content-type': 'application/json' },
+    headers: { host: 'hearth.local', authorization: `Bearer ${helper}`, 'content-type': 'application/json' },
     body: JSON.stringify({ name: 'Review house budget', who: [alex], rule: 'once' }),
   }));
   expect(created.status).toBe(200);
@@ -186,10 +186,10 @@ test('family lists include a parent when they have tasks due today, after the fo
 
   const keeper: TasksKeeperPayload = await (await call('Alex', `/api/m/tasks/keeper?user=${alex}`)).json();
   const marked: string[] = [];
-  const parentHtml = renderToStaticMarkup(createElement(TaskParent, {
+  const parentHtml = renderToStaticMarkup(createElement(TaskOverview, {
     payload: keeper, selectedDay: keeper.today.day, busy: false,
     onPick: () => {}, onDay: () => {}, onEdit: () => {}, onAdd: () => {}, onRecord: () => {}, onSendBack: () => {},
-    onPin: async () => {}, onRead: () => {}, onMark: (item) => marked.push(item.id),
+    onPin: async () => {}, onMark: (item) => marked.push(item.id),
   }));
   expect(parentHtml).toContain('aria-label="Tick Review house budget · Any time today"');
   expect(marked).toEqual([]);

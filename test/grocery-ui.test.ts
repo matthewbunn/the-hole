@@ -185,12 +185,12 @@ describe('Phase 7 Grocery family surface', () => {
   });
 
   test("groceries reach home only as a Keeper's line, and only while something is on the list", async () => {
-    // 2026-09-26 redesign: Groceries left the family's home; a parent sees them
+    // 2026-09-26 redesign: Groceries left the family's home; a Keeper sees them
     // in "For the Keepers" when there is something to order.
     const { planDay } = await import('../client/src/home-plan.ts');
     const { HomeKeepers } = await import('../client/src/screens/Home.tsx');
     const keepers = (role: 'admin' | 'member', needs: number | null) =>
-      planDay({ role, userId: 'usr', widgets: needs === null ? {} : { grocery: { needs } }, now: new Date() }).keepers;
+      planDay({ role, widgets: needs === null ? {} : { grocery: { needs } } }).keepers;
 
     const three = keepers('admin', 3);
     expect(three.map(({ key }) => key)).toEqual(['keeper-grocery']);
@@ -228,7 +228,7 @@ describe('Phase 7 Grocery family surface', () => {
   test('the phone bar is the approved five slots, and Groceries are not on it', () => {
     expect(MOBILE_PINNED_HREFS).toEqual([
       '/',
-      '/remembrall',
+      '/calendar',
       '/tasks',
       '/owlery',
     ]);

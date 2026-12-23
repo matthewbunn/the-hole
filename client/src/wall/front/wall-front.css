@@ -1,4 +1,4 @@
-/* The Daily Burrow (run ISA wall-kit F5; approved mockup beats-3-daily-burrow.html).
+/* The Daily Hearth (run ISA wall-kit F5; approved mockup beats-3-daily-hearth.html).
    A layer over the home board, under Pat (z-index 50) and the timers' cards, the same rank as the memories
    viewer (the two are never up together). The paper is its own --news tokens, the same in every look; a look
    changes the ground round it and the kickers' ink. Motion is transform and opacity only; no colour moves.
@@ -102,7 +102,7 @@
 .wall-front-plate img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
 /* a Live Photo's moving half, over its still in the same drift (ISC-41, ISC-42): unseen until it has presented a
    frame, so the still shows through every moment it has none; it fades in on that frame and then loops without
-   end (the Burrow makes it forward then backward, so the wrap never jumps); it takes no pointer, so every tap reaches the button */
+   end (the Hearth makes it forward then backward, so the wrap never jumps); it takes no pointer, so every tap reaches the button */
 .wall-front-clip { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; opacity: 0; pointer-events: none; }
 .wall-front-clip[data-front-clip-phase="playing"] { opacity: 1; animation: wall-front-clip-in .35s ease both; }
 @keyframes wall-front-clip-in { from { opacity: 0; } to { opacity: 1; } }
@@ -173,17 +173,17 @@
 .wall-front-ink { display: block; width: 100%; height: 100%; }
 .wall-front-pin { position: absolute; top: -9px; left: 50%; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--wall-foil), var(--gold) 55%, var(--gold-ink)); box-shadow: 0 3px 4px var(--wall-shade-3); }
 
-/* the chore report: the girls' rings */
+/* the chore report: the people's rings */
 .wall-front-chores { grid-column: 1 / -1; border-top: 4px double var(--news-rule); padding-top: 10px; overflow: clip; }
 .wall-front-chores .wall-front-kick em { font-style: italic; text-transform: none; letter-spacing: .02em; font-weight: 400; font-size: 22px; color: var(--news-ink-2); margin-left: auto; }
-.wall-front-girls { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 8px; }
-.wall-front-girl { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
-.wall-front .wall-front-girl .wall-ring { width: 82px; height: 82px; margin: 0 0 4px; position: relative; }
-.wall-front .wall-front-girl .wall-ring::before { inset: 9px; }
-.wall-front .wall-front-girl .wall-ring i { font-size: 38px; }
+.wall-front-doers { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 8px; }
+.wall-front-doer { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
+.wall-front .wall-front-doer .wall-ring { width: 82px; height: 82px; margin: 0 0 4px; position: relative; }
+.wall-front .wall-front-doer .wall-ring::before { inset: 9px; }
+.wall-front .wall-front-doer .wall-ring i { font-size: 38px; }
 .wall-front-gname { display: block; max-width: 100%; font-size: 32px; line-height: 1.1; font-weight: 700; white-space: nowrap; overflow: clip visible; }
 .wall-front-gcount { font-size: 22px; color: var(--news-ink-2); line-height: 1.2; white-space: nowrap; }
-.wall-front-girl[data-done="true"] .wall-front-gcount { font-weight: 700; color: var(--news-ink); }
+.wall-front-doer[data-done="true"] .wall-front-gcount { font-weight: 700; color: var(--news-ink); }
 /* a finished ring: a tick in a dark disc, so it is said by shape and by "All done!", never by colour */
 .wall-front-tick { position: absolute; right: -2px; bottom: -2px; width: 28px; height: 28px; border-radius: 50%; background: var(--news-ink); box-shadow: 0 0 0 2px var(--news-paper); z-index: 2; text-decoration: none; }
 .wall-front-tick::before { content: ""; position: absolute; left: 7px; top: 8px; width: 13px; height: 7px; border: solid var(--news-paper); border-width: 0 0 3px 3px; transform: rotate(-45deg); }

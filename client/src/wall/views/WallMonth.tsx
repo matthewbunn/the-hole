@@ -1,5 +1,5 @@
 /**
- * THE DAY's Month page (run ISA burrow-wall-command-center, ISC-102 to ISC-106;
+ * THE DAY's Month page (run ISA wall-command-center, ISC-102 to ISC-106;
  * approved look design/wall-month-mockup.html): the whole month at once as a
  * Sunday-to-Saturday grid of day tiles, each carrying its events from the live
  * calendar, the month either side one tap each, and a tap on a day opening its
@@ -87,7 +87,7 @@ function Arrow({ way }: { way: 'left' | 'right' }) {
   );
 }
 
-/** Dad's work: a briefcase, the mark that tells it from a family event without colour. */
+/** Alex's work: a briefcase, the mark that tells it from a family event without colour. */
 export function WorkCase({ label }: { label?: string }) {
   return (
     <svg className="wall-month-case" viewBox="0 0 24 24" role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : 'true'} focusable="false">
@@ -135,7 +135,7 @@ function cellLabel(cell: MonthCell, longName: string, unsure: boolean): string {
 /**
  * An event's faces on its line or bar (run ISA wall-kit F1, ISC-12 to ISC-16;
  * approved mockup beats-10-month.html): the people its title names, or the whole family's mark,
- * a work event its person's face first. Nothing until a parent has chosen someone's face (facesChosen,
+ * a work event its person's face first. Nothing until a Keeper has chosen someone's face (facesChosen,
  * the Today card's rule), so until then the month is drawn exactly as it was before faces.
  */
 function MonthFaces({ title, work, model, size }: { title: string; work: boolean; model: MonthModel; size: 'chip' | 'tiny' }) {
@@ -429,7 +429,7 @@ export function WallDaySheet({ card, mark, onClose, start = SHEET_START, extra =
   /** A line under the card's words, such as the day's forecast (run ISA wall-kit ISC-31). */
   extra?: ReactNode;
 }) {
-  // Each row wears its event's faces once a parent has chosen someone's face (ISC-12; facesChosen, as Today's rows).
+  // Each row wears its event's faces once a Keeper has chosen someone's face (ISC-12; facesChosen, as Today's rows).
   const faces = facesChosen(useWallPeople());
   const sheet = useRef<HTMLElement>(null);
   const rowsSig = JSON.stringify(card.rows);

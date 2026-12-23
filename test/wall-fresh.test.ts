@@ -1,6 +1,6 @@
 /**
  * A wall left open picks up a new deploy by itself (run ISA
- * burrow-wall-command-center, ISC-96), with no server change: the page
+ * wall-command-center, ISC-96), with no server change: the page
  * compares its own entry script and stylesheet with the ones /panel serves
  * now, and reloads while nobody is using it, it shows the home board, and Pat
  * is quiet.
@@ -24,11 +24,11 @@ const TO_NEW = reloadAttempt(OLD_MARK, NEW_MARK);
 
 describe('wall fresh', () => {
   test('the build mark is the entry script and the stylesheet, and the season stamp does not count', () => {
-    expect(buildMark(OLD, 'https://burrow.example')).toBe(OLD_MARK);
-    expect(buildMark(OLD.replace('data-theme="christmas"', 'data-theme="base"'), 'https://burrow.example')).toBe(OLD_MARK);
-    expect(buildMark(NEW, 'https://burrow.example')).toBe(NEW_MARK);
-    expect(buildMark(NEW_STYLES, 'https://burrow.example')).toBe('/assets/index-AAAA.js /assets/index-CCCC.css');
-    expect(buildMark('<html><body>no scripts</body></html>', 'https://burrow.example')).toBe('');
+    expect(buildMark(OLD, 'https://hearth.example')).toBe(OLD_MARK);
+    expect(buildMark(OLD.replace('data-theme="christmas"', 'data-theme="base"'), 'https://hearth.example')).toBe(OLD_MARK);
+    expect(buildMark(NEW, 'https://hearth.example')).toBe(NEW_MARK);
+    expect(buildMark(NEW_STYLES, 'https://hearth.example')).toBe('/assets/index-AAAA.js /assets/index-CCCC.css');
+    expect(buildMark('<html><body>no scripts</body></html>', 'https://hearth.example')).toBe('');
   });
 
   function rig(options: { serve: string | (() => string); current?: string; quietMs?: () => number; canReload?: () => boolean; reloadedFor?: FreshReloaded | null; fetchMark?: () => Promise<string | null> }) {
@@ -38,7 +38,7 @@ describe('wall fresh', () => {
     const reloads: string[] = [];
     const watch = createFreshWatch({
       current: options.current ?? OLD_MARK,
-      fetchMark: options.fetchMark ?? (async () => buildMark(typeof options.serve === 'function' ? options.serve() : options.serve, 'https://burrow.example')),
+      fetchMark: options.fetchMark ?? (async () => buildMark(typeof options.serve === 'function' ? options.serve() : options.serve, 'https://hearth.example')),
       quietFor: options.quietMs ?? (() => 10 * 60_000),
       canReload: options.canReload ?? (() => true),
       reloadedFor: () => options.reloadedFor ?? null,
@@ -196,7 +196,7 @@ describe('wall fresh', () => {
 
   test('the wall is checked again when the confirming read comes back: a tap or Pat waking while it is in flight reloads nothing', async () => {
     // Reviewer's race (2026-11-22): the idle wall starts its confirming fetch,
-    // a child taps (or Pat wakes) before the answer lands, and the answer must
+    // somebody taps (or Pat wakes) before the answer lands, and the answer must
     // not reload the page under her.
     for (const interrupt of ['tap', 'pat'] as const) {
       let now = 1_000_000;

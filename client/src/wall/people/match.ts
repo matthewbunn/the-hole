@@ -5,12 +5,11 @@
  * a birthday's person the same way.
  *
  * A family member is named in a title when one of the names they go by
- * (always their first name, and any nickname a parent listed) stands in it as a whole word,
+ * (always their first name, and any nickname a Keeper listed) stands in it as a whole word,
  * in any case, possessive included: "Nora's piano" names Nora. A name
  * inside a longer word names no one ("Mayson's recital" is not Maya's,
  * "Leonard chicken" is not Leo's), and a name that is no family member's is
- * nobody (in "Maya and Evelyn" only Maya is named). "Mom", "Dad", "Mommy"
- * and "Daddy" never name anyone by themselves: they are everyone's (ISC-103).
+ * nobody (in "Maya and Evelyn" only Maya is named).
  *
  * The people come back in the order the title names them, each once. A title
  * that names no one is the whole family's.
@@ -18,9 +17,6 @@
 
 /** A family member as the reader needs them: their id and the names a title may call them. */
 export type NamedPerson = { id: string; names: readonly string[] };
-
-/** The words that name a parent by role; the server refuses them as listed names too. */
-export const NO_FACE_WORDS: readonly string[] = ['mom', 'dad', 'mommy', 'daddy'];
 
 /** A letter, a combining mark or a digit: what a whole word may not touch on either side. */
 const WORDISH = /[\p{L}\p{M}\p{N}]/u;
@@ -51,8 +47,7 @@ export function peopleInTitle(title: string, people: readonly NamedPerson[]): st
   for (const person of people) {
     for (const raw of person.names) {
       const name = fold(raw.trim().replace(/\s+/g, ' '));
-      // "Mom." is still Mom: a listed name may end in a full stop.
-      if (!name || NO_FACE_WORDS.includes(name.replace(/\.$/, ''))) continue;
+      if (!name) continue;
       for (const start of wholeWordAt(text, name)) hits.push({ id: person.id, start, end: start + name.length });
     }
   }

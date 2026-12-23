@@ -11,7 +11,6 @@ import { claimOwl, openLetter, sendLetter } from '../server/modules/owlery/index
 import { markSeen, perchFor } from '../server/perch.ts';
 import { countOf, NOT_IN_THE_EXPORT } from '../server/restore-drill.ts';
 import { seedUsers, userId } from '../server/seed.ts';
-import { GUIDED_TABLES } from './guided-records-fixture.ts';
 
 let tmp: string;
 type App = ReturnType<typeof createApp>;
@@ -68,13 +67,13 @@ function req(
   init: { method?: string; body?: unknown; cookie?: string; bearer?: string } = {},
 ): Request {
   const headers: Record<string, string> = {
-    origin: 'http://burrow.local',
-    host: 'burrow.local',
+    origin: 'http://hearth.local',
+    host: 'hearth.local',
   };
   if (init.body !== undefined) headers['content-type'] = 'application/json';
   if (init.cookie) headers.cookie = init.cookie;
   if (init.bearer) headers.authorization = `Bearer ${init.bearer}`;
-  return new Request(`http://burrow.local${path}`, {
+  return new Request(`http://hearth.local${path}`, {
     method: init.method ?? 'GET',
     headers,
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
@@ -82,7 +81,7 @@ function req(
 }
 
 beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-perch-test-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-perch-test-'));
 });
 
 afterAll(() => {
@@ -90,13 +89,11 @@ afterAll(() => {
 });
 
 describe('the Perch watermark and routes', () => {
-  test('the watermark has four named channels and rejects every other one', () => {
+  test('the watermark has one named channel and rejects every other one', () => {
     const db = freshDb();
     const at = new Date('2026-07-27T17:00:00.000Z');
-    markSeen(db, userId('Nora'), 'prayer', at);
     markSeen(db, userId('Nora'), 'letters', at);
-    markSeen(db, userId('Nora'), 'copywork', at);
-    markSeen(db, userId('Nora'), 'prayer', new Date(at.getTime() + 1_000));
+    markSeen(db, userId('Nora'), 'letters', new Date(at.getTime() + 1_000));
 
     expect(
       db
@@ -105,12 +102,10 @@ describe('the Perch watermark and routes', () => {
         )
         .all(userId('Nora')),
     ).toEqual([
-      { channel: 'copywork', seen_at: at.toISOString() },
-      { channel: 'letters', seen_at: at.toISOString() },
-      { channel: 'prayer', seen_at: new Date(at.getTime() + 1_000).toISOString() },
+      { channel: 'letters', seen_at: new Date(at.getTime() + 1_000).toISOString() },
     ]);
     expect(() => markSeen(db, userId('Nora'), 'yesterday', at)).toThrow(
-      'channel must be prayer, letters, copywork, or devotions',
+      'channel must be letters',
     );
   });
 
@@ -120,19 +115,19 @@ describe('the Perch watermark and routes', () => {
     const pinned = await app.fetch(
       req(`/api/perch?user=${encodeURIComponent(userId('Alex'))}`, { cookie: noraCookie }),
     );
-    expect(((await pinned.json()) as { prayers: { count: number } }).prayers.count).toBe(0);
+    expect(((await pinned.json()) as { letters: number }).letters).toBe(0);
     const pinnedWrite = await app.fetch(
       req(`/api/perch/seen?user=${encodeURIComponent(userId('Alex'))}`, {
         method: 'POST',
         cookie: noraCookie,
-        body: { channel: 'prayer' },
+        body: { channel: 'letters' },
       }),
     );
     expect(pinnedWrite.status).toBe(200);
     expect(
       app.db
         .query<{ user_id: string }, []>(
-          "SELECT user_id FROM bell_seen WHERE channel = 'prayer'",
+          "SELECT user_id FROM bell_seen WHERE channel = 'letters'",
         )
         .all()
         .map((row) => row.user_id),
@@ -159,14 +154,14 @@ describe('the Perch watermark and routes', () => {
       req(`/api/perch/seen?user=${encodeURIComponent(userId('Nora'))}`, {
         method: 'POST',
         bearer,
-        body: { channel: 'prayer' },
+        body: { channel: 'letters' },
       }),
     );
     expect(seen.status).toBe(200);
     expect(
       app.db
         .query<{ n: number }, [string]>(
-          "SELECT COUNT(*) AS n FROM bell_seen WHERE user_id = ? AND channel = 'prayer'",
+          "SELECT COUNT(*) AS n FROM bell_seen WHERE user_id = ? AND channel = 'letters'",
         )
         .get(userId('Nora'))!.n,
     ).toBe(1);
@@ -187,7 +182,7 @@ describe('the Perch watermark and routes', () => {
           req(`/api/perch/seen?user=${target}`, {
             method: 'POST',
             bearer: readOnly,
-            body: { channel: 'prayer' },
+            body: { channel: 'letters' },
           }),
         )
       ).status,
@@ -201,7 +196,7 @@ describe('the Perch watermark and routes', () => {
           req(`/api/perch/seen?user=${target}`, {
             method: 'POST',
             bearer: writeOnly,
-            body: { channel: 'prayer' },
+            body: { channel: 'letters' },
           }),
         )
       ).status,
@@ -226,16 +221,10 @@ describe('the Perch letter half and schema', () => {
 
     expect(perchFor(db, recipient, at)).toEqual({
       letters: 1,
-      prayers: { count: 0, fresh: false },
-      copywork: { count: 0, fresh: false },
-      devotions: { count: 0, fresh: false },
     });
     openLetter(db, recipient, letter, at);
     expect(perchFor(db, recipient, at)).toEqual({
       letters: 0,
-      prayers: { count: 0, fresh: false },
-      copywork: { count: 0, fresh: false },
-      devotions: { count: 0, fresh: false },
     });
   });
 
@@ -291,19 +280,9 @@ describe('the Perch letter half and schema', () => {
       .all()
       .map((row) => row.name);
     expect(tables.length).toBeGreaterThan(0);
-    const guidedCounts = countOf(db);
-    for (const table of GUIDED_TABLES) {
-      expect(tables).toContain(table);
-      expect(NOT_IN_THE_EXPORT[table]).toBeUndefined();
-      expect(guidedCounts[table]).toBe(db.query<{ n: number }, []>(`SELECT COUNT(*) AS n FROM ${table}`).get()!.n);
-    }
     expect(tables).toEqual([
       '_migrations',
       'agent_tokens',
-      'ai_settings',
-      'anki_deleted_notes',
-      'anki_publication',
-      'anki_switch',
       'audit_log',
       'bell_seen',
       'calendar_countdown_hidden',
@@ -313,18 +292,9 @@ describe('the Perch letter half and schema', () => {
       'calendar_wall_events',
       'calendar_wall_setting',
       'calendar_wall_writes',
-      'cards',
-      'deck_members',
-      'decks',
-      'draft_sets',
       'grocery_dinners',
       'grocery_item_requests',
       'grocery_items',
-      'guided_barriers',
-      'guided_days',
-      'guided_events',
-      'guided_passages',
-      'guided_sessions',
       'login_attempts',
       'map_dog_sightings',
       'map_entities',
@@ -339,7 +309,6 @@ describe('the Perch letter half and schema', () => {
       'music_last_room',
       'music_play_records',
       'music_recents',
-      'notes',
       'owlery_care',
       'owlery_letters',
       'owlery_note_sheets',
@@ -350,53 +319,21 @@ describe('the Perch letter half and schema', () => {
       'pensieve_front',
       'pensieve_people',
       'pensieve_sync',
-      'review_state',
-      'reviews',
-      'scheduler_params',
-      'scheduler_prefs',
-      'scriptorium_actions',
-      'scriptorium_answers',
-      'scriptorium_card_state',
-      'scriptorium_cards',
-      'scriptorium_deck_members',
-      'scriptorium_deck_options',
-      'scriptorium_decks',
-      'scriptorium_finished_days',
-      'scriptorium_meaning_drafts',
-      'scriptorium_note_media',
-      'scriptorium_notes',
-      'scriptorium_params',
-      'scriptorium_person_limits',
-      'scriptorium_pile_saves',
-      'scriptorium_switch',
-      'scriptorium_undo',
-      'scriptorium_undo_options',
-      'scriptorium_undo_state',
-      'scriptorium_verses',
       'sessions',
       'tasks_events',
-      'tasks_koin',
-      'tasks_koin_items',
-      'tasks_koin_people',
       'tasks_meta',
       'tasks_pardons',
-      'tasks_people',
       'tasks_pin_attempts',
       'tasks_pins',
       'tasks_tasks',
       'tasks_versions',
       'tasks_wall_sessions',
-      'tasks_zone_girls',
-      'tasks_zone_moments',
-      'tasks_zone_sessions',
-      'tasks_zone_settings',
       'users',
-      'verse_state',
       'wellness_daily',
     ]);
     expect(NOT_IN_THE_EXPORT.bell_seen).toContain('transient read-position state');
     expect(Object.keys(NOT_IN_THE_EXPORT).length).toBeGreaterThan(0);
-    markSeen(db, userId('Nora'), 'prayer');
+    markSeen(db, userId('Nora'), 'letters');
     expect(
       db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM bell_seen').get()!.n,
     ).toBeGreaterThan(0);

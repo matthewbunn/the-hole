@@ -17,8 +17,8 @@ type ModuleParts = {
   id: string;
   title: string;
   nav: NavEntry;
-  /** Navigation requires an explicitly identified parent; unknown viewers fail closed. */
-  parentsOnly?: boolean;
+  /** Navigation requires an explicitly identified Keeper; unknown viewers fail closed. */
+  keepersOnly?: boolean;
   /** Applied after core migrations, named `<id>/<name>` in `_migrations`. */
   migrations: Migration[];
   /** Mounted under `/api/m/<id>`. */
@@ -50,13 +50,13 @@ type ModuleParts = {
   season?: (ctx: SeasonCtx) => SeasonAnswer | null;
   /**
    * Optional: the daily habits this module keeps itself, for one person on one
-   * family day (the Remembrall task P9). Tasks asks the registered
-   * modules (`server/daily-habits.ts`) and shows each answer on her Today list,
-   * her kitchen wall list and the parents' family lists, beside the habits a
-   * parent wrote. The module says whether it is done and how long the streak
+   * family day. Tasks asks the registered
+   * modules (`server/daily-habits.ts`) and shows each answer on their Today list,
+   * their kitchen wall list and the Keepers' family lists, beside the habits a
+   * Keeper wrote. The module says whether it is done and how long the streak
    * is; no Tasks mark is ever written for it, and every Tasks mark route
    * refuses its `provided:` id. `at` is the instant of the read; `day` may be
-   * another day (a parent's week view), answered without writing. A module
+   * another day (a Keeper's week view), answered without writing. A module
    * that keeps no habit omits it.
    */
   dailyHabits?: (ctx: DailyHabitsCtx) => ProvidedHabit[];
@@ -81,7 +81,7 @@ export type SeasonAnswer = { name: string; look?: string };
  * sweep (`test/restore-required.test.ts`) asks the same of every module's
  * actual export.
  */
-export type BurrowModule = ModuleParts & (
+export type HearthModule = ModuleParts & (
   | {
       /** Everything a human would want to still have if the app stopped running. */
       exportContent: (db: DB, text?: TextNormalization) => ExportFile[];
@@ -154,8 +154,8 @@ export type PanelApiCtx = {
 
 /**
  * Read-only context for widgets: always rendered for one person. `seenAs` is
- * true when a parent is looking through "See the Burrow as…": the home screen
- * is hers, but a widget may keep back what is hers alone (the Christmas hunt).
+ * true when a Keeper is looking through "See the Hearth as…": the home screen
+ * is theirs, but a widget may keep back what is private to them.
  * Absent on the wall and for an agent.
  */
 export type ViewCtx = { db: DB; userId: string; today: Date; seenAs?: boolean; ip?: string };
@@ -170,7 +170,7 @@ export type ExportFile = { path: string; content?: string; bytes?: Uint8Array };
 export type RestorePerson = {
   id: string;
   name: string;
-  /** The name exactly as people.md wrote it, before line normalisation (older prayer exports quote it). */
+  /** The name exactly as people.md wrote it, before line normalisation (older exports quote it). */
   originalName: string;
   username: string | null;
   role: Role;

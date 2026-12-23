@@ -1,7 +1,7 @@
 /**
  * Timers on the kitchen wall: their state as a pure function of (state, input, clock).
  *
- * Run ISA burrow-wall-command-center, F8 (ISC-112 to ISC-127, ISC-140,
+ * Run ISA wall-command-center, F8 (ISC-112 to ISC-127, ISC-140,
  * ISC-141, ISC-150). Home Assistant makes and counts the timers; the wall's
  * voice service tells the page about them on its feed (Linux Voice Assistant,
  * `satellite.py` and `peripheral_api.py`, read 2026-11-21):

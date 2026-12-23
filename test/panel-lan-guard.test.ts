@@ -12,7 +12,7 @@ let savedWallNets: string | undefined;
 let savedTrustProxy: string | undefined;
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-panel-lan-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-panel-lan-'));
   savedDemoMode = process.env.BURROW_DEMO_MODE;
   savedWallNets = process.env.BURROW_WALL_NETS;
   savedTrustProxy = process.env.BURROW_TRUST_PROXY;
@@ -37,7 +37,7 @@ describe('ISC-8 & ISC-42 LAN-only /api/panel* proxy guard and loopback default f
     seed(app.db);
     try {
       const lanPanel = await app.fetch(
-        new Request('http://burrow.local/api/panel', { headers: { host: 'burrow.local' } }),
+        new Request('http://hearth.local/api/panel', { headers: { host: 'hearth.local' } }),
       );
       expect(lanPanel.status).toBe(200);
 
@@ -49,15 +49,15 @@ describe('ISC-8 & ISC-42 LAN-only /api/panel* proxy guard and loopback default f
         ['true-client-ip', '203.0.113.50'],
       ] as const) {
         const proxiedPanel = await app.fetch(
-          new Request('http://burrow.local/api/panel', {
-            headers: { host: 'burrow.local', [header]: value },
+          new Request('http://hearth.local/api/panel', {
+            headers: { host: 'hearth.local', [header]: value },
           }),
         );
         expect(proxiedPanel.status, `${header} on /api/panel`).toBe(404);
 
         const proxiedSub = await app.fetch(
-          new Request('http://burrow.local/api/panel/m/tasks/today', {
-            headers: { host: 'burrow.local', [header]: value },
+          new Request('http://hearth.local/api/panel/m/tasks/today', {
+            headers: { host: 'hearth.local', [header]: value },
           }),
         );
         expect(proxiedSub.status, `${header} on /api/panel/m/*`).toBe(404);
@@ -75,11 +75,11 @@ describe('ISC-8 & ISC-42 LAN-only /api/panel* proxy guard and loopback default f
 
       // 1. Owlery Note pad write
       const noteLoopback = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/owlery/note', {
+        new Request('http://hearth.local/api/panel/m/owlery/note', {
           method: 'POST',
           headers: {
-            host: 'burrow.local',
-            origin: 'http://burrow.local',
+            host: 'hearth.local',
+            origin: 'http://hearth.local',
             'content-type': 'application/json',
           },
           body: JSON.stringify({
@@ -97,11 +97,11 @@ describe('ISC-8 & ISC-42 LAN-only /api/panel* proxy guard and loopback default f
       expect(noteLoopback.status).toBe(200);
 
       const noteLanRefused = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/owlery/note', {
+        new Request('http://hearth.local/api/panel/m/owlery/note', {
           method: 'POST',
           headers: {
-            host: 'burrow.local',
-            origin: 'http://burrow.local',
+            host: 'hearth.local',
+            origin: 'http://hearth.local',
             'content-type': 'application/json',
           },
           body: JSON.stringify({
@@ -120,11 +120,11 @@ describe('ISC-8 & ISC-42 LAN-only /api/panel* proxy guard and loopback default f
 
       // 2. Map Timer start write
       const timerLoopback = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/map/timers/start', {
+        new Request('http://hearth.local/api/panel/m/map/timers/start', {
           method: 'POST',
           headers: {
-            host: 'burrow.local',
-            origin: 'http://burrow.local',
+            host: 'hearth.local',
+            origin: 'http://hearth.local',
             'content-type': 'application/json',
           },
           body: JSON.stringify({ id: 'timer_loopback_01', seconds: 300, name: null }),
@@ -134,11 +134,11 @@ describe('ISC-8 & ISC-42 LAN-only /api/panel* proxy guard and loopback default f
       expect(timerLoopback.status).toBe(200);
 
       const timerLanRefused = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/map/timers/start', {
+        new Request('http://hearth.local/api/panel/m/map/timers/start', {
           method: 'POST',
           headers: {
-            host: 'burrow.local',
-            origin: 'http://burrow.local',
+            host: 'hearth.local',
+            origin: 'http://hearth.local',
             'content-type': 'application/json',
           },
           body: JSON.stringify({ id: 'timer_lan_refused_01', seconds: 300, name: null }),
@@ -146,70 +146,6 @@ describe('ISC-8 & ISC-42 LAN-only /api/panel* proxy guard and loopback default f
         '192.168.1.1',
       );
       expect(timerLanRefused.status).toBe(404);
-
-      // 3. Burrow Koin request write behind kid PIN 1111 (Maya)
-      const openRes = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/tasks/open', {
-          method: 'POST',
-          headers: {
-            host: 'burrow.local',
-            origin: 'http://burrow.local',
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify({ user_id: userId('Maya'), pin: '1111' }),
-        }),
-        '127.0.0.1',
-      );
-      expect(openRes.status).toBe(200);
-      const opened = (await openRes.json()) as { state: string; wall_session?: string };
-      expect(opened.state).toBe('open');
-      const token = opened.wall_session!;
-
-      const shopItem = app.db
-        .query<{ id: string; price: number; name: string }, []>(
-          'SELECT id, price, name FROM tasks_koin_items WHERE archived_at IS NULL ORDER BY price ASC LIMIT 1',
-        )
-        .get()!;
-
-      const koinLoopback = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/tasks/koin/requests', {
-          method: 'POST',
-          headers: {
-            host: 'burrow.local',
-            origin: 'http://burrow.local',
-            'content-type': 'application/json',
-            'x-burrow-wall-session': token,
-          },
-          body: JSON.stringify({
-            item_id: shopItem.id,
-            price: shopItem.price,
-            name: shopItem.name,
-            request_key: 'koin_req_loopback_01',
-          }),
-        }),
-        '127.0.0.1',
-      );
-      expect(koinLoopback.status).toBe(200);
-
-      const koinLanRefused = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/tasks/koin/requests', {
-          method: 'POST',
-          headers: {
-            host: 'burrow.local',
-            origin: 'http://burrow.local',
-            'content-type': 'application/json',
-            'x-burrow-wall-session': token,
-          },
-          body: JSON.stringify({
-            item_id: shopItem.id,
-            price: shopItem.price,
-            name: shopItem.name,
-            request_key: 'koin_req_lan_refused_01',
-          }),
-        }),
-        '192.168.1.1',
-      );
-      expect(koinLanRefused.status).toBe(404);
     } finally {
       app.db.close();
     }
@@ -224,7 +160,7 @@ describe('ISC-8 & ISC-42 LAN-only /api/panel* proxy guard and loopback default f
 
       // Inspect initial Map device state
       const mapBeforeRes = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/map/state', { headers: { host: 'burrow.local' } }),
+        new Request('http://hearth.local/api/panel/m/map/state', { headers: { host: 'hearth.local' } }),
       );
       expect(mapBeforeRes.status).toBe(200);
       const mapBefore = (await mapBeforeRes.json()) as {
@@ -236,7 +172,7 @@ describe('ISC-8 & ISC-42 LAN-only /api/panel* proxy guard and loopback default f
 
       // Inspect initial Music room state
       const musicBeforeRes = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/music/state', { headers: { host: 'burrow.local' } }),
+        new Request('http://hearth.local/api/panel/m/music/state', { headers: { host: 'hearth.local' } }),
       );
       expect(musicBeforeRes.status).toBe(200);
       const musicBefore = (await musicBeforeRes.json()) as {
@@ -250,11 +186,11 @@ describe('ISC-8 & ISC-42 LAN-only /api/panel* proxy guard and loopback default f
 
       for (const blockedIp of ['203.0.113.5', '192.168.1.1']) {
         const toggleRefused = await app.fetch(
-          new Request('http://burrow.local/api/panel/m/map/toggle', {
+          new Request('http://hearth.local/api/panel/m/map/toggle', {
             method: 'POST',
             headers: {
-              host: 'burrow.local',
-              origin: 'http://burrow.local',
+              host: 'hearth.local',
+              origin: 'http://hearth.local',
               'content-type': 'application/json',
             },
             body: JSON.stringify({ entity_id: light.entity_id }),
@@ -264,11 +200,11 @@ describe('ISC-8 & ISC-42 LAN-only /api/panel* proxy guard and loopback default f
         expect(toggleRefused.status, `map toggle from ${blockedIp}`).toBe(404);
 
         const musicRefused = await app.fetch(
-          new Request('http://burrow.local/api/panel/m/music/control', {
+          new Request('http://hearth.local/api/panel/m/music/control', {
             method: 'POST',
             headers: {
-              host: 'burrow.local',
-              origin: 'http://burrow.local',
+              host: 'hearth.local',
+              origin: 'http://hearth.local',
               'content-type': 'application/json',
             },
             body: JSON.stringify({ room: homeRoom.id, action: 'volume', value: targetVolume }),
@@ -281,25 +217,25 @@ describe('ISC-8 & ISC-42 LAN-only /api/panel* proxy guard and loopback default f
       // Verify zero state change and zero audit rows after blocked attempts
       const mapMid = (await (
         await app.fetch(
-          new Request('http://burrow.local/api/panel/m/map/state', { headers: { host: 'burrow.local' } }),
+          new Request('http://hearth.local/api/panel/m/map/state', { headers: { host: 'hearth.local' } }),
         )
       ).json()) as { devices: { entity_id: string; state: string }[] };
       expect(mapMid.devices.find((d) => d.entity_id === light.entity_id)?.state).toBe(initialLightState);
 
       const musicMid = (await (
         await app.fetch(
-          new Request('http://burrow.local/api/panel/m/music/state', { headers: { host: 'burrow.local' } }),
+          new Request('http://hearth.local/api/panel/m/music/state', { headers: { host: 'hearth.local' } }),
         )
       ).json()) as { rooms: { id: string; volume: number }[] };
       expect(musicMid.rooms.find((r) => r.id === homeRoom.id)?.volume).toBe(initialRoomVolume);
 
       // Now call from 127.0.0.1 and verify both succeed and mutate state
       const toggleOk = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/map/toggle', {
+        new Request('http://hearth.local/api/panel/m/map/toggle', {
           method: 'POST',
           headers: {
-            host: 'burrow.local',
-            origin: 'http://burrow.local',
+            host: 'hearth.local',
+            origin: 'http://hearth.local',
             'content-type': 'application/json',
           },
           body: JSON.stringify({ entity_id: light.entity_id }),
@@ -309,11 +245,11 @@ describe('ISC-8 & ISC-42 LAN-only /api/panel* proxy guard and loopback default f
       expect(toggleOk.status).toBe(200);
 
       const musicOk = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/music/control', {
+        new Request('http://hearth.local/api/panel/m/music/control', {
           method: 'POST',
           headers: {
-            host: 'burrow.local',
-            origin: 'http://burrow.local',
+            host: 'hearth.local',
+            origin: 'http://hearth.local',
             'content-type': 'application/json',
           },
           body: JSON.stringify({ room: homeRoom.id, action: 'volume', value: targetVolume }),
@@ -324,7 +260,7 @@ describe('ISC-8 & ISC-42 LAN-only /api/panel* proxy guard and loopback default f
 
       const mapAfter = (await (
         await app.fetch(
-          new Request('http://burrow.local/api/panel/m/map/state', { headers: { host: 'burrow.local' } }),
+          new Request('http://hearth.local/api/panel/m/map/state', { headers: { host: 'hearth.local' } }),
         )
       ).json()) as { devices: { entity_id: string; state: string }[] };
       expect(mapAfter.devices.find((d) => d.entity_id === light.entity_id)?.state).toBe(
@@ -333,7 +269,7 @@ describe('ISC-8 & ISC-42 LAN-only /api/panel* proxy guard and loopback default f
 
       const musicAfter = (await (
         await app.fetch(
-          new Request('http://burrow.local/api/panel/m/music/state', { headers: { host: 'burrow.local' } }),
+          new Request('http://hearth.local/api/panel/m/music/state', { headers: { host: 'hearth.local' } }),
         )
       ).json()) as { rooms: { id: string; volume: number }[] };
       expect(musicAfter.rooms.find((r) => r.id === homeRoom.id)?.volume).toBe(targetVolume);

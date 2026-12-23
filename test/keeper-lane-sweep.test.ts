@@ -9,7 +9,7 @@ import { MODULES } from '../server/modules/index.ts';
 import { seedUsers, userId } from '../server/seed.ts';
 
 /**
- * EVERY GROWN-UP ROUTE IN EVERY MODULE, SWEPT (2026-09-06).
+ * EVERY KEEPER ROUTE IN EVERY MODULE, SWEPT (2026-09-06).
  *
  * The principal's directive: every control a person can operate must be
  * operable through that person's bound agent, the same reach and no more. This
@@ -22,7 +22,6 @@ import { seedUsers, userId } from '../server/seed.ts';
  *   a Keeper-bound token carrying `<id>:read <id>:write <id>:keeper` REACHES
  *   every admin route (status ∉ {401, 403} — a 400 from a placeholder body or
  *   a 404 from a placeholder id is the handler talking, which is the point);
- *   Anki Phase 1 open is the explicit human-only exception; status stays open;
  *
  *   a member-bound token carrying only read+write is refused on every one;
  *
@@ -45,7 +44,7 @@ beforeAll(() => {
   previousLmKey = process.env.BURROW_LM_API_KEY;
   delete process.env.BURROW_DINNER_SCRIPT;
   delete process.env.BURROW_LM_API_KEY;
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-keeper-sweep-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-keeper-sweep-'));
 });
 
 afterAll(() => {
@@ -65,12 +64,11 @@ function freshApp(): App {
   return app;
 }
 
-/** Every admin route, plus Anki's live parent-or-switched-member door. Keep
- * its original off-member and parent-agent denial probes in this census. */
+/** Every admin route. */
 function adminRoutes(): AdminRoute[] {
   return MODULES.flatMap((module) =>
     module.routes
-      .filter((route) => route.admin === true || (module.id === 'scriptorium' && ['/anki/open','/anki/status'].includes(route.path)))
+      .filter((route) => route.admin === true)
       .map((route) => ({
         module: module.id,
         method: route.method,
@@ -90,23 +88,16 @@ function fill(path: string): string {
 
 function call(app: App, route: AdminRoute, bearer: string): Promise<Response> {
   const headers: Record<string, string> = {
-    host: 'burrow.local',
+    host: 'hearth.local',
     authorization: `Bearer ${bearer}`,
   };
-  // S5 adds a navigation-only route: keep the existing access/demotion
-  // assertions, and supply the route's required browser navigation shape.
-  if (route.path === '/api/m/scriptorium/anki/open') {
-    headers['sec-fetch-dest'] = 'document';
-    headers['sec-fetch-mode'] = 'navigate';
-    headers['sec-fetch-user'] = '?1';
-  }
   let body: string | undefined;
   if (route.method !== 'GET') {
     headers['content-type'] = 'application/json';
     body = '{}';
   }
   return app.fetch(
-    new Request(`http://burrow.local${fill(route.path)}`, {
+    new Request(`http://hearth.local${fill(route.path)}`, {
       method: route.method,
       headers,
       body,
@@ -121,13 +112,13 @@ const scopesFor = (moduleId: string, keeper: boolean): string[] => [
 ];
 
 async function blocked(route: AdminRoute, response: Response): Promise<boolean> {
-  if (!MODULES.find(module => module.id === route.module)?.parentsOnly) return response.status === 403;
+  if (!MODULES.find(module => module.id === route.module)?.keepersOnly) return response.status === 403;
   if (response.status !== 404) return false;
   const body = await response.json().catch(() => null);
   return body?.error === 'not_found' && body.message === 'no such module';
 }
 
-describe('the keeper lane reaches every module’s grown-up gate', () => {
+describe('the keeper lane reaches every module’s Keeper gate', () => {
   test('the corpus is real before anything is asserted about it', () => {
     const routes = adminRoutes();
     const modules = new Set(routes.map((route) => route.module));
@@ -143,22 +134,9 @@ describe('the keeper lane reaches every module’s grown-up gate', () => {
     expect(strays.map((route) => `${route.path} → ${route.scope}`)).toEqual([]);
   });
 
-  /**
-   * BURROW KOIN IS PHONE ONLY (Alex, 2026-11-22: "No, phone only"; the same nine routes and the same words as
-   * KOIN_PHONE_ONLY in test/agent-reach.test.ts): what a task pays, who earns, a gift or a take by hand, setting a
-   * PIN, the shop's price list and a parent's yes or no are closed to every agent token, a parent's own included.
-   * A deliberate exception he made to the 2026-09-06 directive this file sweeps; a parent reaches each on a phone.
-   */
+  /** Setting a wall PIN is phone only: closed to every agent token, a Keeper's own included. */
   const HUMAN_ONLY = [
     'POST /api/m/tasks/people/:id/pin → 403',
-    'PUT /api/m/tasks/koin/pay/:task_id → 403',
-    'PUT /api/m/tasks/koin/people/:id → 403',
-    'POST /api/m/tasks/koin/hand → 403',
-    'POST /api/m/tasks/koin/items → 403',
-    'PATCH /api/m/tasks/koin/items/:id → 403',
-    'POST /api/m/tasks/koin/items/:id/archive → 403',
-    'POST /api/m/tasks/koin/requests/:seq/yes → 403',
-    'POST /api/m/tasks/koin/requests/:seq/no → 403',
     // Private pair data requires the actual user's session, even for a bound Keeper.
     'GET /api/m/map/together → 403',
     'GET /api/m/map/together/:section → 403',
@@ -168,7 +146,7 @@ describe('the keeper lane reaches every module’s grown-up gate', () => {
     'POST /api/m/map/together/:section → 403',
   ];
 
-  test('a Keeper-bound token reaches every admin route except private household and Koin phone-only routes', async () => {
+  test('a Keeper-bound token reaches every admin route except private household and phone-only routes', async () => {
     const app = freshApp();
     const routes = adminRoutes();
     expect(routes.length).toBeGreaterThanOrEqual(20);
@@ -207,8 +185,6 @@ describe('the keeper lane reaches every module’s grown-up gate', () => {
     expect(routes.length).toBeGreaterThanOrEqual(20);
 
     const allowed = scopesForUser(app.db, getUser(app.db, userId('Nora'))!);
-    expect(allowed.some(scope => scope.startsWith('cycle:'))).toBe(false);
-    expect(() => mintToken(app.db, 'refused private grant', ['cycle:read'], userId('Nora'))).toThrow();
     const tokens = new Map<string, string>();
     for (const module of MODULES) {
       // Keep every route in the sweep, including modules with no member scope.
@@ -244,8 +220,7 @@ describe('the keeper lane reaches every module’s grown-up gate', () => {
       );
     }
 
-    // Every lane works first except the explicitly refused Phase 1 Anki open,
-    // so later refusals still prove demotion instead of a broken fixture.
+    // Every lane works first, so later refusals still prove demotion instead of a broken fixture.
     const beforeRefused: string[] = [];
     for (const route of routes) {
       const response = await call(app, route, tokens.get(route.module)!);

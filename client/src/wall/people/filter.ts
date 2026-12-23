@@ -7,7 +7,7 @@
  *
  * An event shows for a person when it wears their face, or when it names no
  * one and so wears the whole family's mark. A work event wears its person's
- * face (ISC-16), so it shows on that person's week and not on a child's.
+ * face (ISC-16), so it shows on that person's week and not on another's.
  */
 import type { EventFaces } from './match.ts';
 

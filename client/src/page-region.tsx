@@ -402,7 +402,7 @@ function keepRestoring(visit: Visit, node: HTMLElement): void {
 
 // ── the page change's entry (§9; PAGE_CHANGE is Alex's pick) ───────────────────────────────────────────────────
 
-/** The still pages (§9.3): a typing run and a Zone countdown mark their root `[data-no-page-motion]`. A visit's entry is
+/** The still pages (§9.3): a page that must not move marks its root `[data-no-page-motion]`. A visit's entry is
  *  decided after its commit, when the page it left is already gone, so the region keeps the last time it held such an
  *  element: Infinity while one is there, otherwise the moment it went. The mutation callback runs in a microtask after
  *  the commit's DOM change, so at a visit's commit time the value still describes the page being left. */
@@ -428,19 +428,16 @@ function leftStillPage(visit: Visit): boolean {
   return stillUntil >= visit.commitAt;
 }
 
-/** Paths that never take page motion, leaving or entering (ISC-57): a review session and every wall page. */
+/** Paths that never take page motion, leaving or entering (ISC-57): every wall page. */
 export function motionExcludedPath(path: string): boolean {
-  return path === '/review'
-    || path === '/prayer/today'
-    || path === '/videos'
-    || path.startsWith('/panel');
+  return path.startsWith('/panel');
 }
 
 /** The `data-enter` value for a move, or null for none (§9.1, §9.3). Pure, so the exclusions are unit-tested with
  *  motion switched on while PAGE_CHANGE stays off. */
 export function entryAttribute(kind: PageChangeKind, move: RegionMove, from: string, to: string, page: {
   readonly reducedMotion: boolean;        // prefers-reduced-motion: reduce (ISC-55)
-  readonly noPageMotion: boolean;         // the document holds [data-no-page-motion] (a typing run, a Zone countdown)
+  readonly noPageMotion: boolean;         // the document holds [data-no-page-motion]
   readonly windowFixed: boolean;          // `.main` holds [data-window-fixed] (the Music mini player, ISC-100)
 }): string | null {
   if (kind === 'off' || !move.motion || page.reducedMotion || page.noPageMotion) return null;
@@ -461,7 +458,7 @@ function startEntry(visit: Visit, node: HTMLElement, kind: PageChangeKind = PAGE
   watchStill(node);
   // A change between two doors leaves one path for another. The same path on both sides is no door change: a query
   // or hash on the door showing, or the first visit after the shell mounts again on the way out of a screen that has
-  // none (a review, a wall page, the sign-in), whose attach records the new path as the one showing. None plays.
+  // none (a wall page, the sign-in), whose attach records the new path as the one showing. None plays.
   const sameDoor = visit.from === visit.to;
   const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const attribute = sameDoor ? null : entryAttribute(kind, visit.move, visit.from, visit.to, {
@@ -480,7 +477,7 @@ function startEntry(visit: Visit, node: HTMLElement, kind: PageChangeKind = PAGE
     if (entryUndo === finish) entryUndo = null;
   };
   const onEnd = (event: AnimationEvent) => {
-    if (event.target === node.firstElementChild && event.animationName.startsWith('burrow-page-')) finish();
+    if (event.target === node.firstElementChild && event.animationName.startsWith('hearth-page-')) finish();
   };
   node.addEventListener('animationend', onEnd);
   const fallback = setTimeout(finish, motionMs() + 50);
@@ -518,8 +515,8 @@ export function EarlierCopyLine(): JSX.Element | null {
   return (
     <p className="earlier-copy" role="status">
       {copy.why === 'failed'
-        ? `The Burrow can't be reached right now. This is an earlier copy from ${when}.`
-        : `Still checking with the Burrow. This is an earlier copy from ${when}.`}
+        ? `The Hearth can't be reached right now. This is an earlier copy from ${when}.`
+        : `Still checking with the Hearth. This is an earlier copy from ${when}.`}
     </p>
   );
 }

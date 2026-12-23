@@ -1,6 +1,6 @@
 /**
- * The Daily Burrow on the wall (run ISA wall-kit F5, lane F,
- * release Fa; approved mockup beats-3-daily-burrow.html): when the front page
+ * The Daily Hearth on the wall (run ISA wall-kit F5, lane F,
+ * release Fa; approved mockup beats-3-daily-hearth.html): when the front page
  * comes up and goes down (front.ts `frontStep`, on a fake clock), what it says
  * (FrontPageView drawn from made-up panels), and how the shell holds it (the
  * mount, the reload rule, the viewer). The test names match the run ISA's Test
@@ -66,7 +66,7 @@ const event = (id: string, title: string, start: number, minutes = 45): Calendar
   start_date: null, end_date: null, days: [DAY], start_label: clock(at(start)), end_label: clock(at(start + minutes)),
 });
 const calendar = (events: CalendarEvent[], extra: Partial<CalendarDayView> = {}): CalendarDayView => ({
-  date: DAY, events, pill: { kind: 'unknown', label: 'Dad', until: null, until_label: null, text: '' }, synced_at: at(-10).toISOString(), stale: false, feeds: [FEED], ...extra,
+  date: DAY, events, pill: { kind: 'unknown', label: 'Alex', until: null, until_label: null, text: '' }, synced_at: at(-10).toISOString(), stale: false, feeds: [FEED], ...extra,
 });
 const board: TasksBoard = {
   day: DAY, current_part: 'afternoon',
@@ -121,7 +121,7 @@ describe('when it is up', () => {
     expect(shell).toContain('<FrontPage panel={panel} now={now} lost={lost} patActive={pat.active} openPhoto={openMemories} />');
     // Up, it carries its masthead, the date and a lead photograph from this day in an earlier year.
     const html = draw();
-    expect(html).toContain('alt="The Daily Burrow"');
+    expect(html).toContain('alt="The Daily Hearth"');
     expect(text(html)).toContain('Sunday, November 22, 2026');
     expect(html).toContain(`src="${SLIDES[0]!.src}"`);
     expect(text(html)).toContain('Eight Years Ago Today');
@@ -137,16 +137,15 @@ describe('when it is up', () => {
       expect(run(held, after, 299).phase, hold).toBe('board');
       expect(run(held, after, 300).phase, hold).toBe('front');
     }
-    // A door, the memories viewer and Zone Mode's takeover (which moves the wall to FAMILY) all leave home,
+    // A door and the memories viewer leave home,
     // and the shell draws the front page only on home with the viewer closed (asserted in "opens").
-    expect(source('client/src/wall/views/auto-view.ts')).toContain('the wall is on FAMILY');
     const page = source(`${FRONT_DIR}/FrontPage.tsx`);
     expect(page).toContain('const held = useWallHeld();');
     expect(page).toContain('ringing: timers.ringing');
     expect(source(`${FRONT_DIR}/timers-read.ts`)).toContain('ringing: view.alarm || view.missed !== null');
   });
 
-  test('night: inside the night hours the front page never opens; 9 PM to 6 AM until a parent sets them', () => {
+  test('night: inside the night hours the front page never opens; 9 PM to 6 AM until a Keeper sets them', () => {
     expect(REST_DEFAULT).toEqual(SERVER_REST);
     expect(restHours(undefined)).toEqual({ from: '21:00', to: '06:00' });
     expect(restHours({ rest: { from: '25:00', to: '06:00' }, live: [] })).toEqual({ from: '21:00', to: '06:00' });
@@ -155,14 +154,14 @@ describe('when it is up', () => {
     for (const [time, dark] of [['20:59', false], ['21:00', true], ['23:59', true], ['00:00', true], ['05:59', true], ['06:00', false], ['14:30', false]] as const) {
       expect(inNightHours(house(time), rest), time).toBe(dark);
     }
-    // A daytime stretch a parent might set, not over midnight.
+    // A daytime stretch a Keeper might set, not over midnight.
     expect(inNightHours(house('13:00'), { from: '12:30', to: '15:00' })).toBe(true);
     expect(inNightHours(house('15:00'), { from: '12:30', to: '15:00' })).toBe(false);
     // Up when the night begins: it goes down, and stays down all night.
     const up = run(frontStart(T0), T0, 300);
     expect(up.phase).toBe('front');
     expect(run(up, T0 + 300_000, 9 * 3600, { ...NO_HOLDS, night: true }).phase).toBe('board');
-    // The parents' page takes 15-minute steps and never lets the two times meet.
+    // The Keeper's page takes 15-minute steps and never lets the two times meet.
     expect(night.READY).toBe(true);
     expect(night.stepRest({ from: '21:00', to: '06:00' }, 'from', 1)).toEqual({ from: '21:15', to: '06:00' });
     expect(night.stepRest({ from: '05:45', to: '06:00' }, 'from', 1)).toEqual({ from: '06:15', to: '06:00' });
@@ -325,7 +324,7 @@ describe('when it is up', () => {
     }
   });
 
-  test('comes through: Pat waking, a timer ringing or starting, and Zone Mode each take the front page down at once', () => {
+  test('comes through: Pat waking, and a timer ringing or starting each take the front page down at once', () => {
     const up = run(frontStart(T0), T0, 300);
     expect(frontStep(up, { kind: 'tick', at: T0 + 301_000, holds: { ...NO_HOLDS, pat: true } }).phase).toBe('board');
     expect(frontStep(up, { kind: 'tick', at: T0 + 301_000, holds: { ...NO_HOLDS, ringing: true } }).phase).toBe('board');
@@ -334,8 +333,6 @@ describe('when it is up', () => {
     // Pat and a ring are told at once, not at the next second; a new timer id is an arrival.
     expect(page).toContain('}, [patActive, held, timers.ringing]);');
     expect(page).toContain("dispatch({ kind: 'arrival', at: Date.now() })");
-    // Zone Mode's takeover moves the wall to FAMILY, and the shell unmounts the front page off home.
-    expect(source('client/src/wall/views/auto-view.ts')).toContain('the wall is on FAMILY');
     // Pat and the timers' cards are drawn after the front page, over it.
     const shell = source('client/src/wall/WallPage.tsx');
     expect(shell.indexOf('<FrontPage ')).toBeLessThan(shell.indexOf('<PatLayer />'));
@@ -553,7 +550,7 @@ describe('what it says', () => {
     expect(words).toMatch(/4 days until Lake trip/);
     expect(html).toContain('data-front-item="note"');
     // Six rings, each with a name and a count in words; a finished one says so and wears a tick.
-    expect(html.match(/class="wall-front-girl"/g)?.length).toBe(6);
+    expect(html.match(/class="wall-front-doer"/g)?.length).toBe(6);
     expect(words).toContain('All done!');
     expect(html).toContain('data-done="true"');
     expect(html).toContain('wall-front-tick');
@@ -572,7 +569,7 @@ describe('what it says', () => {
     expect(agoWords(2025, NOW)).toBe('a year ago');
     expect(countWords(42)).toBe('forty-two');
     expect(frontIssue(NOW)).toBe('Vol. I · No. 326');
-    // Vol. I is 2026, the year the Burrow began; the volume turns on the house's January 1, never UTC's.
+    // Vol. I is 2026, the year the Hearth began; the volume turns on the house's January 1, never UTC's.
     expect(frontIssue(new Date('2026-01-01T06:00:00Z'))).toBe('Vol. I · No. 1'); // midnight, January 1 2026, in the house
     expect(frontIssue(new Date('2027-06-15T17:00:00Z'))).toBe('Vol. II · No. 166');
     expect(frontIssue(new Date('2028-03-01T18:00:00Z'))).toBe('Vol. III · No. 61'); // a leap year counts February 29

@@ -2,7 +2,7 @@
 
 > [!IMPORTANT]
 > **This hardware is 100% optional.**
-> The Burrow runs on **any computer, laptop, mini PC, NAS, VM, or Docker host** (`bun start` or `docker compose up -d`) and displays on **any iPad, Android tablet, browser, laptop, or monitor** you already own. You do **not** need a Raspberry Pi 5, a 27" touchscreen, or Home Assistant to run The Burrow.
+> The Hearth runs on **any computer, laptop, mini PC, NAS, VM, or Docker host** (`bun start` or `docker compose up -d`) and displays on **any iPad, Android tablet, browser, laptop, or monitor** you already own. You do **not** need a Raspberry Pi 5, a 27" touchscreen, or Home Assistant to run The Hearth.
 
 This guide documents the **optional physical build** that NetworkChuck assembled in Video 577 ("We Beat Skylight Calendar") for viewers who want to replicate the exact 27-inch kitchen wall display and local voice satellite ("Hey Pat").
 
@@ -23,7 +23,7 @@ This guide documents the **optional physical build** that NetworkChuck assembled
 
 In Video 577, the setup is split cleanly into two roles:
 
-1. **The Burrow Server (`:7780`)** — runs anywhere on your home LAN (a Docker host, Proxmox VM, Mac Mini, NAS, or even on the Raspberry Pi 5 itself).
+1. **The Hearth Server (`:7780`)** — runs anywhere on your home LAN (a Docker host, Proxmox VM, Mac Mini, NAS, or even on the Raspberry Pi 5 itself).
 2. **The Kitchen Wall Kiosk (`/panel?voice=1`)** — the Raspberry Pi 5 mounted behind the 27" Waveshare monitor, running full-screen Wayland Chromium and an optional Linux Voice Assistant satellite.
 
 All reference scripts for the Pi 5 and Home Assistant live in [`examples/video-577-pi-and-ha/`](../examples/video-577-pi-and-ha/).
@@ -83,8 +83,8 @@ The kitchen wall runs Chromium natively on Wayland (`--ozone-platform=wayland`) 
   "http://192.168.1.1:7780/panel?voice=1"
 ```
 
-- Why `--disable-features=EncryptedClientHello,UseDnsHttpsSvcb`? Chromium's DNS HTTPS/SVCB and ECH probes can stall or misroute split-horizon local LAN hostnames. Disabling them ensures instant local connections to your Burrow host.
-- Why `--autoplay-policy=no-user-gesture-required`? Lets the wall play timer chimes and looping H.264 Live Photo clips on The Daily Burrow front page immediately after boot without waiting for a finger tap.
+- Why `--disable-features=EncryptedClientHello,UseDnsHttpsSvcb`? Chromium's DNS HTTPS/SVCB and ECH probes can stall or misroute split-horizon local LAN hostnames. Disabling them ensures instant local connections to your Hearth host.
+- Why `--autoplay-policy=no-user-gesture-required`? Lets the wall play timer chimes and looping H.264 Live Photo clips on The Daily Hearth front page immediately after boot without waiting for a finger tap.
 - Why `?voice=1`? Tells the wall UI (`client/src/wall/contract.ts` → `patFeedWanted`) to connect to the local voice satellite WebSocket feed at `ws://127.0.0.1:6055` so the `PAT` dock button reflects live listening/thinking/speaking states.
 
 You can dry-run or run the automated Pi setup script anytime:
@@ -93,7 +93,7 @@ You can dry-run or run the automated Pi setup script anytime:
 # Test the installer without modifying files:
 bash examples/video-577-pi-and-ha/wall/setup-pi.sh --dry-run
 
-# Run on your Raspberry Pi 5 pointing at your Burrow server:
+# Run on your Raspberry Pi 5 pointing at your Hearth server:
 BURROW_WALL_URL="http://192.168.1.1:7780/panel?voice=1" bash examples/video-577-pi-and-ha/wall/setup-pi.sh
 ```
 
@@ -124,12 +124,10 @@ Then add the discovered ESPHome voice satellite in **Home Assistant → Settings
 
 ---
 
-## 7. Home Assistant Webhooks for Pat & Zone Mode
+## 7. Home Assistant Webhooks for Pat
 
-Import [`examples/video-577-pi-and-ha/home-assistant/pat-and-zone-mode.yaml`](../examples/video-577-pi-and-ha/home-assistant/pat-and-zone-mode.yaml) into Home Assistant to connect voice sentences and whole-house chore timers back to The Burrow:
+Import [`examples/video-577-pi-and-ha/home-assistant/pat-voice.yaml`](../examples/video-577-pi-and-ha/home-assistant/pat-voice.yaml) into Home Assistant to connect voice sentences to The Hearth:
 
 - `POST /api/m/grocery/dinner/voice` — *"Hey Pat, tonight's dinner is homemade tacos."*
-- `POST /api/m/calendar/countdowns/voice` — *"Hey Pat, add a countdown for Summer Camp on 2026-07-15."*
-- `POST /api/m/calendar/events/voice` — *"Hey Pat, add Piano Lesson to the family calendar on Friday."* (Displays an instant **Undo** button on the wall screen so anyone can cancel a misheard event without a PIN.)
-- `POST /api/m/tasks/zone-mode/start` — *"Hey Pat, start Zone Mode."* (Uses a parent-bound `tasks:keeper` token with `{"via": "voice"}`, alongside Pat's 3 voice webhook doors above.)
-- `script.zone_mode` — receives `{cue, message, music}` from The Burrow when a chore timer starts, hits halfway, hits two minutes, sounds the buzzer, completes a full sweep, or locks/unlocks house media devices.
+- `POST /api/m/calendar/countdowns/voice` — *"Hey Pat, add a countdown for Summer Vacation on 2026-07-15."*
+- `POST /api/m/calendar/events/voice` — *"Hey Pat, add Dentist to the family calendar on Friday."* (Displays an instant **Undo** button on the wall screen so anyone can cancel a misheard event without a PIN.)

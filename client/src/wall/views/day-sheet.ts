@@ -1,6 +1,6 @@
 /**
  * How the Month page's day card holds its rows with no scroll (run ISA
- * burrow-wall-command-center, ISC-105, ISC-172): the first step of
+ * wall-command-center, ISC-105, ISC-172): the first step of
  * DAY_CARD_STEPS that holds every row, larger type first, then more columns.
  * A day too full even for the last step is split into pages at that step, each
  * the whole rows that fit above the wall's paging button, so every event of

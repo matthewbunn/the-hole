@@ -1,6 +1,5 @@
 import type { DB } from './db.ts';
 import { singleLine } from './lib/text.ts';
-import { calledValue, pronounValue, type Pronoun } from './lib/person-words.ts';
 import { getUser } from './actor.ts';
 import { did, rid, now, sha256, slugify } from './lib/ids.ts';
 import { badRequest, forbidden, notFound, tooMany, unauthorized } from './lib/http.ts';
@@ -48,23 +47,22 @@ const MAX_FAILS_PER_IP = 20;
  * named in its own scope.
  *
  * This is deliberately NOT a `${module.id}:keeper` convention. Registering a
- * module must never, by itself, open a lane through a grown-up gate. Each entry
+ * module must never, by itself, open a lane through a Keeper gate. Each entry
  * is written out by hand — one line, one deliberate act — and gains a human
  * label in `server/admin.ts` beside it.
  */
 export const KEEPER_SCOPES: readonly string[] = [
-  'scriptorium:keeper', // The Remembrall — the deck shelf, drafts, bulk edits.
-  'owlery:keeper', // The Owlery — a child's owl, tended for her.
-  'grocery:keeper', // Groceries — no grown-up routes today; parity.
+  'owlery:keeper', // The Owlery — a person's owl, tended for them.
+  'grocery:keeper', // Groceries — no Keeper routes today; parity.
   'calendar:keeper', // The Calendar — pause, resume, sync a feed.
-  'tasks:keeper', // Tasks — the family lists and their parent controls; never Burrow Koin's gifts, takes, prices or approvals, what a task pays, who earns, the shape of a paying task or a PIN: those are a parent's on a phone.
+  'tasks:keeper', // Tasks: the family lists and their Keeper controls; never a PIN.
   'map:keeper', // The Marauder's Map — the mapping and the spells.
-  'music:keeper', // Music — each person's home speaker, set by a parent.
-  'pensieve:keeper', // Pensieve — who is who in the photos, set by a parent.
+  'music:keeper', // Music — each person's home speaker, set by a Keeper.
+  'pensieve:keeper', // Pensieve — who is who in the photos, set by a Keeper.
 ];
 
-export const PARENTS_ONLY_MODULES: ReadonlySet<string> = new Set();
-// Parents-only always implies family-only, including stale guest grants.
+export const KEEPERS_ONLY_MODULES: ReadonlySet<string> = new Set();
+// Keepers-only always implies family-only, including stale guest grants.
 export const FAMILY_ONLY_MODULES: ReadonlySet<string> = new Set(['music', 'pensieve', 'tasks']);
 
 /** Grants a guest may retain; family-only modules never enter this lane. */
@@ -107,10 +105,6 @@ export type User = {
   blurb: string | null;
   sort: number;
   disabled_at: string | null;
-  /** Fills the house pronoun slots: her/her by default, him/his for Dad. */
-  pronoun: Pronoun;
-  /** The word the children call this person by (Dad, Mom); render-only, through the name seam. */
-  called: string | null;
 };
 
 export type Actor =
@@ -173,7 +167,7 @@ export function scopesForUser(db: DB, user: User): string[] {
   // token by its person's live scopes — would let a member-bound token keep it
   // through the cap. Both halves close here.
   if (user.role === 'member') {
-    return mintableScopes().filter((scope) => !KEEPER_SCOPES.includes(scope) && !PARENTS_ONLY_MODULES.has(scope.split(':')[0]!));
+    return mintableScopes().filter((scope) => !KEEPER_SCOPES.includes(scope) && !KEEPERS_ONLY_MODULES.has(scope.split(':')[0]!));
   }
   return [
     'core:read',
@@ -189,7 +183,7 @@ export function hasScope(actor: Actor, scope: string): boolean {
 }
 
 /**
- * THE ONE LANE THROUGH A MODULE'S GROWN-UP GATE, AND ITS FOUR LOCKS.
+ * THE ONE LANE THROUGH A MODULE'S KEEPER GATE, AND ITS FOUR LOCKS.
  *
  * This is NOT `isAdmin`, and deliberately does not touch it: an agent token can
  * never be admin, because `*` and `admin` cannot be minted. What this answers
@@ -205,7 +199,7 @@ export function hasScope(actor: Actor, scope: string): boolean {
  *
  * Lock 4 is a live read of the users row rather than anything decided at mint
  * time, so a Keeper who is demoted or disabled takes every lane she opened down
- * with her on the next request — the training-v2 lesson, which cost a hardening
+ * with her on the next request, a lesson that cost a hardening
  * pass when demotion left bound agent tokens alive.
  *
  * It grants nothing beyond the ONE module named in the scope: core admin, the
@@ -250,12 +244,10 @@ export type CreateUserInput = {
   birthday?: string | null;
   blurb?: string | null;
   sort?: number;
-  pronoun?: Pronoun;
-  called?: string | null;
 };
 
 export type UserPatch = Partial<
-  Pick<User, 'name' | 'username' | 'glyph' | 'birthday' | 'blurb' | 'sort' | 'role' | 'pronoun' | 'called'>
+  Pick<User, 'name' | 'username' | 'glyph' | 'birthday' | 'blurb' | 'sort' | 'role'>
 >;
 
 function requiredText(value: unknown, field: string): string {
@@ -331,8 +323,6 @@ export function createUser(
   const birthday = input.birthday === undefined ? null : optionalDate(input.birthday);
   const blurb = input.blurb === undefined ? null : optionalBlurb(input.blurb);
   const sort = input.sort === undefined ? 0 : sortValue(input.sort);
-  const pronoun = input.pronoun === undefined ? 'her' : pronounValue(input.pronoun);
-  const called = calledValue(input.called);
 
   return db.transaction(() => {
     if (
@@ -355,9 +345,9 @@ export function createUser(
     }
     db.query(
       `INSERT INTO users
-         (id, slug, username, name, role, auth_kind, secret_hash, glyph, birthday, blurb, sort, created_at, pronoun, called)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(id, slug, username, name, role, authKind, secretHash, glyph, birthday, blurb, sort, now(), pronoun, called);
+         (id, slug, username, name, role, auth_kind, secret_hash, glyph, birthday, blurb, sort, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(id, slug, username, name, role, authKind, secretHash, glyph, birthday, blurb, sort, now());
     return getUser(db, id)!;
   })();
 }
@@ -377,7 +367,7 @@ export function updateUser(
     throw badRequest('say what should change');
   }
 
-  const allowed = ['name', 'username', 'glyph', 'birthday', 'blurb', 'sort', 'role', 'pronoun', 'called'] as const;
+  const allowed = ['name', 'username', 'glyph', 'birthday', 'blurb', 'sort', 'role'] as const;
   const supplied = Object.keys(patch);
   if (!supplied.length) throw badRequest('say what should change');
   const unknown = supplied.find((key) => !allowed.includes(key as (typeof allowed)[number]));
@@ -393,8 +383,6 @@ export function updateUser(
     else if (key === 'birthday') next.birthday = optionalDate(value);
     else if (key === 'blurb') next.blurb = optionalBlurb(value);
     else if (key === 'sort') next.sort = sortValue(value);
-    else if (key === 'pronoun') next.pronoun = pronounValue(value);
-    else if (key === 'called') next.called = calledValue(value);
     else next.role = roleValue(value);
   }
 
@@ -440,7 +428,7 @@ function readCookie(req: Request, name: string): string | null {
     const [k, ...v] = part.trim().split('=');
     if (k === name) matches.push(v.join('='));
   }
-  if (matches.length > 1) console.warn('Duplicate Burrow session cookie refused.');
+  if (matches.length > 1) console.warn('Duplicate Hearth session cookie refused.');
   const value = matches.length === 1 ? matches[0]! : null;
   reads.set(name, value);
   return value;
@@ -480,7 +468,7 @@ export function sessionIdFor(req: Request): string | null {
  *
  * A person's stamp is a plain digest, a pure function with no salt, of a format version, the kind, the person's
  * id, the real person's id while viewing as someone, the role, and for a guest only her grants (as the scopes they
- * give, sorted). It leaves out a member's and a parent's scopes, which follow from the role and the module list
+ * give, sorted). It leaves out a member's and a Keeper's scopes, which follow from the role and the module list
  * (a deploy that adds a module must not reload every open tab), and every session id, token, cookie, name and look.
  * An agent's stamp names the token row's id and its bound person, never the token. One actor gets one stamp on every
  * route and across a restart.
@@ -822,16 +810,16 @@ export function mintToken(
     }
   }
 
-  // ISC-528. A keeper-by-proxy scope is a lane through a grown-up gate, so it
-  // may only be handed to a token that acts FOR a grown-up. `keeperByProxy`
+  // ISC-528. A keeper-by-proxy scope is a lane through a Keeper gate, so it
+  // may only be handed to a token that acts FOR a Keeper. `keeperByProxy`
   // re-reads the role on every request regardless, which is where the lane is
   // actually enforced — this is the second lock, and it closes a different
   // hazard: without it a token can be ARMED MONTHS EARLY. Minted against a
   // member today, it would wake silently the moment that person is promoted,
   // with nothing in the log or on the desk saying which tokens just came alive.
   // Read live, like the gate: a promotion makes the same mint succeed.
-  if (scopes.some(scope => PARENTS_ONLY_MODULES.has(scope.split(':')[0]!)) && (!bound || bound.role !== 'admin')) {
-    throw badRequest('parents-only scopes need a token bound to an enabled Keeper');
+  if (scopes.some(scope => KEEPERS_ONLY_MODULES.has(scope.split(':')[0]!)) && (!bound || bound.role !== 'admin')) {
+    throw badRequest('Keepers-only scopes need a token bound to an enabled Keeper');
   }
   const keeperAsked = scopes.filter((scope) => KEEPER_SCOPES.includes(scope));
   if (keeperAsked.length && (!bound || bound.role !== 'admin')) {

@@ -3,7 +3,7 @@
  * lead's call of 2026-11-22 15:24).
  *
  * Pat is the house's voice assistant. When someone speaks to her, Home
- * Assistant calls the Burrow with Pat's own token. Her doors are dinner's
+ * Assistant calls the Hearth with Pat's own token. Her doors are dinner's
  * (`POST /api/m/grocery/dinner/voice`), countdowns' (`POST
  * /api/m/calendar/countdowns/voice`) and, later, the calendar's voice add.
  * Every one of them calls `patDoor` first, and it answers yes only when all of
@@ -22,10 +22,9 @@
  * - that token's STORED scopes are exactly `PAT_HOUSE_SCOPES`, no more and no
  *   fewer, so a token minted wider than her doors need opens none of them.
  *
- * A parent's own agent reaches the same controls through the parents' routes
+ * A Keeper's own agent reaches the same controls through the Keepers' routes
  * (the Dinner page's `PUT /dinner/:day`, `POST /countdowns`), so these doors
- * are Pat's alone. Pat's Zone Mode token is a different token, bound to a
- * parent, and nothing here reads or changes it.
+ * are Pat's alone.
  */
 import type { Ctx } from '../module.ts';
 import { getUser } from '../actor.ts';

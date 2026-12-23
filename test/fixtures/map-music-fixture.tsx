@@ -1,5 +1,5 @@
 // Isolated browser fixture. This bundle replaces every consumed API method and
-// refuses fetch; it cannot reach Burrow authentication, Home Assistant or MA.
+// refuses fetch; it cannot reach Hearth authentication, Home Assistant or MA.
 import { createRoot } from 'react-dom/client';
 import { useEffect, useState } from 'react';
 import { api, type MapControls, type MapDevice, type MapMusicItem } from '../../client/src/api.ts';

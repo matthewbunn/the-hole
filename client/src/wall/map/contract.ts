@@ -1,5 +1,5 @@
 /**
- * The wall's new Map (wall run ISA F6; run ISA burrow-wall-map).
+ * The wall's new Map (wall run ISA F6; run ISA wall-map).
  * The seam between the floor canvas (WallMapFloor.tsx) and the view shell
  * (WallMap.tsx), fixed before either is built so the two lanes can work at once.
  *
@@ -34,7 +34,7 @@ export const WALL_MAP_WIPE_MS = 700;
 /** The house's own words; the film's are never drawn (parent ISC-108). */
 export const WALL_MAP_WORDS = {
   cartoucheTop: 'THE FAMILY’S',
-  cartoucheTitle: 'Map of the Burrow',
+  cartoucheTitle: 'Map of the Hearth',
   cartoucheSub: 'drawn by the house itself',
   floor1: 'THE GROUND FLOOR',
   floor2: 'UPSTAIRS',

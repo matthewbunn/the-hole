@@ -1,5 +1,5 @@
 /**
- * Adding an event at the wall, release H2: the Add page and the parents'
+ * Adding an event at the wall, release H2: the Add page and the Keepers'
  * section (run ISA wall-kit F7: ISC-61, ISC-62, ISC-64,
  * ISC-68, ISC-117, ISC-119, ISC-141, ISC-144, ISC-146; approved mockup
  * beats-5-add-event). The rules are pure (flow.ts) and driven here; the
@@ -70,11 +70,11 @@ describe('the four steps, told in words (ISC-61, ISC-119)', () => {
 
 describe('the page reads a save\'s state, never its status (ISC-62, ISC-68, ISC-141)', () => {
   test('a refusal carrying an answer is that answer; a 403 is the PIN; anything else is words', () => {
-    const refused = { status: 409, message: 'x', body: { state: 'not_saved', id: 'family:b0', words: 'Not saved. A parent has not turned on adding events at the wall.' } };
+    const refused = { status: 409, message: 'x', body: { state: 'not_saved', id: 'family:b0', words: 'Not saved. A Keeper has not turned on adding events at the wall.' } };
     expect(failureOf(refused)).toEqual(refused.body);
     expect(failureOf({ status: 403, message: 'open your list with your PIN' })).toEqual({ pin: 'Your PIN timed out. Enter it again.' });
-    expect(failureOf({ status: 403, message: 'only the person who added it, or a parent, can change or remove it' }))
-      .toEqual({ pin: 'Only the person who added it, or a parent, can change or remove it.' });
+    expect(failureOf({ status: 403, message: 'only the person who added it, or a Keeper, can change or remove it' }))
+      .toEqual({ pin: 'Only the person who added it, or a Keeper, can change or remove it.' });
     // A lost answer (no answer at all) is not a no: digest #22, ISA line 3931.
     expect(failureOf(new TypeError('offline'))).toEqual({ lost: true });
     expect(readAnswer({ state: 'maybe', id: 'x', words: 'y' })).toBeNull();
@@ -148,11 +148,11 @@ describe('the screens', () => {
     expect(html).toContain('Change or remove one added here');
     // Restated for H3 (2026-11-22): the new event's card wears the faces its title names, and an empty title
     // the whole family's mark, as the approved mockup's event card does (`evFaces`). That mark is the kit's own
-    // file, served by the Burrow; with no face chosen there is still no photo, and nothing from anywhere else.
+    // file, served by the Hearth; with no face chosen there is still no photo, and nothing from anywhere else.
     expect([...html.matchAll(/<img\b[^>]*\bsrc="([^"]*)"/g)].map((m) => m[1])).toEqual(['/wall/kit/family.svg']);
   });
 
-  test('each person on Who wears the face a parent chose, through the person mark, and her letter when none is chosen', () => {
+  test('each person on Who wears the face a Keeper chose, through the person mark, and her letter when none is chosen', () => {
     const face = '/api/panel/m/pensieve/face/u-cora';
     const people = [
       { id: 'u-cora', name: 'Cora', names: ['Cora'], face },
@@ -186,11 +186,11 @@ describe('the screens', () => {
   });
 
   test('dormant on the joined wall: a house with no wall key draws no Add event from its real panel, and an add, a change and a removal ask Google nothing', async () => {
-    // A parent's switch on, the family feed connected and the fence set, but no wall key: still dormant.
+    // A Keeper's switch on, the family feed connected and the fence set, but no wall key: still dormant.
     const h = wallHouse({ allow: true });
     try {
       process.env.BURROW_WALL_NETS = '192.0.2.0/24';
-      const real = (await (await h.app.fetch(new Request('http://burrow.local/api/panel'), WALL_IP)).json()) as WallPanel;
+      const real = (await (await h.app.fetch(new Request('http://hearth.local/api/panel'), WALL_IP)).json()) as WallPanel;
       expect(Object.keys(real.blocks.calendar ?? {})).not.toContain('adds');
       expect(renderToStaticMarkup(createElement(WallDayDoor, { panel: real, onHome: () => {} }))).not.toContain('Add event');
       // One event the wall added earlier (from another sheet), for the change and the removal to aim at.
@@ -211,7 +211,7 @@ describe('the screens', () => {
     }
   });
 
-  test('the parents\' section is on, reads its state in words, and has the switch and Check now once read', () => {
+  test('the Keepers\' section is on, reads its state in words, and has the switch and Check now once read', () => {
     expect(SECTION_READY).toBe(true);
     expect(renderToStaticMarkup(createElement(CalendarSection, { me: { id: 'u', role: 'admin' } as never, go: () => {} }))).toContain('Adding events at the wall');
     expect(Object.values(WRITER_WORDS).every((words) => words.endsWith('.'))).toBe(true);
@@ -311,9 +311,9 @@ describe('the Add page, driven (fix round of 2026-11-23)', () => {
     }
   });
 
-  test('a refusal with no answer (a 4xx) still says nothing changed: the Burrow said no before writing', () => {
-    expect(failureOf({ status: 404, message: 'no such panel route' })).toEqual({ words: 'The wall could not reach the Burrow. Nothing changed.' });
-    expect(failureOf({ status: 400, message: 'pick a day' })).toEqual({ words: 'The wall could not reach the Burrow. Nothing changed.' });
+  test('a refusal with no answer (a 4xx) still says nothing changed: the Hearth said no before writing', () => {
+    expect(failureOf({ status: 404, message: 'no such panel route' })).toEqual({ words: 'The wall could not reach the Hearth. Nothing changed.' });
+    expect(failureOf({ status: 400, message: 'pick a day' })).toEqual({ words: 'The wall could not reach the Hearth. Nothing changed.' });
     expect(failureOf(new TypeError('offline'))).toEqual({ lost: true });
     expect(failureOf({ status: 500, message: 'x' })).toEqual({ lost: true });
   });
@@ -362,7 +362,7 @@ describe('the Add page, driven (fix round of 2026-11-23)', () => {
       await page.tap('Later ones');
       // The ninth can be picked: it opens Who for its adder's PIN.
       await page.tap('Picnic number 9');
-      expect(page.text()).toContain('Who added it, or a parent?');
+      expect(page.text()).toContain('Who added it, or a Keeper?');
       expect(page.text()).toContain('Picnic number 9');
     } finally {
       await page.done();

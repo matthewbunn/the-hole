@@ -65,7 +65,7 @@ describe('the board on the stage: its controls, its words, and nothing drawn ove
     const page = html([line('lineAAAA1')], true);
     expect(page).toContain('The note was cleared.');
     expect(page).toMatch(/Undo for (10|9) more seconds\./);
-    expect(page).toContain('After that, a parent can bring it back from a phone today.');
+    expect(page).toContain('After that, a Keeper can bring it back from a phone today.');
     expect(page).toContain('data-note-unclear=""');
     expect(page).toMatch(/data-note-undo=""[^]*?bring the note back/);
     expect(undoLeftWords(1_000, 0)).toBe('Undo for 1 more second.');
@@ -161,8 +161,8 @@ describe('the note small on the home board (ISC-52, ISC-56)', () => {
   });
 });
 
-describe('a parent\'s phone: the last cleared note, for a day (ISC-55)', () => {
-  test('the section is a parent\'s page section that reads the note first', () => {
+describe('a Keeper\'s phone: the last cleared note, for a day (ISC-55)', () => {
+  test('the section is a Keeper\'s page section that reads the note first', () => {
     const page = renderToStaticMarkup(createElement(NoteSection, { me: { id: 'u-sam', role: 'admin' } as never, go: () => {} }));
     expect(page).toContain('<h1>The note</h1>');
     expect(page).toContain('Reading the note.');
@@ -180,7 +180,7 @@ describe('a parent\'s phone: the last cleared note, for a day (ISC-55)', () => {
     expect(HUB).toBe(WALL_SETTINGS_PATH);
   });
 
-  test('its routes are a parent\'s and named once', () => {
+  test('its routes are a Keeper\'s and named once', () => {
     const section = source('client/src/screens/wall-settings/NoteSection.tsx');
     expect(section).toContain("const ROUTE = '/api/m/owlery/note';");
     expect(section).toContain('`${ROUTE}/restore`');
@@ -198,7 +198,7 @@ describe('a parent\'s phone: the last cleared note, for a day (ISC-55)', () => {
 
   test('NoteSection disables Bring it back once the restore window has expired', async () => {
     const realFetch = globalThis.fetch;
-    const dom = installTinyDom({ location: { search: '', pathname: '/wall-settings/note', href: 'http://burrow.local/wall-settings/note', hash: '' } });
+    const dom = installTinyDom({ location: { search: '', pathname: '/wall-settings/note', href: 'http://hearth.local/wall-settings/note', hash: '' } });
     freshDocument();
     openAs(STAMP.parent);
     const clearedAt = '2026-11-22T15:00:00.000Z';

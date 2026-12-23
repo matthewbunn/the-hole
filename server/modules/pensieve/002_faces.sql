@@ -1,6 +1,6 @@
 -- FACES (run ISA wall-kit F1, ISC-10 to ISC-19, ISC-103).
 --
--- One row per family member a parent has set something for: the face the
+-- One row per family member a Keeper has set something for: the face the
 -- photo library knows them by, and the names an event's title may call them.
 -- Ids and the listed names only. The face itself stays in the house Immich and
 -- is never stored, exported or committed. Exported as `pensieve/faces.json`.

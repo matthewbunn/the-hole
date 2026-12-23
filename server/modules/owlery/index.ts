@@ -9,8 +9,8 @@ import { badRequest, notFound } from '../../lib/http.ts';
 import { rid } from '../../lib/ids.ts';
 import { getMedia } from '../../media.ts';
 import { exactKeys, fileText, jsonArray, textOrNull } from '../../lib/restore.ts';
-import type { BurrowModule, Ctx, ExportFile, RestorePeople, ViewCtx } from '../../module.ts';
-import { dayKey } from '../scriptorium/day.ts';
+import type { HearthModule, Ctx, ExportFile, RestorePeople, ViewCtx } from '../../module.ts';
+import { dayKey } from '../../lib/day.ts';
 import { careFor, feedOwl, preenOwl } from './care.ts';
 import { inkPoints } from './ink.ts';
 import { exportNote, NOTE_ROUTES, notePanelApi, noteView, restoreNote } from './note.ts';
@@ -916,9 +916,9 @@ function relativeDay(iso: string, at: Date): string {
  *
  * The core content-addressed door at `/api/media/:id` promised, in its own
  * comment, "the strictest visibility of every module reference to the shared
- * hash" — and enforced only the School's. A voice letter's `voice_media_id` is
+ * hash" — and enforced it only in part. A voice letter's `voice_media_id` is
  * a media id like any other, so every actor holding `core:read` could listen to
- * any child's recorded letter, guests included, without ever touching this
+ * anybody's recorded letter, guests included, without ever touching this
  * module's routes.
  *
  * The answer is not a second opinion about who may read a letter: it is THE
@@ -1078,9 +1078,6 @@ function chest(db: DB, userId: string, filter: string | null, at: Date) {
   if (filter === 'sent') {
     filterClause = 'AND l.sender = ?';
     filterParams.push(userId);
-  } else if (filter === 'grownups') {
-    // guests: returns no other person's name: sender role predicate only
-    filterClause = "AND EXISTS (SELECT 1 FROM users grownup WHERE grownup.id = l.sender AND grownup.role = 'admin')";
   } else if (filter) {
     filterClause = 'AND l.sender = ?';
     filterParams.push(filter);
@@ -1130,7 +1127,7 @@ function editOwl(
 function mine(ctx: Ctx): string {
   if (ctx.actor.kind === 'user') return ctx.actor.user.id;
   // ISC-532. This took `?user=` at face value, so ANY token holding
-  // `owlery:read` could open ANY child's post. A bound token acts strictly as
+  // `owlery:read` could open ANYBODY's post. A bound token acts strictly as
   // its own person. (Correction, finding H: an earlier version of this comment
   // claimed the module has no Keeper branch — it does, in `readableBy`'s raw
   // role query, which is why `mayHearVoice` runs that clause verbatim. The
@@ -1195,7 +1192,7 @@ function publicPanel(ctx: ViewCtx) {
   return { flights, broadcasts, note: noteView(ctx.db) };
 }
 
-export const owlery: BurrowModule = {
+export const owlery: HearthModule = {
   id: 'owlery',
   title: 'The Owlery',
   nav: { label: 'The Owlery', glyph: '✉', href: '/owlery', order: 40 },
@@ -1337,7 +1334,7 @@ export const owlery: BurrowModule = {
         return { owls: allOwls(ctx.db, at) };
       },
     },
-    // A parent's phone: the note board's last cleared note, brought back for a day (note.ts).
+    // A Keeper's phone: the note board's last cleared note, brought back for a day (note.ts).
     ...NOTE_ROUTES,
   ],
 

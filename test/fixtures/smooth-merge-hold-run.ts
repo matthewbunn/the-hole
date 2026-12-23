@@ -75,13 +75,13 @@ const mutate = () => { queueMicrotask(() => { for (const fn of [...observers.mut
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const held = () => attributes.has('data-settling');
 
-// The network: every answer is the signed-in girl's, stamped as the server stamps it, after `delay[path]` ms.
+// The network: every answer is the signed-in member's, stamped as the server stamps it, after `delay[path]` ms.
 const { STAMP, json, openAs, freshDocument } = await import('./smooth-document.ts');
 const delay = new Map<string, number>();
 let defaultDelay = 2;
 const sent: string[] = [];
 const writes: string[] = [];
-/** fix4: an answer other than the girl's 200 for one path (a failure, a refusal, another person's stamp). */
+/** fix4: an answer other than the member's 200 for one path (a failure, a refusal, another person's stamp). */
 const special = new Map<string, () => Response>();
 (globalThis as any).fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   const path = String(input);
@@ -238,11 +238,11 @@ if (scenario === 'house') {
 } else if (scenario === 'two-reads') {
   attachQuietly();
   delay.set('/api/home', 40);
-  delay.set('/api/m/videos/feed', 140);
-  const v = visit('/videos', [() => api.home(), () => api.videoFeed()]);
+  delay.set('/api/m/grocery/state', 140);
+  const v = visit('/calendar', [() => api.home(), () => api.groceryState()]);
   watchSettled(v);
   await wait(400);
-  result = { log, liftAt: first('-data-settling'), lastAnswerAt: first('answer /api/m/videos/feed'), renderedAt: log.filter((e) => e.what === 'rendered').map((e) => e.at) };
+  result = { log, liftAt: first('-data-settling'), lastAnswerAt: first('answer /api/m/grocery/state'), renderedAt: log.filter((e) => e.what === 'rendered').map((e) => e.at) };
 } else if (scenario === 'no-read') {
   attachQuietly();
   visit('/family', []);
@@ -293,8 +293,8 @@ if (scenario === 'house') {
   delay.set('/api/home', 900);
   visit('/e', [() => api.home()]);
   heldInert = held() && node.inert;
-  delay.set('/api/m/videos/feed', 50);
-  visit('/f', [() => api.videoFeed()]);
+  delay.set('/api/m/grocery/state', 50);
+  visit('/f', [() => api.groceryState()]);
   const heldInertNewer = held() && node.inert;
   await until(() => !held(), 1000);
   ways.replacedByHeld = { heldInert: heldInert && heldInertNewer, after: { held: held(), inert: node.inert } };
@@ -460,8 +460,8 @@ if (scenario === 'house') {
   // the answers render, because the page shows a remembered copy.
   await warmUp();
   delay.set('/api/m/grocery/state', 600);
-  delay.set('/api/m/videos/feed', 600);                // never read before: no copy
-  const { v, handed } = warmVisit('/grocery', [() => api.groceryState()], [() => api.groceryState(), () => api.videoFeed()]);
+  delay.set('/api/people', 600);                       // never read before: no copy
+  const { v, handed } = warmVisit('/grocery', [() => api.groceryState()], [() => api.groceryState(), () => api.people()]);
   const atCommit = { warm: kept.visitWarm(v), held: held(), inert: node.inert };
   const samples = await sample(900);
   result = { handed, atCommit, samples, log, commitAt: first('commit /grocery'), unheldAt: first('-data-settling'),

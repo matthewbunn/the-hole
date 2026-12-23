@@ -1,5 +1,5 @@
 /**
- * The wall's photo card (run ISA burrow-wall-command-center, F1: ISC-22, ISC-23,
+ * The wall's photo card (run ISA wall-command-center, F1: ISC-22, ISC-23,
  * ISC-24): one of the family's own Pensieve photos, its year and how long ago,
  * turning on the Pensieve's own interval, and a designed fallback when there
  * is nothing to show.
@@ -54,7 +54,7 @@ describe('wall photo · empty', () => {
       expect(html).toContain('data-wall-card="photo"');
       expect(html).not.toContain('<img');
       expect(html).toContain('data-photo-fallback');
-      expect(html).toMatch(/The Burrow|photo/i);
+      expect(html).toMatch(/The Hearth|photo/i);
     }
     expect(photoCard({ ...BLOCK, slides: [] }, 0)).toMatchObject({ line: 'No photos from this day yet.' });
   });

@@ -1,15 +1,15 @@
 ---
 type: reference
-title: The Burrow Agent API
+title: The Hearth Agent API
 created: 2026-08-12
 updated: 2026-11-28
 tags:
-  - burrow
+  - hearth
   - api
   - agents
 ---
 
-# The Burrow Agent API
+# The Hearth Agent API
 
 Agents use the same HTTP API the family interface uses. A raw token is shown once
 at mint time, stored only as a hash, and sent in the `Authorization` header:
@@ -20,9 +20,9 @@ curl -H "Authorization: Bearer $BURROW_TOKEN" "$BURROW_URL/api/m/grocery/state"
 
 **Never put a token in a URL.** Examples below assume `BURROW_URL` is set.
 
-Every starter module (`scriptorium`, `owlery`, `grocery`, `calendar`, `music`,
+Every starter module (`owlery`, `grocery`, `calendar`, `music`,
 `pensieve`, `tasks`, `map`) is mounted at `/api/m/<id>`; the house's own routes
-live directly under `/api`. This document lists the routes for the eight starter
+live directly under `/api`. This document lists the routes for the seven starter
 modules, including the human-only and LAN panel doors.
 
 ---
@@ -43,11 +43,11 @@ AS that person:
   `<module>:keeper` scope (`server/auth.ts` → `KEEPER_SCOPES`), and only while
   the bound person is an enabled admin AT THAT INSTANT — re-read from the users
   row on every request, never decided at mint time.
-- **A guest may hold a token, only for her own rooms** (for Pat, the house's
+- **A guest may hold a token, only for its own rooms** (for Pat, the house's
   voice agent). The mint refuses any scope the guest does not hold that day
   (`a guest's token carries only that guest's own rooms, and <scope> is not one`),
   so no keeper scope and no ungranted room. At request time the token is capped by
-  her live grants like any bound token.
+  the guest's live grants like any bound token.
 - Every mutation is audited as `agent:<token-id>` with the bound person in
   `meta.user`. The audit names the AGENT, never the Keeper it acts for.
 
@@ -59,7 +59,6 @@ curl -X POST "$BURROW_URL/api/admin/tokens" \
   -b "$BURROW_KEEPER_COOKIE" \
   --data '{"name":"Butler house","user_id":"user_…","scopes":[
     "core:read","core:write",
-    "scriptorium:read","scriptorium:write",
     "owlery:read","owlery:write",
     "grocery:read","grocery:write",
     "calendar:read","calendar:write",
@@ -73,8 +72,8 @@ The response carries `{"token":"bt_…"}` once. `GET /api/admin/tokens` lists
 names, scopes, bindings and use timestamps without secrets;
 `POST /api/admin/tokens/:id/revoke` kills one.
 
-A token that should pass one module's grown-up gate also carries that module's
-keeper-by-proxy scope — `scriptorium:keeper`, `owlery:keeper`, `grocery:keeper`,
+A token that should pass one module's Keeper gate also carries that module's
+keeper-by-proxy scope — `owlery:keeper`, `grocery:keeper`,
 `calendar:keeper`, `music:keeper`, `pensieve:keeper`, `tasks:keeper`,
 `map:keeper`. Each opens exactly the module it names. A token's requested scopes
 are fixed at mint: add a new module by re-minting the house token, not by
@@ -92,8 +91,8 @@ matches the refusal:
 |--------|-------|
 | `400` | the body is invalid, or the write would change an immutable journal |
 | `401` | the token is unknown or revoked |
-| `403` | scope, binding, a grown-up gate, or a switch that is off |
-| `404` | no such thing — sometimes deliberately, so a sibling's id leaks nothing |
+| `403` | scope, binding, a Keeper gate, or a switch that is off |
+| `404` | no such thing — sometimes deliberately, so somebody else's id leaks nothing |
 | `409` | a state conflict (already approved, or a stale draft revision) |
 | `421` | the Host header is not on the allowlist |
 | `429` | too many failed sign-ins from this identity or address |
@@ -124,61 +123,6 @@ bytes, so re-uploading the same file is idempotent.
 
 ---
 
-## The Remembrall — `/api/m/scriptorium`
-
-Scopes `scriptorium:read` / `scriptorium:write`. The family name is The
-Remembrall; the module id is `scriptorium` everywhere machine-readable, and
-renaming it bricks the database on boot.
-
-`?user=` on the study lanes (`/queue`, `/review`, `/undo`, `/cards/:id/act`,
-`/verses/:noteId/act`, `/prefs`, `/stats`, `/stuck`, `/ladder`,
-`/decks/:slug/study`) may name another person **from a Keeper-bound token**.
-`GET /decks` is the exception: a token always answers for its own person.
-
-**A verse is scheduled; a rung is rendered.** One FSRS schedule per
-(verse, person), plus a `level` saying how hard the next prompt is:
-level 0 is the read-through — the passage whole, nothing asked — then every
-available, unomitted `scr:<verse>` prompt in verse order, then the cloze
-rungs from the fewest blanks to the most, then first letters, then saying the
-whole passage from the reference. The rungs themselves are computed from the
-note's masks on every read and stored nowhere, and a verse never meets a rung
-more than one above the last one that person got right. Inside one sitting a
-verse climbs at most **3 times and is shown at most 6 times**, and **only the
-first graded answer of a family day moves the FSRS schedule** — the later ones
-move the level only. The catechism and `basic_reversed` twins are scheduled per
-CARD and use `/cards/:id/act`.
-
-| Route | Body / query |
-|-------|--------------|
-| `GET /queue` | `?limit` (default 40, cap 200), `?deck`, `?user` |
-| `POST /review` | a verse: `{ note_id, rating: 0–4, duration_ms? }` · a card: `{ card_id, rating: 1–4, duration_ms? }` — one or the other, never both |
-| `POST /undo` | — |
-| `POST /cards/:id/act` | `{ action: suspend\|unsuspend\|bury\|due\|forget\|unleech, days? }` — a verse's card is refused, naming the verse route |
-| `POST /verses/:noteId/act` | `{ action: suspend\|unsuspend\|bury\|due\|forget\|unleech, days? }` |
-| `GET /prefs` · `PATCH /prefs` | `{ desired_retention?, new_per_day?, new_verses_per_day?, max_reviews_per_day?, easy_days?, leech_threshold?, gate_days?, params_id? }` |
-| `GET /stats` · `GET /stuck` · `GET /ladder` · `GET /progress` | `?user` where noted |
-| `GET /decks` · `POST /decks` | `{ name, description? }` |
-| `PATCH /decks/:slug` [admin] | `{ learn_in_order: boolean }`; needs `scriptorium:keeper` for a Keeper-bound token |
-| `POST /decks/:slug/study` | `{ studying?: boolean }` — anything but literal `false` subscribes |
-| `GET /decks/:slug/notes` | `?q` |
-| `POST /preview` | a note shape plus `masks?`, `extras?` |
-| `POST /decks/:slug/notes` | `{ kind?: basic\|basic_reversed\|cloze\|verse, text, prompt?, reference?, tags?, media?, source?, sort? }` |
-| `GET /notes/:id` · `PATCH /notes/:id` · `DELETE /notes/:id` | the patch merges onto the current note |
-| `POST /decks/:slug/members` [admin] | `{ user_id }` |
-| `GET /overview` [admin] · `GET /ai-status` [admin] | — |
-| `GET /passage` [admin] | `?ref=` |
-| `POST /generate-set` [admin] | `{ ref }` (409 if that passage is already a note) |
-| `POST /illustrate` [admin] | `{ prompt, model: nano-banana-2\|gpt-image-2.6-sunburst, raw? }` |
-| `PATCH /draft/:id` [admin] | `{action:'regenerate'}` · `{action:'illustrate', model?, prompt?}` · `{component_id, set_aside?, prompt?, answer?}` · `{user_id, checked}` |
-| `POST /draft/:id/approve` [admin] | `{ user_ids: string[] }`, each already on the `family-verses` shelf |
-| `DELETE /draft/:id` [admin] | drafts only; an approved draft is part of the record |
-| `POST /bulk` [admin] | `{ user, action: forget-deck\|forget-all\|unsuspend-all\|clear-leeches\|unbury-all, deck? }` |
-
-A cloze note needs a `{{c1::…}}` blank; a verse note needs a reference; a basic
-note needs a prompt.
-
----
-
 ## The Owlery — `/api/m/owlery`
 
 Scopes `owlery:read` / `owlery:write`. Delivery is knowable; reading is not.
@@ -189,7 +133,7 @@ carries `opened_at`.
 |-------|--------------|
 | `GET /mailbox` | — |
 | `GET /outbox` | `?to=` |
-| `GET /chest` | `?with=sent\|grownups\|<person id>` |
+| `GET /chest` | `?with=sent\|Keepers\|<person id>` |
 | `GET /letters/:id` | readable by sender, or recipient after delivery |
 | `POST /letters` | `{ audience: <person id>\|"everyone", body_text?, ink_json?, stamps_json?, objects_json?, voice_media_id? + voice_seconds? }` |
 | `POST /letters/:id/open` | addressed letters only — a broadcast never "opens" |
@@ -201,7 +145,7 @@ carries `opened_at`.
 
 A letter needs words, a drawing, or a voice. A voice needs both its media id and
 its length (≤60 s, ≤5 MB, and the media must be `kind: audio`). An owl carries one
-letter at a time; while she is away the next send is refused.
+letter at a time; while the owl is away the next send is refused.
 
 ---
 
@@ -227,7 +171,7 @@ Dinner is one line a day for the whole house. `POST /dinner/voice` is one of Pat
 voice doors and answers only Pat's own named house token (`BURROW_PAT_TOKEN_ID`,
 bound to the guest `BURROW_PAT_USERNAME`, its scopes in `PAT_HOUSE_SCOPES` in
 `server/lib/pat.ts`), from inside `BURROW_WALL_NETS`, never through a public proxy
-(404); either setting unset closes it. A parent's own agent sets dinner with
+(404); either setting unset closes it. A Keeper's own agent sets dinner with
 `PUT /dinner/:day`. The audit row names the day and how it was set, never the dish.
 
 ---
@@ -261,7 +205,7 @@ guest `BURROW_PAT_USERNAME`, its scopes exactly `PAT_HOUSE_SCOPES` in
 `server/lib/pat.ts`), from inside `BURROW_WALL_NETS`, never through the public
 door (404); either setting unset closes it. The add is the wall's own: the
 wall's Google account writes it (the family key stays read-only), only while a
-parent has switched adding on, inside the wall's shared limit of 10 adds an
+Keeper has switched adding on, inside the wall's shared limit of 10 adds an
 hour, and the wall shows it with Undo for 10 seconds.
 
 | Field | |
@@ -279,14 +223,14 @@ it is never stored. `event` is there only when `state` is `saved`.
 |--------|---------|---------------|
 | 200 | `saved` | on the family calendar; `say` starts "Added", and ends "you can tap Undo there" only while the wall offers Undo for that event (not on a retry after its window, nor for an add Google answered too late to have one). A retry of the same key and body answers this again with no second event; a retry whose first answer can no longer be compared says "That one is already on the calendar." |
 | 200 | `not_saved` | Google said a definite no; nothing was added; `say` starts "I couldn't add that". |
-| 200 | `removed` | this key's event was added and then removed (Undo, or a parent) |
+| 200 | `removed` | this key's event was added and then removed (Undo, or a Keeper) |
 | 202 | `not_sure` | the answer from Google was lost; the wall checks with Google for that id. Retry with the same key, or leave it. |
 | 409 | `not_saved` | adding is switched off, the family feed is down, the wall's account is not ready, or the key was already used for another event |
 | 429 | `not_saved` | the hour's 10 adds are used; `reopens_at` says when |
 | 400, 403, 404 | — | the body is wrong (400), the token, the address or the settings are wrong (403), or it came through the public door (404). These carry an `error`, **not** `say`: Home Assistant says its own words. |
 
 An add can take up to 24 seconds when Google is slow (four calls of 6 s), and
-the Burrow allows this route 35 s. **The caller's timeout must be above 35 s**,
+the Hearth allows this route 35 s. **The caller's timeout must be above 35 s**,
 and a call that timed out is retried with the same key.
 
 Undo and the wall's "it is shown" call for a voice add
@@ -318,7 +262,7 @@ mode.
 ## Pensieve — `/api/m/pensieve`
 
 Scopes `pensieve:read` / `pensieve:write`. Serves On-This-Day family photo
-memories, face rings (`pensieve_faces`), and The Daily Burrow front page.
+memories, face rings (`pensieve_faces`), and The Daily Hearth front page.
 
 | Route | Body / query |
 |-------|--------------|
@@ -332,24 +276,22 @@ memories, face rings (`pensieve_faces`), and The Daily Burrow front page.
 
 ## Tasks — `/api/m/tasks`
 
-Tasks is family-only and uses `tasks:read` / `tasks:write`; parent controls also
+Tasks is family-only and uses `tasks:read` / `tasks:write`; Keeper controls also
 require a live Keeper and the bound agent's explicit `tasks:keeper` scope. A
-child's own token reads and marks only their list.
+member's own token reads and marks only their list.
 
 | Route | Purpose |
 |---|---|
-| `GET /today` | Bound person's list; parent may name `?user=` |
-| `GET /keeper?user=`, `GET /record?user=` | Parent's week ahead and two-week record |
-| `POST /tasks`, `PATCH /tasks/:id` | Parent adds or edits a task |
-| `POST /tasks/:id/assign`, `POST /tasks/:id/archive` | Parent assignment and retirement |
+| `GET /today` | Bound person's list; a Keeper may name `?user=` |
+| `GET /keeper?user=`, `GET /record?user=` | Keeper's week ahead and two-week record |
+| `POST /tasks`, `PATCH /tasks/:id` | Keeper adds or edits a task |
+| `POST /tasks/:id/assign`, `POST /tasks/:id/archive` | Keeper assignment and retirement |
 | `POST /marks`, `POST /steps` | Person's own task/step check or undo (`tasks_events`); a Keeper may tick for someone |
-| `POST /send-backs`, `POST /pardons`, `DELETE /pardons` | Parent correction and forgiveness |
-| `POST /people/:id/pin`, `PATCH /people/:id` | Parent PIN and read-aloud setting |
-| `POST /zone-mode/start` | Starts whole-house Zone Mode chore timers (uses a parent-bound `tasks:keeper` token with `{"via": "voice"}` when triggered by voice, alongside Pat's 3 voice webhook doors) |
+| `POST /send-backs`, `POST /pardons`, `DELETE /pardons` | Keeper correction and forgiveness |
+| `POST /people/:id/pin` | Sets a person's wall PIN; a signed-in Keeper only, never a token |
 
 The kitchen wall board is read-only until a short server-side PIN session is
-opened through `X-Burrow-Wall-Session`, held only in page memory. Burrow Koin
-(`tasks_koin`) is an append-only ledger settled inside `mark()` transactions.
+opened through `X-Burrow-Wall-Session`, held only in page memory.
 
 ---
 
@@ -391,7 +333,7 @@ two-floor in-memory sample house in zero-key demo mode.
 
 **The cast verb is the entity's own domain verb** and nothing else:
 `scene.turn_on`, `script.turn_on`, `automation.trigger`. An adults-only spell or
-remote refuses a caller who is not a grown-up. A floor that disagrees with its
+remote refuses a caller who is not a Keeper. A floor that disagrees with its
 room is a 400 naming the room's real floor.
 
 ---
@@ -407,7 +349,7 @@ and LAN only; requests carrying untrusted reverse-proxy headers (`cf-connecting-
 |-------|-----------------|
 | `POST /api/session` | sign in with `{ username, secret }`; creates a person's cookie |
 | `DELETE /api/session` | end that cookie session |
-| `GET /api/panel` | ambient house panel payload (`tz`, `branding`, and all 8 module blocks) |
+| `GET /api/panel` | ambient house panel payload (`tz`, `branding`, and all 7 module blocks) |
 | `ANY /api/panel/m/grocery/…` | grocery panel API prefix; LAN only |
 | `GET /api/panel/m/calendar/month?month=YYYY-MM` | the kitchen wall's whole month; LAN only, writes nothing |
 | `GET /api/panel/m/calendar/week?from=YYYY-MM-DD` | the kitchen wall's Week page: seven days from `from`; LAN only, writes nothing |
@@ -425,7 +367,7 @@ and LAN only; requests carrying untrusted reverse-proxy headers (`cf-connecting-
 Core administration — people, passwords, lockouts, sessions, impersonation, the
 token mint itself, and the audit log — is behind `isAdmin`, which no token can
 satisfy. A `<module>:keeper` scope opens exactly the ONE module it names and
-nothing else. Agents log and read; grown-ups steer.
+nothing else. Agents log and read; Keepers steer.
 
 These need a signed-in Keeper's cookie, not a bearer token:
 
@@ -442,8 +384,6 @@ These need a signed-in Keeper's cookie, not a bearer token:
 | `PUT /api/admin/people/:id/grants` | `{ grants }`; change guest module access |
 | `POST /api/admin/people/:id/disable` | disable a person |
 | `POST /api/admin/people/:id/enable` | enable a person |
-| `GET /api/admin/illuminator` | image usage and daily cap |
-| `PATCH /api/admin/illuminator` | `{ image_daily_cap }`; set the image cap |
 | `GET /api/admin/sessions` | active sessions |
 | `DELETE /api/admin/sessions/:id` | end a session |
 | `POST /api/admin/impersonate/:userId` | act as that person through the Keeper's cookie |

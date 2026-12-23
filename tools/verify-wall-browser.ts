@@ -256,7 +256,7 @@ async function main() {
     if (build.exitCode !== 0) throw new Error('bun run build failed');
   }
 
-  const tmp = mkdtempSync(join(tmpdir(), 'burrow-wall-browser-'));
+  const tmp = mkdtempSync(join(tmpdir(), 'hearth-wall-browser-'));
   let tempServer: { url: string; stop: () => void } | null = null;
   let chromeProc: ReturnType<typeof Bun.spawn> | null = null;
 
@@ -301,12 +301,12 @@ async function main() {
     if (homeCheck.scrollWidth !== 1920 || homeCheck.scrollHeight !== 1080) {
       throw new Error(`Expected 1920x1080 no-scroll wall stage, got ${homeCheck.scrollWidth}x${homeCheck.scrollHeight}`);
     }
-    for (const requiredCard of ['today', 'tasks', 'music', 'photo', 'verse', 'dock']) {
+    for (const requiredCard of ['today', 'tasks', 'music', 'photo', 'house', 'dock']) {
       if (!homeCheck.cards.includes(requiredCard)) {
         throw new Error(`Missing home board card [data-wall-card="${requiredCard}"]. Found: ${homeCheck.cards.join(', ')}`);
       }
     }
-    for (const requiredPlace of ['dinner', 'note', 'koin', 'countdown', 'weather', 'timer']) {
+    for (const requiredPlace of ['dinner', 'note', 'countdown', 'weather', 'timer']) {
       if (!homeCheck.places.includes(requiredPlace)) {
         throw new Error(`Missing home board place [data-place="${requiredPlace}"]. Found: ${homeCheck.places.join(', ')}`);
       }
@@ -368,8 +368,8 @@ async function main() {
       })()`);
       await Bun.sleep(600);
       await cdp.eval(`(() => {
-        const personBtn = Array.from(document.querySelectorAll('button')).find(b => /Maya/i.test(b.textContent || '') || /Maya/i.test(b.getAttribute('aria-label') || ''));
-        if (!personBtn) throw new Error('FAMILY person button (Maya) not found to open PIN pad');
+        const personBtn = Array.from(document.querySelectorAll('button')).find(b => /Alex/i.test(b.textContent || '') || /Alex/i.test(b.getAttribute('aria-label') || ''));
+        if (!personBtn) throw new Error('FAMILY person button (Alex) not found to open PIN pad');
         personBtn.click();
       })()`);
       await cdp.waitFor(
@@ -385,11 +385,11 @@ async function main() {
         await Bun.sleep(100);
       }
       await cdp.waitFor(
-        `document.querySelector('.tasks-open') !== null && /My Koin/i.test(document.body.innerText)`,
+        `document.querySelector('.tasks-open') !== null`,
         5_000,
       );
       cdp.assertClean('family-pin-1111');
-      console.log('✓ FAMILY view & PIN 1111 task/koin list verified at 1920×1080');
+      console.log('✓ FAMILY view & PIN 1111 task list verified at 1920×1080');
 
       // 4. THE HOUSE (2-floor sample Map)
       await cdp.navigate(`${baseUrl}/panel`, 700);
@@ -460,7 +460,7 @@ async function main() {
       cdp.assertClean('timer-start-sheet');
       console.log('✓ TIMER start sheet & running timer pill/card verified at 1920×1080');
 
-      // 6. The Daily Burrow front page (5 quiet minutes on the home board during daytime hours)
+      // 6. The Daily Hearth front page (5 quiet minutes on the home board during daytime hours)
       const { identifier } = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', {
         source: `(() => {
           const RealDate = Date;
@@ -541,14 +541,14 @@ async function main() {
         8_000,
       );
       await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
-      cdp.assertClean('daily-burrow-front-page');
+      cdp.assertClean('daily-hearth-front-page');
       if (writeScreenshots) {
-        await cdp.screenshot(join(ROOT, 'docs/screenshots/daily-burrow.png'));
+        await cdp.screenshot(join(ROOT, 'docs/screenshots/daily-hearth.png'));
       }
       if (evidenceDir) {
-        await cdp.screenshot(join(evidenceDir, 'daily-burrow-1920x1080.png'));
+        await cdp.screenshot(join(evidenceDir, 'daily-hearth-1920x1080.png'));
       }
-      console.log('✓ The Daily Burrow front page verified at 1920×1080');
+      console.log('✓ The Daily Hearth front page verified at 1920×1080');
 
       // 7. Mobile portal `/` at 390x844
       await cdp.setViewport(390, 844, true);

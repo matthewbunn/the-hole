@@ -18,7 +18,7 @@ async function writePin(db: DB, user: string, pin: unknown, authorize: () => voi
   if (typeof pin !== 'string' || !/^\d{4}$/.test(pin))
     throw badRequest('a PIN is four digits');
   const hash = await Bun.password.hash(pin);
-  // A child PIN can never accidentally acquire a parent's authority.
+  // One person's PIN can never open another's list or a Keeper's desk by accident.
   for (const p of family(db).filter(p => p.id !== user)) {
     const existing = db.query<{
       pin_hash: string;
@@ -88,7 +88,7 @@ export async function openWall(db: DB, user: string, pin: unknown) {
   const token = crypto.randomUUID() + crypto.randomUUID(), parent = getUser(db, by)?.role === 'admin';
   db.transaction(() => {
     db.query('DELETE FROM tasks_wall_sessions WHERE expires_at<=?').run(Date.now());
-    // A known child PIN must not clear a parent's accumulated failed guesses.
+    // A known member's PIN must not clear a Keeper's accumulated failed guesses.
     db.query('DELETE FROM tasks_pin_attempts WHERE user_id=?').run(by);
     db.query('INSERT INTO tasks_wall_sessions(token_hash,user_id,by_person,parent,expires_at) VALUES (?,?,?,?,?)').run(sha256(token), user, by, Number(parent), Date.now() + IDLE_MS);
   }).immediate();

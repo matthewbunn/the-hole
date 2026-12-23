@@ -7,15 +7,15 @@ import { getUser } from '../server/actor.ts';
 import { mintToken } from '../server/auth.ts';
 afterEach(cleanupTasks);
 
-test('a parent demoted while the request body arrives cannot commit a task',async()=>{
+test('a Keeper demoted while the request body arrives cannot commit a task',async()=>{
   const {app}=house(),id=userId('Sam');
   const route=tasks.routes.find(r=>r.method==='POST'&&r.path==='/tasks')!;
   const actor={kind:'user' as const,user:getUser(app.db,id)!,scopes:['*']};
-  await expect(route.handler({db:app.db,actor,req:new Request('http://burrow.local/api/m/tasks/tasks'),url:new URL('http://burrow.local/api/m/tasks/tasks'),ip:'127.0.0.1',params:{},body:async<T>()=>{app.db.query("UPDATE users SET role='member' WHERE id=?").run(id);return {name:'Should be refused'} as T;}})).rejects.toThrow();
+  await expect(route.handler({db:app.db,actor,req:new Request('http://hearth.local/api/m/tasks/tasks'),url:new URL('http://hearth.local/api/m/tasks/tasks'),ip:'127.0.0.1',params:{},body:async<T>()=>{app.db.query("UPDATE users SET role='member' WHERE id=?").run(id);return {name:'Should be refused'} as T;}})).rejects.toThrow();
   expect(app.db.query("SELECT * FROM tasks_tasks WHERE name='Should be refused'").get()).toBeNull();
 });
 
-test('each girl has independent parts and steps; unticks preserve the ledger; send-back and pardon are dated',async()=>{
+test('each member has independent parts and steps; unticks preserve the ledger; send-back and pardon are dated',async()=>{
   const {app,call}=house();
   const add=await call('Sam','/api/m/tasks/tasks','POST',{name:'Practice piano',who:[userId('Nora'),userId('Leo')],parts:5,habit:true,steps:['Scales','Song']});
   expect(add.status).toBe(200);const task=await add.json();
@@ -85,13 +85,13 @@ for(const scenario of [
 });
 
 test('archiving preserves the completed archive-day record and its streak, including the next day',async()=>{
-  const {call}=house(),girl=userId('Nora');
-  const task=await (await call('Sam','/api/m/tasks/tasks','POST',{name:'Read the chapter',who:[girl],habit:true})).json();
+  const {call}=house(),member=userId('Nora');
+  const task=await (await call('Sam','/api/m/tasks/tasks','POST',{name:'Read the chapter',who:[member],habit:true})).json();
   await call('Nora','/api/m/tasks/marks','POST',{task_id:task.id,done:true});
   expect((await call('Sam',`/api/m/tasks/tasks/${task.id}/archive`,'POST')).status).toBe(200);
   for(const today of ['2026-10-24','2026-10-25']){
     setSystemTime(new Date(`${today}T16:00:00Z`));
-    const record=await (await call('Sam',`/api/m/tasks/record?user=${girl}`)).json(),row=record.tasks.find((t:any)=>t.id===task.id);
+    const record=await (await call('Sam',`/api/m/tasks/record?user=${member}`)).json(),row=record.tasks.find((t:any)=>t.id===task.id);
     expect(row.cells.find((c:any)=>c.day==='2026-10-24').state).toBe('done');expect(row.streak).toBe(1);
     const list=await (await call('Nora','/api/m/tasks/today')).json();expect(list.items.some((i:any)=>i.id===task.id)).toBe(false);
   }
@@ -113,14 +113,14 @@ test('big check fills steps, untick preserves evidence, recurring resets and one
 });
 
 test('a completed one-off stays complete across parts and steps edits, on the same day or the next',async()=>{
-  const {call}=house(),girl=userId('Nora');
+  const {call}=house(),member=userId('Nora');
   for(const editSameDay of [false,true]){
-    const task=await (await call('Sam','/api/m/tasks/tasks','POST',{name:'Clean the van',who:[girl],rule:'once',parts:1,steps:['Seats']})).json();
+    const task=await (await call('Sam','/api/m/tasks/tasks','POST',{name:'Clean the van',who:[member],rule:'once',parts:1,steps:['Seats']})).json();
     await call('Nora','/api/m/tasks/marks','POST',{task_id:task.id,part:'morning',done:true});
     if(!editSameDay)setSystemTime(new Date('2026-10-25T16:00:00Z'));
     await call('Sam',`/api/m/tasks/tasks/${task.id}`,'PATCH',{parts:4,steps:['Seats','Floor']});
     if(editSameDay){
-      const record=await (await call('Sam',`/api/m/tasks/record?user=${girl}`)).json();
+      const record=await (await call('Sam',`/api/m/tasks/record?user=${member}`)).json();
       expect(record.tasks.find((t:any)=>t.id===task.id).cells.at(-1).state).toBe('done');
       expect((await call('Nora','/api/m/tasks/marks','POST',{task_id:task.id,part:'morning',done:false})).status).toBe(200);
       const undone=await (await call('Nora','/api/m/tasks/today')).json();expect(undone.items.find((i:any)=>i.id===task.id).done).toBe(false);
@@ -134,14 +134,14 @@ test('a completed one-off stays complete across parts and steps edits, on the sa
 });
 
 test('an unredone send-back breaks the habit at the boundary; pardon and undo change only forgiveness',async()=>{
-  const {app,call}=house(),girl=userId('Nora');
-  const task=await (await call('Sam','/api/m/tasks/tasks','POST',{name:'Read a book',who:[girl],habit:true})).json();
+  const {app,call}=house(),member=userId('Nora');
+  const task=await (await call('Sam','/api/m/tasks/tasks','POST',{name:'Read a book',who:[member],habit:true})).json();
   await call('Nora','/api/m/tasks/marks','POST',{task_id:task.id,done:true});
-  await call('Sam','/api/m/tasks/send-backs','POST',{task_id:task.id,user_id:girl,note:'The last page'});
+  await call('Sam','/api/m/tasks/send-backs','POST',{task_id:task.id,user_id:member,note:'The last page'});
   setSystemTime(new Date('2026-10-25T16:00:00Z'));
   const streak=async()=>{const list=await (await call('Nora','/api/m/tasks/today')).json();return list.items.find((i:any)=>i.id===task.id).streak;};
   expect(await streak()).toBe(0);
-  const b={task_id:task.id,user_id:girl,day:'2026-10-24'};
+  const b={task_id:task.id,user_id:member,day:'2026-10-24'};
   const before=app.db.query('SELECT * FROM tasks_events WHERE task_id=? ORDER BY seq').all(task.id);
   await call('Sam','/api/m/tasks/pardons','POST',b);expect(await streak()).toBe(1);
   await call('Sam','/api/m/tasks/pardons','DELETE',b);expect(await streak()).toBe(0);
@@ -160,11 +160,11 @@ for(const day of ['2026-11-01','2027-03-14'])test(`every part stays tickable at 
   const list=await (await call('Nora','/api/m/tasks/today')).json();expect(list.day).not.toBe(day);expect(list.items.filter((i:any)=>i.id==='task_seed_teeth').every((i:any)=>!i.done)).toBe(true);
 });
 
-test('parents have personal task lists: Helper adds for Alex, Alex and Butler read and tick it with zero Koin and off the wall board',async()=>{
+test('a Keeper has a task list too: Helper adds for Alex, Alex and Butler read and tick it, and the wall board shows it',async()=>{
   const {app,call}=house(),sam=userId('Sam'),alex=userId('Alex');
   const helper=mintToken(app.db,'Helper',['tasks:read','tasks:write','tasks:keeper'],sam).token;
   const butler=mintToken(app.db,'Butler',['tasks:read','tasks:write','tasks:keeper'],alex).token;
-  const bearer=(token:string,path:string,method='GET',body?:unknown)=>app.fetch(new Request(`http://burrow.local${path}`,{method,headers:{host:'burrow.local',authorization:`Bearer ${token}`,'content-type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})}));
+  const bearer=(token:string,path:string,method='GET',body?:unknown)=>app.fetch(new Request(`http://hearth.local${path}`,{method,headers:{host:'hearth.local',authorization:`Bearer ${token}`,'content-type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})}));
   const add=await bearer(helper,'/api/m/tasks/tasks','POST',{name:'Call the plumber',who:[alex],rule:'once',parts:1});
   expect(add.status).toBe(200);
   const created=await add.json();
@@ -177,28 +177,10 @@ test('parents have personal task lists: Helper adds for Alex, Alex and Butler re
   const keeper=await (await call('Alex',`/api/m/tasks/keeper?user=${alex}`)).json();
   expect(keeper.user_id).toBe(alex);
   expect(keeper.today.items.some((i:any)=>i.id===created.id)).toBe(true);
-  // Kitchen wall board keeps only the four kids.
   const board=await (await call('Alex','/api/panel/m/tasks/today')).json();
-  expect(board.lists.map((l:any)=>l.id)).not.toContain(alex);
-  expect(board.lists.map((l:any)=>l.id)).not.toContain(sam);
-  // Alex ticks it off; parents never earn Koin.
+  expect(board.lists.map((l:any)=>l.id)).toContain(alex);
+  expect(board.lists.map((l:any)=>l.id)).not.toContain(sam);   // nothing on Sam's list today
   const tick=await call('Alex','/api/m/tasks/marks','POST',{task_id:created.id,user_id:alex,part:'morning',done:true});
   expect(tick.status).toBe(200);
   expect((await tick.json()).items.find((i:any)=>i.id===created.id).done).toBe(true);
-  expect(app.db.query('SELECT * FROM tasks_koin WHERE user_id=?').all(alex)).toEqual([]);
-});
-
-test('a parent can clear task worth with null or 0 on create and edit',async()=>{
-  const {app,call}=house(),nora=userId('Nora');
-  const created=await call('Sam','/api/m/tasks/tasks','POST',{name:'Tidy books',who:[nora],worth:null});
-  expect(created.status).toBe(200);
-  const task=await created.json();
-  expect(app.db.query<{worth:number|null},[string]>('SELECT worth FROM tasks_tasks WHERE id=?').get(task.id)!.worth).toBeNull();
-  expect((await call('Sam',`/api/m/tasks/tasks/${task.id}`,'PATCH',{worth:5})).status).toBe(200);
-  expect(app.db.query<{worth:number|null},[string]>('SELECT worth FROM tasks_tasks WHERE id=?').get(task.id)!.worth).toBe(5);
-  const cleared=await call('Sam',`/api/m/tasks/tasks/${task.id}`,'PATCH',{worth:null});
-  expect(cleared.status).toBe(200);
-  expect(app.db.query<{worth:number|null},[string]>('SELECT worth FROM tasks_tasks WHERE id=?').get(task.id)!.worth).toBeNull();
-  expect((await call('Sam',`/api/m/tasks/tasks/${task.id}`,'PATCH',{worth:0})).status).toBe(200);
-  expect(app.db.query<{worth:number|null},[string]>('SELECT worth FROM tasks_tasks WHERE id=?').get(task.id)!.worth).toBeNull();
 });

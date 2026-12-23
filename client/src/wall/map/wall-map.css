@@ -1,5 +1,5 @@
-/* ═══════════════ THE HOUSE: the family's Map of the Burrow ═══════════════
-   Wall run ISA F6; run ISA burrow-wall-map, lane H (the view shell). The approved
+/* ═══════════════ THE HOUSE: the family's Map of the Hearth ═══════════════
+   Wall run ISA F6; run ISA wall-map, lane H (the view shell). The approved
    mockup's sheet (mockups/previews/wall-map-v1.html) under the wall's own bar,
    made bigger by ISC-18 (Alex, 2026-11-23: "I want the map bigger and the side
    panel needs to be collabsable"): a slim one-row bar, then the sheet 1888x998 at
@@ -481,7 +481,7 @@
 .wall-map-card-ctrl-next { flex: 1; }
 .wall-map-card-close { display: block; margin-top: 16px; }
 
-/* ── the TV remote card (run ISA burrow-wall-map ISC-23): the pad beside Menu, Home, Play / Pause ──
+/* ── the TV remote card (run ISA wall-map ISC-23): the pad beside Menu, Home, Play / Pause ──
    Every key is 64 px or more and keys stand 8 px apart, so no two centres are closer than 72 px.
    The marks are drawn in the ink token; a disabled key is told by its note in words, not by its tone. */
 .wall-remote-body { display: flex; gap: 20px; align-items: flex-start; margin-top: 14px; }

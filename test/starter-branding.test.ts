@@ -22,19 +22,17 @@ function walkFiles(dir: string): string[] {
 describe('ISC-13 configurable house branding and zero hardcoded legacy branding', () => {
   test('readBranding returns defaults from data/family.json and supports custom overrides', async () => {
     expect(readBranding()).toEqual({
-      houseName: 'The Burrow',
-      dailyTitle: 'The Daily Burrow',
-      coinName: 'Burrow Koin',
+      houseName: 'The Hearth',
+      dailyTitle: 'The Daily Hearth',
     });
 
-    const tmp = mkdtempSync(join(tmpdir(), 'burrow-branding-test-'));
+    const tmp = mkdtempSync(join(tmpdir(), 'hearth-branding-test-'));
     const customConfig = join(tmp, 'family.json');
     writeFileSync(
       customConfig,
       JSON.stringify({
         houseName: 'The Oak House',
         dailyTitle: 'The Daily Oak',
-        coinName: 'Oak Koin',
         members: [
           { name: 'Alex', username: 'alex', role: 'admin', glyph: '🧭', sort: 10 },
           { name: 'Maya', username: 'maya', role: 'member', glyph: '🦊', sort: 20 },
@@ -48,20 +46,18 @@ describe('ISC-13 configurable house branding and zero hardcoded legacy branding'
       expect(readBranding()).toEqual({
         houseName: 'The Oak House',
         dailyTitle: 'The Daily Oak',
-        coinName: 'Oak Koin',
       });
 
       const app = createApp(join(tmp, 'test.sqlite'));
       seedUsers(app.db);
       const res = await app.fetch(
-        new Request('http://burrow.local/api/panel', { headers: { host: 'burrow.local' } }),
+        new Request('http://hearth.local/api/panel', { headers: { host: 'hearth.local' } }),
       );
       expect(res.status).toBe(200);
       const body = (await res.json()) as { branding: unknown };
       expect(body.branding).toEqual({
         houseName: 'The Oak House',
         dailyTitle: 'The Daily Oak',
-        coinName: 'Oak Koin',
       });
       app.db.close();
     } finally {
@@ -71,8 +67,8 @@ describe('ISC-13 configurable house branding and zero hardcoded legacy branding'
     }
   });
 
-  test('server/, client/, and shared/ contain zero hardcoded legacy Koin or family strings', () => {
-    const forbidden = new RegExp(['K' + 'eith Koin', 'K' + 'eith Family', 'The K' + 'eiths'].join('|'), 'i');
+  test('server/, client/, and shared/ contain zero hardcoded legacy family strings', () => {
+    const forbidden = new RegExp(['K' + 'eith Family', 'The K' + 'eiths'].join('|'), 'i');
     const hits: string[] = [];
     for (const dir of ['server', 'client', 'shared']) {
       for (const file of walkFiles(join(ROOT, dir))) {

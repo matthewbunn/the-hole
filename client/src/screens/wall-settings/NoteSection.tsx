@@ -1,12 +1,12 @@
 /**
- * The parents' wall settings, the note (run ISA wall-kit F6,
+ * The Keeper's wall settings, the note (run ISA wall-kit F6,
  * ISC-55): lane E's file, one section of /wall-settings (WallSettings.tsx).
  *
- * A parent signed in on a phone sees the note on the wall now and the last
+ * A Keeper signed in on a phone sees the note on the wall now and the last
  * note someone cleared there, and brings that one back for a day after it was
  * cleared. Bringing it back never loses the note it replaces: that note becomes
  * the last cleared one in its place (server/modules/owlery/note.ts). Nothing
- * here is reachable from the wall; the routes are a parent's alone.
+ * here is reachable from the wall; the routes are a Keeper's alone.
  */
 import { useEffect, useState } from 'react';
 import { call, type OwleryNote } from '../../api.ts';

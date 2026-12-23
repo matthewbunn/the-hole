@@ -11,7 +11,7 @@ const PAUSE = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4.5v14H6
 const PLAY = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l12-7z" /></svg>;
 
 /**
- * MUSIC on the home board. Pass 2 (run ISA burrow-wall-command-center F5):
+ * MUSIC on the home board. Pass 2 (run ISA wall-command-center F5):
  * the card reads the speakers itself every 4 s (useWallMusic) and offers back,
  * play or pause, next, everyone's hearted lists and the Rooms sheet, where each
  * room is chosen and its volume set. Until that first read answers it shows

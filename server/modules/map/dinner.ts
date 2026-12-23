@@ -19,7 +19,7 @@ export function dinnerScript(): string | null {
   return entity && /^script\.[a-z0-9_]+$/.test(entity) ? entity : null;
 }
 
-/** The house's dinner script stays parent-only even while its button is dormant. */
+/** The house's dinner script stays Keeper-only even while its button is dormant. */
 export function isDinnerScript(entity: string): boolean {
   return entity === 'script.dinner_call' || entity === dinnerScript();
 }
@@ -47,7 +47,7 @@ async function callDinner(db: DB, actor: string): Promise<DinnerResult> {
       const result = await recent.pending;
       return result.ok ? JUST_CALLED : result;
     }
-    // Reserve before yielding so two parents cannot ring the house concurrently.
+    // Reserve before yielding so two Keepers cannot ring the house concurrently.
     recent.pending = (async (): Promise<DinnerResult> => {
       const command = await house.callService(actor, script, 'script', 'turn_on', { momentary: true });
       if (!command.ok) {
@@ -83,7 +83,7 @@ export const dinnerRoute: Route = {
     const parent = getUser(ctx.db, person);
     if (!parent || parent.disabled_at || parent.role !== 'admin'
       || (ctx.actor.kind === 'agent' && !ctx.actor.scopes.includes('map:keeper'))) {
-      throw forbidden('that one is for grown-ups');
+      throw forbidden('that one is for Keepers');
     }
     const result = await callDinner(ctx.db, actorRef(ctx.actor));
     audit(ctx.db, ctx.actor, 'map.dinner', null, { result: result.result });

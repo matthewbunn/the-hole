@@ -47,7 +47,7 @@ const AT_THE_WALL = '192.0.2.42';
 const AT_THE_STUDIO = '198.51.100.204';
 
 let tmp: string;
-beforeAll(() => { tmp = mkdtempSync(join(tmpdir(), 'burrow-touch-timer-')); });
+beforeAll(() => { tmp = mkdtempSync(join(tmpdir(), 'hearth-touch-timer-')); });
 afterAll(() => { rmSync(tmp, { recursive: true, force: true }); });
 
 function freshApp() {
@@ -79,7 +79,7 @@ describe('switched on on the wall (ISC-16..ISC-20)', () => {
   test('the header draws the Timer control, and the control draws its closed button', () => {
     const now = new Date('2026-11-22T20:30:00Z');
     const header = renderToStaticMarkup(createElement(WallHeader, { now, lost: null, places: wallPlacesOn() }));
-    expect(header).toContain('THE BURROW');
+    expect(header).toContain('THE HEARTH');
     expect(header).toContain('data-place="timer"');
     expect(header).toContain('data-timer-start="button"');
     expect(renderToStaticMarkup(createElement(control.TimerControl, {}))).toContain('data-timer-start="button"');
@@ -89,12 +89,12 @@ describe('switched on on the wall (ISC-16..ISC-20)', () => {
     await withNets(HOUSE_NET, async () => {
       const app = freshApp();
       for (const path of ['/api/panel/m/map/timer-start', '/api/panel/m/map/timer-cancel']) {
-        const inside = await app.fetch(new Request(`http://burrow.local${path}`, {
+        const inside = await app.fetch(new Request(`http://hearth.local${path}`, {
           method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: `req${rid('t').slice(0, 16)}`, seconds: 600, name: null }),
         }), AT_THE_WALL);
         // Without HA/satellite configured in the test process, the live route answers 503 not_set_up.
         expect(inside.status, path).toBe(503);
-        const outside = await app.fetch(new Request(`http://burrow.local${path}`, {
+        const outside = await app.fetch(new Request(`http://hearth.local${path}`, {
           method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: `req${rid('o').slice(0, 16)}`, seconds: 600, name: null }),
         }), AT_THE_STUDIO);
         expect(outside.status, path).toBe(404);
@@ -237,7 +237,7 @@ function rig(over: Partial<door.TimerStartDeps> & { reply?: () => unknown } = {}
   });
   const app = freshApp();
   const call = async (body: unknown, opts: { ip?: string; method?: string; path?: string; headers?: Record<string, string> } = {}) => {
-    const req = new Request('http://burrow.local/api/panel/m/map/timer-start', { method: opts.method ?? 'POST', headers: opts.headers });
+    const req = new Request('http://hearth.local/api/panel/m/map/timer-start', { method: opts.method ?? 'POST', headers: opts.headers });
     const ctx: PanelApiCtx = {
       db: app.db, req, ip: opts.ip ?? AT_THE_WALL, method: opts.method ?? 'POST', subPath: opts.path ?? '/timer-start',
       body: async <T,>() => body as T,
@@ -321,7 +321,7 @@ describe('the wall route: fenced, checked, and one request to the house', () => 
     r.app.db.close();
   });
 
-  test('a child pressing every button starts six inside a minute, then the house is given a moment', async () => {
+  test('somebody pressing every button starts six inside a minute, then the house is given a moment', async () => {
     const r = rig();
     for (let n = 0; n < door.TIMER_BURST; n++) expect((await r.call(ask()))?.status).toBe(200);
     expect(await r.call(ask())).toEqual({ status: 429, json: { ok: false, reason: 'too_many' } });
@@ -478,7 +478,7 @@ describe('start: at most three taps (ISC-95)', () => {
     expect(html.match(/data-timer-start="name"/g)?.length).toBe(10);
     expect(html.match(/data-timer-start="length"/g)?.length).toBe(10);
     expect(html.match(/<img class="wall-kit-picture"/g)?.length).toBe(11);
-    expect(html).toContain('src="/wall/kit/task/school.svg" alt="Schoolwork');
+    expect(html).toContain('src="/wall/kit/task/kitchen.svg" alt="');
     expect(html.match(/data-key="\d"/g)?.length).toBe(10);
     expect(html).toContain('type the minutes first');
     expect(html).toContain('two taps: pick a length and it starts');

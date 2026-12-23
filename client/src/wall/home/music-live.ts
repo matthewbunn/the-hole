@@ -1,7 +1,7 @@
 import type { WallMusicList, WallMusicResult, WallMusicRoom, WallMusicState } from '../../api.ts';
 
 /**
- * The home board's Music card in pass 2 (run ISA burrow-wall-command-center
+ * The home board's Music card in pass 2 (run ISA wall-command-center
  * F5): read from the wall's own music route, every 4 s, so a change on the
  * house speakers shows within 5 (ISC-61). Pure, so it is tested on its own.
  *

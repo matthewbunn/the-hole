@@ -41,12 +41,12 @@
 
   <!-- Main Title -->
   <text x="640" y="190" text-anchor="middle" fill="#FAF3E3" font-family="Georgia, 'Times New Roman', serif" font-size="68" font-weight="bold" letter-spacing="4">
-    THE BURROW
+    THE HEARTH
   </text>
 
   <!-- Subtitle -->
   <text x="640" y="238" text-anchor="middle" fill="#E5C178" font-family="Georgia, 'Times New Roman', serif" font-size="24" letter-spacing="2.5">
-    THE BURROW · Open-Source Family Command Center
+    Open-Source Family Command Center
   </text>
 
   <!-- Gold Divider -->
@@ -88,10 +88,10 @@
       Wall &amp; Family Portal
     </text>
     <text x="24" y="106" fill="#4A3728" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15">
-      Calendar, Chores &amp; Burrow Koin,
+      Calendar, Tasks &amp; Groceries,
     </text>
     <text x="24" y="130" fill="#4A3728" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15">
-      Dinner, Note Pad, Daily Burrow,
+      Dinner, Note Pad, Daily Hearth,
     </text>
     <text x="24" y="154" fill="#4A3728" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15">
       and 2-Floor Marauder&apos;s Map.

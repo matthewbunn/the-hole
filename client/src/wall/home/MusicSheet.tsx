@@ -8,7 +8,7 @@ import {
 import type { WallMusic, WallMusicQuestion } from './useWallMusic.ts';
 
 /**
- * The Rooms sheet over the home board (run ISA burrow-wall-command-center F5:
+ * The Rooms sheet over the home board (run ISA wall-command-center F5:
  * ISC-64 to ISC-67): every speaker in the house with its state in words, a tap
  * to choose it, its volume down and up with no ceiling, and every list anyone
  * in the family has hearted, paged so nothing scrolls. A speaker the house

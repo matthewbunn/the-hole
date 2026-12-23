@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, type SavedTask, type TaskInput, type TaskSendBack, type TasksKeeperPayload, type TasksRecordPayload } from '../api.ts';
-import { saveTaskWithPreference, type TaskOccurrence, type TaskTransport } from '../tasks-client.ts';
+import { saveTask, type TaskOccurrence, type TaskTransport } from '../tasks-client.ts';
 import { TaskEditor } from './TaskEditor.tsx';
-import { TaskParent } from './TaskParent.tsx';
+import { TaskOverview } from './TaskOverview.tsx';
 import { TaskRecord } from './TaskRecord.tsx';
 import '../tasks.css';
 import { DeskMasthead } from '../desk-head.tsx';
-import { ZoneSettingsSection } from './ZoneSettings.tsx';
 import { forgetOpened, initialOpened, openedIdentity, useOpened, type IdentityRecord } from '../navigation.ts';
 import { saysGone } from '../read-failure.ts';
 
@@ -39,7 +38,7 @@ export function TasksKeeperArea({request=api.tasksRequest,initialUser='',onLeave
   const editorAtNow=useRef(editorAt);editorAtNow.current=editorAt;
   const editorReady=editorAt!==null&&(editorAt.task===null||editing?.id===editorAt.task);
   const recordReady=recordOf!==null&&record?.person===recordOf;
-  const view:'parent'|'edit'|'record'=editorReady?'edit':recordReady?'record':'parent';
+  const view:'lists'|'edit'|'record'=editorReady?'edit':recordReady?'record':'lists';
   // The task editor and the two-week record are opened things (CONTRACT §8.1 O21, O22); on the wall they do nothing.
   useOpened<TaskEditorLevel>('tasks-keeper:editor',editorAt,next=>next===null?closeEditor():openEditor(next));
   useOpened<TaskRecordLevel>('tasks-keeper:record',recordOf,next=>next===null?closeRecord():reopenRecord(next));
@@ -95,7 +94,7 @@ export function TasksKeeperArea({request=api.tasksRequest,initialUser='',onLeave
     forgetOpened('tasks-keeper:editor');closeEditor();
   }
   /** Read a person's two weeks; the record opens when it answers, unless a Back or another open came first. Reopened
-   *  (Forward, remount): the level is already in the entry. A failure that says she is gone or not the parent's forgets
+   *  (Forward, remount): the level is already in the entry. A failure that says she is gone or not on the lists forgets
    *  it; any other keeps it with words, and the next tap on her two weeks reads again. */
   function readRecord(person:string,reopened:boolean){
     const ask=++recordAsk.current;
@@ -122,9 +121,9 @@ export function TasksKeeperArea({request=api.tasksRequest,initialUser='',onLeave
   // A save names the task its editor was opened on, and what it does after (the saved copy, closing the editor) lands
   // only while that editor is still the one open: a Back, a Forward or another task opened while it was out is never
   // closed or overwritten by it (fix9).
-  const save=async(input:TaskInput,read:boolean)=>run(async()=>{
+  const save=async(input:TaskInput)=>run(async()=>{
     let at=editorAtNow.current;
-    await writing(()=>saveTaskWithPreference(request,{id:editing?.id,task:input,user:payload!.user_id,read,previousRead:payload!.read_aloud,onSaved:saved=>{if(mounted.current&&at!==null&&sameEditor(editorAtNow.current,at)){at=editorLevel(at.person,saved.id);editorAtNow.current=at;setEditing(saved);setEditorAt(at);}}}));
+    await writing(()=>saveTask(request,{id:editing?.id,task:input,onSaved:saved=>{if(mounted.current&&at!==null&&sameEditor(editorAtNow.current,at)){at=editorLevel(at.person,saved.id);editorAtNow.current=at;setEditing(saved);setEditorAt(at);}}}));
     await load();if(mounted.current&&sameEditor(editorAtNow.current,at))closeEditor();
   });
   const person=payload?.people.find(p=>p.id===payload.user_id);
@@ -133,9 +132,7 @@ export function TasksKeeperArea({request=api.tasksRequest,initialUser='',onLeave
   return <div className="tasks-page">
     {onLeave?<DeskMasthead heading="Tasks" title="Tasks" sub="The Keeper's desk"/>:null}
     {onLeave?<button className="btn tasks-ground-button tasks-back" onClick={onLeave}>‹ Back to list</button>:null}
-    {problem?<p className="tasks-message" role="alert">{problem}</p>:view==='parent'&&(editorAt!==null||recordOf!==null)?<p className="tasks-message" role="status">{editorAt!==null?'Opening the task…':'Opening the two weeks…'}</p>:null}
-    {!payload||!person?<p role="status">Opening the family lists…</p>:view==='edit'?<TaskEditor wall={wall} todayItems={payload.today.items.filter(item=>item.id===editing?.id)} onMark={mark} onSendBack={sendBack} person={person} people={payload.people} saved={editing} readAloud={payload.read_aloud} busy={busy} onSave={save} onBack={closeEditor} onArchive={editing?()=>act(async()=>{const id=editing.id,at=editorAtNow.current;await writing(()=>request(`/tasks/${encodeURIComponent(id)}/archive`,'POST'));await load();if(mounted.current&&sameEditor(editorAtNow.current,at))closeEditor();}):undefined}/>:view==='record'&&record?<TaskRecord record={record.value} person={person} people={payload.people} busy={busy} onBack={closeRecord} onSendBack={sendBack} onPardon={(task_id,day,undo)=>act(async()=>{await writing(()=>request('/pardons',undo?'DELETE':'POST',{task_id,user_id:payload.user_id,day}));await rereadRecord(payload.user_id);await load();})}/>:<TaskParent key={payload.user_id} wall={wall} deskHead={!!onLeave} payload={payload} selectedDay={day} busy={busy} onPick={id=>{setUser(id);closeEditor();closeRecord();}} onDay={setDay} onEdit={saved=>{openEditor(editorLevel(payload.user_id,saved.id));}} onAdd={()=>{openEditor(editorLevel(payload.user_id,null));}} onRecord={()=>act(async()=>{const ask=++recordAsk.current,of=payload.user_id;const value=await request<TasksRecordPayload>(`/record?user=${encodeURIComponent(of)}`);if(mounted.current&&recordAsk.current===ask){closeEditor();setRecord({person:of,value});setRecordOf(of);}})} onSendBack={sendBack} onMark={mark} onPin={pin=>run(async()=>{await writing(()=>request(`/people/${encodeURIComponent(payload.user_id)}/pin`,'POST',{pin}));await load();})} onRead={read_aloud=>act(async()=>{await writing(()=>request(`/people/${encodeURIComponent(payload.user_id)}`,'PATCH',{read_aloud}));await load();})}/>}
-    {/* Kept mounted (hidden) under an open editor or record, so Back finds the list at its full height and its spot (ISC-45). */}
-    {payload?<div hidden={view!=='parent'}><ZoneSettingsSection request={request}/></div>:null}
+    {problem?<p className="tasks-message" role="alert">{problem}</p>:view==='lists'&&(editorAt!==null||recordOf!==null)?<p className="tasks-message" role="status">{editorAt!==null?'Opening the task…':'Opening the two weeks…'}</p>:null}
+    {!payload||!person?<p role="status">Opening the family lists…</p>:view==='edit'?<TaskEditor wall={wall} todayItems={payload.today.items.filter(item=>item.id===editing?.id)} onMark={mark} onSendBack={sendBack} person={person} people={payload.people} saved={editing} busy={busy} onSave={save} onBack={closeEditor} onArchive={editing?()=>act(async()=>{const id=editing.id,at=editorAtNow.current;await writing(()=>request(`/tasks/${encodeURIComponent(id)}/archive`,'POST'));await load();if(mounted.current&&sameEditor(editorAtNow.current,at))closeEditor();}):undefined}/>:view==='record'&&record?<TaskRecord record={record.value} person={person} people={payload.people} busy={busy} onBack={closeRecord} onSendBack={sendBack} onPardon={(task_id,day,undo)=>act(async()=>{await writing(()=>request('/pardons',undo?'DELETE':'POST',{task_id,user_id:payload.user_id,day}));await rereadRecord(payload.user_id);await load();})}/>:<TaskOverview key={payload.user_id} wall={wall} deskHead={!!onLeave} payload={payload} selectedDay={day} busy={busy} onPick={id=>{setUser(id);closeEditor();closeRecord();}} onDay={setDay} onEdit={saved=>{openEditor(editorLevel(payload.user_id,saved.id));}} onAdd={()=>{openEditor(editorLevel(payload.user_id,null));}} onRecord={()=>act(async()=>{const ask=++recordAsk.current,of=payload.user_id;const value=await request<TasksRecordPayload>(`/record?user=${encodeURIComponent(of)}`);if(mounted.current&&recordAsk.current===ask){closeEditor();setRecord({person:of,value});setRecordOf(of);}})} onSendBack={sendBack} onMark={mark} onPin={pin=>run(async()=>{await writing(()=>request(`/people/${encodeURIComponent(payload.user_id)}/pin`,'POST',{pin}));await load();})}/>}
   </div>;
 }

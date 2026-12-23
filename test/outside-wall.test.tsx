@@ -29,7 +29,7 @@ import { TimersShow } from '../client/src/wall/timers/Timers.tsx';
 import { WallViewHost } from '../client/src/wall/views/WallViewHost.tsx';
 import { HeaderWeather } from '../client/src/wall/weather/HeaderWeather.tsx';
 import { ago, box, HOUR, HOUSE, lived, MIN, NOW, outside, tags, values, weather, words, ZONE } from './fixtures/outside.ts';
-import { element } from './fixtures/prayer-session-harness.ts';
+import { element } from './fixtures/mounted.ts';
 import { installTinyDom, type TinyElement } from './fixtures/tiny-dom.ts';
 
 beforeAll(() => { setHouseTimeZone(ZONE); });

@@ -6,8 +6,7 @@ import { TodayCard } from './TodayCard.tsx';
 import { MusicCard } from './MusicCard.tsx';
 import { TasksCard } from './TasksCard.tsx';
 import { PhotoCard } from './PhotoCard.tsx';
-import { VerseCard } from './VerseCard.tsx';
-import { HouseCard, houseCardOn } from './HouseCard.tsx';
+import { HouseCard } from './HouseCard.tsx';
 import '../wall-house.css';
 import { Dock } from './Dock.tsx';
 import { wallPlacesOn, wallPlacesToday, WallPlacesShown, type WallPlaceId } from './places.ts';
@@ -19,12 +18,12 @@ import '../wall-places.css';
 /**
  * The home board: the approved mockup (design/wall-home-mockup.html) carrying
  * the family's live GET /api/panel answer. Header, Today, Music, Tasks, the
- * photo, This week, and the dock, each in the mockup's
+ * photo, the house card, and the dock, each in the mockup's
  * place and size on the 1920 by 1080 stage. Nothing on it scrolls.
  *
  * The board's new places (places.ts, run ISA wall-kit): the
  * weather and the Timer control in the header, the faces and the dinner on
- * Today, the balances and a countdown on Tasks, and the family's note pinned
+ * Today, a countdown on Tasks, and the family's note pinned
  * beside the photo. Each is drawn only while its lane is on, and the dinner
  * only on a day that has one, the faces only once a face is chosen, the
  * countdown only on a day with one to come (wallPlacesToday); the shell names those that are
@@ -77,9 +76,7 @@ export function HomeBoard({
       <TasksCard board={blocks?.tasks} onRing={onRing} countdowns={blocks?.calendar?.countdowns} now={now} places={shown} />
       {shown.includes('note') ? <div className="wall-place" data-place="note"><NoteSlip note={blocks?.owlery?.note} onOpen={() => onNote?.()} /></div> : null}
       <PhotoCard block={blocks?.pensieve} index={turn} onOpen={onMemories} />
-      {houseCardOn(blocks?.map?.care, blocks?.map?.tonight)
-        ? <HouseCard care={blocks?.map?.care} tonight={blocks?.map?.tonight} now={now} reload={reload} />
-        : <VerseCard verse={blocks?.scriptorium?.verse} bread={blocks?.devotions} />}
+      <HouseCard care={blocks?.map?.care} tonight={blocks?.map?.tonight} now={now} reload={reload} />
       <Dock onDoor={onDoor} pat={pat} />
     </div>
     </WallPlacesShown.Provider>

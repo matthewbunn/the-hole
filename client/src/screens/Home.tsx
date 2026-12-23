@@ -3,7 +3,6 @@ import {
   api,
   isRefusal,
   type CalendarDayView,
-  type DevotionFace,
   type FamilyPerson,
   type HomeWidgets,
   type PensieveWidget,
@@ -15,7 +14,6 @@ import {
   doneLine,
   greeting,
   homeDateLine,
-  isYoungReader,
   planDay,
   type DayPlan,
   type HomeItem,
@@ -26,7 +24,6 @@ import { MusicHomeCard } from './Music.tsx';
 import { TasksTodayCard } from './Tasks.tsx';
 import { PensieveHomeRow } from './PensieveHome.tsx';
 import { TogetherDoor } from './together/Door.tsx';
-import { ZoneHome } from './ZoneMode.tsx';
 import { footprint, kept, keptPage, recordFootprint } from '../kept.ts';
 
 type Props = { me: Person; houseName: string; go: (href: string) => void };
@@ -37,7 +34,6 @@ const NOT_SURE = 'Not sure right now';
 export function Home({ me, houseName, go }: Props) {
   const [widgets, setWidgets] = useState<HomeWidgets | null>(() => keptPage(() => api.home())?.value.widgets ?? null);
   const [people, setPeople] = useState<FamilyPerson[]>(() => kept(() => api.people()) ?? []);
-  const [zoneCountdown, setZoneCountdown] = useState<'morning' | 'evening' | 'anytime' | null>(null);
   const [withheld, setWithheld] = useState<ReadonlySet<string>>(() => keptPage(() => api.home())?.withheld ?? NONE);
   const [homeFailed, setHomeFailed] = useState(false);
   const now = new Date();
@@ -59,17 +55,15 @@ export function Home({ me, houseName, go }: Props) {
   }, [me.id, me.role]);
   const held = { calendar: withheld.has('widgets.calendar'), failed: homeFailed };
 
-  const mine = people.find((person) => person.id === me.id);
-  const young = isYoungReader({ role: me.role, birthday: mine?.birthday }, now);
   const birthday = birthdayLine(people, me.id, now);
   const plan = widgets
-    ? planDay({ role: me.role, userId: me.id, widgets, bread: null, school: undefined, now })
+    ? planDay({ role: me.role, widgets })
     : null;
 
   return (
-    <div className={`home${young ? ' home-young' : ''}`} data-home-young={young ? 'true' : 'false'}>
+    <div className="home">
       <div className="home-top touch-only">
-        <p className="home-wordmark">{houseName === 'The Burrow' ? <>The <b>Burrow</b></> : houseName}</p>
+        <p className="home-wordmark">{houseName === 'The Hearth' ? <>The <b>Hearth</b></> : houseName}</p>
       </div>
 
       <header className="home-greet">
@@ -83,7 +77,6 @@ export function Home({ me, houseName, go }: Props) {
       {plan && widgets ? (
         <div className="home-cols">
           <div className="home-left">
-            {widgets.tasks ? <ZoneHome key={me.id} me={me} tasks={widgets.tasks} onGirlCountdown={setZoneCountdown} /> : null}
             <HomeUpNext plan={plan} go={go} />
             <HomeYoursToday plan={plan} go={go} />
             <HomeDoneFold plan={plan} go={go} />
@@ -91,7 +84,7 @@ export function Home({ me, houseName, go }: Props) {
           </div>
           <div className="home-right">
             {widgets.map?.together ? <TogetherDoor go={go} /> : null}
-            {widgets.tasks ? <TasksTodayCard key={me.id} initial={widgets.tasks} phoneTitle="Tasks" hideZones={zoneCountdown} /> : null}
+            {widgets.tasks ? <TasksTodayCard key={me.id} initial={widgets.tasks} phoneTitle="Tasks" /> : null}
             {widgets.music ? (
               <MusicHomeCard initial={widgets.music} go={go} measure={(el) => recordFootprint('today.music', el)} />
             ) : withheld.has('widgets.music') ? (
@@ -228,13 +221,7 @@ export function HomeDoneFold({ plan, go }: { plan: DayPlan; go: (href: string) =
         Done today · {plan.done.length}
       </summary>
       <ul className="home-sheet home-rows">
-        {plan.done.map((item) => item.opens ? (
-          <li key={item.key} data-item={item.key}>
-            <button className="home-row home-row-done home-row-done-link" type="button" data-href={item.href} onClick={() => go(item.href)}>
-              <DoneRowContents item={item} />
-            </button>
-          </li>
-        ) : (
+        {plan.done.map((item) => (
           <li className="home-row home-row-done" key={item.key} data-item={item.key}>
             <DoneRowContents item={item} />
           </li>
@@ -244,7 +231,7 @@ export function HomeDoneFold({ plan, go }: { plan: DayPlan; go: (href: string) =
   );
 }
 
-/** Only for a Keeper, and only when a parent is actually needed. */
+/** Only for a Keeper, and only when a Keeper is actually needed. */
 export function HomeKeepers({ items, go }: { items: HomeItem[]; go: (href: string) => void }) {
   if (items.length === 0) return null;
   return (
@@ -272,14 +259,10 @@ export function HomeHouse({
   held,
 }: {
   calendar: CalendarDayView | null;
-  telly?: unknown;
-  tellyHref?: string;
-  videos?: unknown;
-  videosSeenAt?: string | null;
   go: (href: string) => void;
   now?: Date;
   pensieve?: PensieveWidget;
-  held?: { calendar: boolean; telly?: boolean; failed: boolean };
+  held?: { calendar: boolean; failed: boolean };
 }) {
   const calendarHeld = !calendar && held?.calendar === true;
   if (!calendar && !pensieve && !calendarHeld) return null;
@@ -309,32 +292,5 @@ function HeldValue({ id, className, failed }: { id: string; className: string; f
     <span className={className} aria-busy={failed ? undefined : 'true'} style={{ minHeight: footprint(id) }}>
       {failed ? NOT_SURE : null}
     </span>
-  );
-}
-
-/** A face each; a seal AND the word "read" on whoever has read today. No numbers. */
-export function HomeReadTogether({ faces }: { faces: DevotionFace[] | null }) {
-  if (!faces || faces.length === 0) return null;
-  return (
-    <section className="home-section" aria-labelledby="home-read">
-      <SectionHead id="home-read" title="Read together today" />
-      <div className="home-sheet">
-        <ul className="home-faces">
-          {faces.map((face) => (
-            <li className={`home-face${face.read ? ' is-read' : ''}`} key={face.id}>
-              <span className="home-av" aria-hidden="true">
-                {face.name.slice(0, 1).toLocaleUpperCase()}
-                {face.read ? <Seal /> : null}
-              </span>
-              <span className="home-face-name">{face.name}</span>
-              <span className="home-face-state">
-                {face.read ? 'read' : <span className="home-vh">not yet</span>}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <p className="home-faces-cap"><Seal /> a seal means read today’s reading</p>
-      </div>
-    </section>
   );
 }

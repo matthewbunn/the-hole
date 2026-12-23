@@ -1,9 +1,9 @@
+import { retiredTables } from './lib/retired.ts';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DB } from './db.ts';
 import { badRequest, notFound } from './lib/http.ts';
 import { now } from './lib/ids.ts';
-import { studySwitched } from './modules/scriptorium/study/state.ts';
 
 /**
  * Pictures and sound for cards.
@@ -33,7 +33,7 @@ export type MediaType = { kind: 'image' | 'audio'; mime: string; ext: string };
  * ISC-80 forbids. The magic number is the only thing here that cannot lie.
  *
  * SVG is deliberately absent: it is the one image format that is really a
- * document, it can carry `<script>`, and nobody makes a flashcard out of one.
+ * document, it can carry `<script>`, and nobody needs one here.
  */
 export function classifyMedia(b: Uint8Array): MediaType | null {
   const at = (i: number, ...sig: number[]) => sig.every((v, k) => b[i + k] === v);
@@ -181,59 +181,6 @@ export function referencedMedia(db: DB, mods?: readonly { id: string }[]): strin
       .map(({ name }) => name),
   );
   const ids = new Set<string>();
-  if ((!active || active.has('scriptorium')) && tables.has('notes')) {
-    const rows = db
-      .query<{ media: string | null }, []>('SELECT media FROM notes WHERE media IS NOT NULL')
-      .all();
-    for (const r of rows) {
-      try {
-        const m = JSON.parse(r.media!) as Record<string, { image?: string; audio?: string }>;
-        for (const slot of Object.values(m)) {
-          if (slot?.image) ids.add(slot.image);
-          if (slot?.audio) ids.add(slot.audio);
-        }
-      } catch {
-        /* a malformed row must not take the export down */
-      }
-    }
-  }
-  if ((!active || active.has('scriptorium')) && tables.has('draft_sets')) {
-    const drafts = db
-      .query<{ payload: string }, []>('SELECT payload FROM draft_sets')
-      .all();
-    for (const draft of drafts) {
-      try {
-        const payload = JSON.parse(draft.payload) as {
-          illustration_media_id?: unknown;
-        };
-        if (
-          typeof payload.illustration_media_id === 'string' &&
-          payload.illustration_media_id
-        ) {
-          ids.add(payload.illustration_media_id);
-        }
-      } catch {
-        /* a malformed draft must not take the rest of the export down */
-      }
-    }
-  }
-  // The second card store's pictures and recordings (ISC-48), from
-  // its own list of what each note names. Read only once the switch marker
-  // exists, like the rest of that store, so the export before it is unchanged.
-  if ((!active || active.has('scriptorium')) && tables.has('scriptorium_note_media') && studySwitched(db)) {
-    const rows = db
-      .query<{ media_id: string }, []>('SELECT DISTINCT media_id FROM scriptorium_note_media')
-      .all();
-    for (const r of rows) ids.add(r.media_id);
-  }
-  if ((!active || active.has('school')) && tables.has('school_narrations')) {
-    const narrations = db
-      .query<{ media_id: string }, []>(
-        'SELECT media_id FROM school_narrations WHERE media_id IS NOT NULL',
-      )
-      .all();
-    for (const narration of narrations) ids.add(narration.media_id);
-  }
   if ((!active || active.has('owlery')) && tables.has('owlery_letters')) {
     const letters = db
       .query<{ voice_media_id: string }, []>(
@@ -241,6 +188,21 @@ export function referencedMedia(db: DB, mods?: readonly { id: string }[]): strin
       )
       .all();
     for (const letter of letters) ids.add(letter.voice_media_id);
+  }
+  // Without a module list the question is "may these bytes go?", so what a part that is gone still names counts too.
+  if (!active) for (const id of retiredMedia(db)) ids.add(id);
+  return [...ids];
+}
+
+/** Media ids named anywhere in a table that no module of this Hearth makes: rows an older one left behind. */
+export function retiredMedia(db: DB): string[] {
+  const ids = new Set<string>();
+  for (const table of retiredTables(db)) {
+    for (const row of db.query<Record<string, unknown>, []>(`SELECT * FROM "${table}"`).iterate()) {
+      for (const value of Object.values(row)) {
+        if (typeof value === 'string') for (const [id] of value.matchAll(/\b[0-9a-f]{64}\b/g)) ids.add(id);
+      }
+    }
   }
   return [...ids];
 }

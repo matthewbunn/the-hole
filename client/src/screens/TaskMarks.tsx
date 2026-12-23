@@ -6,9 +6,9 @@
  *                    shared/tasks-pictures.ts from what the task stores: a key draws itself, an old glyph
  *                    its key, anything else the painted fallback `any`. A file that fails to load falls back
  *                    to `any` too, and only if that fails as well is nothing drawn: never a glyph.
- *   TaskPersonMark   a person in a gold ring: the face a parent chose (PersonMark), else her letter.
+ *   TaskPersonMark   a person in a gold ring: the face a Keeper chose (PersonMark), else her letter.
  *
- * The picture is the kit's file at the size asked, so a list can hold the youngest girls' pictures at
+ * The picture is the kit's file at the size asked, so a list can hold large pictures at
  * 96 px or more (ISC-74). It asks for its file at low priority, which also keeps a page rendered on the
  * server from preloading every task's picture. No inline style: the tasks screens hold none (tasks-ui).
  */

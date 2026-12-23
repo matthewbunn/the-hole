@@ -11,10 +11,10 @@ export const DEFAULT_ROOM_NAMES: Readonly<Record<string, string>> = {
   'media_player.starter_dining_room': 'Dining Room',
   'media_player.starter_living_room': 'Living Room',
   'media_player.starter_study': 'Study',
-  'media_player.starter_playroom': 'Playroom',
+  'media_player.starter_playroom': 'Den',
   'media_player.starter_primary_bedroom': 'Primary Bedroom',
-  'media_player.starter_kids_room_1': 'Kids Room 1',
-  'media_player.starter_kids_room_2': 'Kids Room 2',
+  'media_player.starter_kids_room_1': 'Bedroom 2',
+  'media_player.starter_kids_room_2': 'Bedroom 3',
 };
 
 function defaultLabelForEntity(entityId: string): string {

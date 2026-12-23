@@ -1,5 +1,5 @@
 /**
- * The wall's memories viewer (run ISA burrow-wall-memories; approved look:
+ * The wall's memories viewer (run ISA wall-memories; approved look:
  * design/wall-memories-mockup.html, Alex 2026-11-22: "Yes, build it").
  *
  * A tap on any Pensieve photo on the wall opens this over the stage: the

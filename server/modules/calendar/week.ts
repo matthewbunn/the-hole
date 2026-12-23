@@ -13,7 +13,7 @@
  * What it may say is bounded by what the wall is already told: each event is
  * the Today block's event (`eventsBetween`, the same builder), place included,
  * as the Today block carries it; feeds, `synced_at`, `stale` and `work_label`
- * are built exactly as the month builds them. Only days the Burrow mirrors are
+ * are built exactly as the month builds them. Only days the Hearth mirrors are
  * asked of the database, as the month does, and a week wholly outside the
  * mirror gets no events at all.
  *
@@ -49,11 +49,11 @@ export type WallCalendarWeek = {
   today: string;
   now: string;
   tz: string;
-  /** The days the Burrow mirrors (30 back, 60 forward): no event outside them is served. */
+  /** The days the Hearth mirrors (30 back, 60 forward): no event outside them is served. */
   kept: { from: string; to: string };
   /** The Today block's events for these days, place included. */
   events: CalendarEvent[];
-  /** The Today block's own words for the work feed's person, e.g. 'Dad'. */
+  /** The Today block's own words for the work feed's person, e.g. 'Alex'. */
   work_label: string;
   synced_at: string | null;
   stale: boolean;

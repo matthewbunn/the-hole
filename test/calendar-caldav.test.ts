@@ -80,7 +80,7 @@ const ICS_CAMP = [
   'UID:camp@nextcloud',
   'DTSTART;VALUE=DATE:20260829',
   'DTEND;VALUE=DATE:20260901',
-  'SUMMARY:Church camp',
+  'SUMMARY:Lake weekend',
   'END:VEVENT',
   'END:VCALENDAR',
 ].join('\r\n');
@@ -180,7 +180,7 @@ function fakeNextcloud(calls: Call[]): void {
 
 let tmp: string;
 beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-caldav-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-caldav-'));
 });
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 beforeEach(() => {
@@ -334,7 +334,7 @@ describe('a feed backed by CalDAV', () => {
 
     const events = eventsBetween(db, '2026-08-29', '2026-09-30');
     expect(events.map((e) => e.title).sort()).toEqual([
-      'Church camp',
+      'Lake weekend',
       'Piano lesson',
       'Piano lesson',
       'Soccer practice, U10',
@@ -343,7 +343,7 @@ describe('a feed backed by CalDAV', () => {
     expect(soccer.days).toEqual(['2026-08-29']);
     expect(soccer.start_label).toBe('1:00 PM');
     expect(soccer.calendar).toEqual({ name: 'family', color: '#2e7d32' });
-    const camp = events.find((e) => e.title === 'Church camp')!;
+    const camp = events.find((e) => e.title === 'Lake weekend')!;
     expect(camp.days).toEqual(['2026-08-29', '2026-08-30', '2026-08-31']);
     db.close();
   });

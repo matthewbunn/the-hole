@@ -18,7 +18,7 @@ export function musicApp() {
   const call = async (path: string, body?: unknown, who = 'nora', status = 200) => {
     const id = app.db.query('SELECT id FROM users WHERE id=?').get(who) ? who : userId(who);
     if (!cookies.has(id)) { const token = `music-fixture-${id}`; app.db.query('INSERT INTO sessions(id,user_id,created_at,expires_at) VALUES(?,?,?,?)').run(sha256(token), id, new Date().toISOString(), '2099-01-01T00:00:00Z'); cookies.set(id, `${COOKIE}=${token}`); }
-    const r = await app.fetch(new Request(`http://burrow.local/api/m/music${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { host: 'burrow.local', origin: 'http://burrow.local', cookie: cookies.get(id)!, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }));
+    const r = await app.fetch(new Request(`http://hearth.local/api/m/music${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { host: 'hearth.local', origin: 'http://hearth.local', cookie: cookies.get(id)!, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }));
     const value = await r.json() as any; expect(r.status, JSON.stringify(value)).toBe(status); return value;
   };
   return { app, call };
@@ -26,10 +26,10 @@ export function musicApp() {
 afterEach(() => configureHomeAssistant(null));
 const item = { id: 'spotify:track:1234567890123456789012', type: 'track', title: 'Fixture song', subtitle: 'Fixture artist', art: null };
 
-test('Music occupies index 4, hearts are private, stable Spotify ids persist, and guests cannot enter', async () => {
+test('Music occupies index 3, hearts are private, stable Spotify ids persist, and guests cannot enter', async () => {
   const { app, call } = musicApp();
   try {
-    expect(MODULES[4]!.id).toBe('music');
+    expect(MODULES[3]!.id).toBe('music');
     expect(await call('/favorites', { item, saved: true })).toMatchObject({ favorites: [item] });
     expect(await call('/favorites', undefined, 'leo')).toEqual({ favorites: [] });
     expect(await call('/favorites', { item, saved: false })).toEqual({ favorites: [] });
@@ -117,7 +117,7 @@ test('bound agents act only as their person and the audit names the mouth withou
   const { app, call } = musicApp();
   try {
     const token = mintToken(app.db, '__music_agent_fixture__', ['music:read', 'music:write'], userId('nora'));
-    const request = (path: string, body?: unknown) => app.fetch(new Request(`http://burrow.local/api/m/music${path}`, { method: body ? 'POST' : 'GET', headers: { host: 'burrow.local', authorization: `Bearer ${token.token}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }));
+    const request = (path: string, body?: unknown) => app.fetch(new Request(`http://hearth.local/api/m/music${path}`, { method: body ? 'POST' : 'GET', headers: { host: 'hearth.local', authorization: `Bearer ${token.token}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }));
     expect((await request('/favorites', { item, saved: true })).status).toBe(200);
     expect((await request(`/favorites?user=${userId('leo')}`)).status).toBe(403);
     expect((await call('/favorites', undefined, 'leo')).favorites).toEqual([]);
@@ -195,7 +195,7 @@ test('grouped takeover checks every member, names all rooms, and enqueue updates
     const group = [f.sonos[0]!, f.sonos[4]!]; for (const id of group) f.states.get(id)!.attributes.group_members = group;
     f.states.get(f.sonos[4]!)!.state = 'playing'; f.states.get(f.sonos[4]!)!.attributes.media_title = 'Outside track';
     const prompt = await call('/play', { room: group[0], item });
-    expect(prompt.question.rooms).toEqual(['Kitchen', 'Playroom']);
+    expect(prompt.question.rooms).toEqual(['Kitchen', 'Den']);
     expect(prompt.question.people[0].name).toBe('someone');
     expect((await call('/play', { room: group[0], item, confirmation: prompt.confirmation })).outcome).toBe('confirmed');
     for (const enqueue of ['next', 'add']) { f.tick(); expect((await call('/play', { room: group[0], item, enqueue })).outcome).toBe('confirmed'); }
@@ -248,12 +248,12 @@ test('all four play types confirm using a changed MA queue and the Sonos track t
   } finally { app.db.close(); f.client.stop(); }
 });
 
-test('all eight rooms are honest, a parent sets the home speaker, last room wins, and durable content round trips', async () => {
+test('all eight rooms are honest, a Keeper sets the home speaker, last room wins, and durable content round trips', async () => {
   const f = houseFixture(); await f.client.start(); configureHomeAssistant(f.client);
   const { app, call } = musicApp(); const second = musicApp();
   try {
     const rooms = await call('/rooms');
-    expect(rooms.rooms.map((r: any) => r.name)).toEqual(['Kitchen', 'Dining Room', 'Living Room', 'Study', 'Playroom', 'Primary Bedroom', 'Kids Room 1', 'Kids Room 2']);
+    expect(rooms.rooms.map((r: any) => r.name)).toEqual(['Kitchen', 'Dining Room', 'Living Room', 'Study', 'Den', 'Primary Bedroom', 'Bedroom 2', 'Bedroom 3']);
     expect(rooms.rooms[6]).toMatchObject({ state: 'Offline', playable: false, player: null });
     await call('/home-speaker', { user_id: userId('nora'), room: f.sonos[0] }, 'nora', 403);
     await call('/home-speaker', { user_id: userId('nora'), room: f.sonos[0] }, 'alex');

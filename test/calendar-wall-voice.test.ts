@@ -48,15 +48,15 @@ function voiceHouse(opts: { allow?: boolean; configured?: boolean } = {}) {
   process.env.BURROW_PAT_TOKEN_ID = patToken.id;
   process.env.BURROW_PAT_USERNAME = PAT_USERNAME;
   const say = (body: unknown, opts2: { bearer?: string; ip?: string; headers?: Record<string, string> } = {}) =>
-    h.app.fetch(new Request('http://burrow.local/api/m/calendar/events/voice', {
+    h.app.fetch(new Request('http://hearth.local/api/m/calendar/events/voice', {
       method: 'POST',
       headers: {
-        host: 'burrow.local', origin: 'http://burrow.local', 'content-type': 'application/json',
+        host: 'hearth.local', origin: 'http://hearth.local', 'content-type': 'application/json',
         authorization: `Bearer ${opts2.bearer ?? patToken.token}`, ...opts2.headers,
       },
       body: JSON.stringify(body),
     }), opts2.ip ?? WALL_IP);
-  const panel = async () => (await (await h.app.fetch(new Request('http://burrow.local/api/panel'), WALL_IP)).json()).blocks.calendar;
+  const panel = async () => (await (await h.app.fetch(new Request('http://hearth.local/api/panel'), WALL_IP)).json()).blocks.calendar;
   const shown = (id: string, ip = WALL_IP) => h.wall('POST', `/wall/events/${encodeURIComponent(id)}/shown`, { ip });
   const undo = (id: string, ip = WALL_IP) => h.wall('POST', `/wall/events/${encodeURIComponent(id)}/undo`, { ip });
   const wallRows = () => h.app.db.query<{ google_id: string; added_by: string; via: string; state: string }, []>('SELECT * FROM calendar_wall_events ORDER BY google_id').all();
@@ -91,12 +91,12 @@ describe('the voice door (ISC-142)', () => {
     expect(rows[0]!.actor).toContain(h.patToken.id);
   });
 
-  test("another guest's token, a parent's keeper token and a girl's token are refused, and nothing is written", async () => {
+  test("another guest's token, a Keeper's keeper token and a member's token are refused, and nothing is written", async () => {
     const h = voiceHouse();
     const visitor = mintToken(h.app.db, 'Visitor helper', [...PAT_HOUSE_SCOPES], h.visitor).token;
     const keeper = mintToken(h.app.db, 'Papa keeper', ['calendar:read', 'calendar:write', 'calendar:keeper'], userId('Alex')).token;
-    const girl = mintToken(h.app.db, 'Girl helper', [...PAT_HOUSE_SCOPES], userId('Nora')).token;
-    for (const bearer of [visitor, keeper, girl]) expect((await h.say(spoken(), { bearer })).status).toBe(403);
+    const member = mintToken(h.app.db, 'Member helper', [...PAT_HOUSE_SCOPES], userId('Nora')).token;
+    for (const bearer of [visitor, keeper, member]) expect((await h.say(spoken(), { bearer })).status).toBe(403);
     expect(h.google.calls).toEqual([]);
     expect(h.wallRows()).toEqual([]);
     expect(h.actors()).toEqual([]);
@@ -125,13 +125,13 @@ describe('the voice door (ISC-142)', () => {
     expect(h.wallRows()).toHaveLength(1);
   });
 
-  test('the parents\' switch off holds for a voice add as for the wall, and Pat says why', async () => {
+  test('the Keepers\' switch off holds for a voice add as for the wall, and Pat says why', async () => {
     const h = voiceHouse({ allow: false });
     const res = await h.say(spoken());
     expect(res.status).toBe(409);
     const body = await res.json();
     expect(body.say).toStartWith("I couldn't add that.");
-    expect(body.say).toContain('A parent has not turned on adding');
+    expect(body.say).toContain('A Keeper has not turned on adding');
     expect(h.google.calls).toEqual([]);
   });
 
@@ -267,7 +267,7 @@ describe('Undo on the wall (ISC-63)', () => {
     expect((await (await h.undo(second.id)).json()).state).toBe('removed');
   });
 
-  test("Undo is only for Pat's voice adds: a wall add, an id not of the wall's shape and Dad's work are refused before Google", async () => {
+  test("Undo is only for Pat's voice adds: a wall add, an id not of the wall's shape and Alex's work are refused before Google", async () => {
     const h = voiceHouse();
     const wall = await (await h.add(picnic(9), { session: h.pin('Nora') })).json();
     const before = h.google.calls.length;
@@ -632,7 +632,7 @@ describe('Undo, the rest of the review (S1, S4, T3, T5, T6, T9, T10)', () => {
     h.app.db.query('UPDATE calendar_wall_setting SET allow_adds = 0').run();
     const res = await h.undo(off.id);
     expect(res.status).toBe(409);
-    expect((await res.json()).words).toBe('A parent has not turned on adding events at the wall.');
+    expect((await res.json()).words).toBe('A Keeper has not turned on adding events at the wall.');
     for (const id of [down.id, phone.id, off.id]) expect(h.mirror(raw(id))).not.toBeNull();
     expect(h.deletes()).toHaveLength(1);
     const undos = h.actors().filter((r) => r.action === 'calendar.wall.undo').map((r) => JSON.parse(r.meta));

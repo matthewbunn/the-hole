@@ -19,7 +19,7 @@ export type TimerNameChoice = {
 export const TIMER_NAME_CHOICES: readonly TimerNameChoice[] = [
   { key: 'dinner', word: 'Dinner', picture: { place: 'mark', name: 'dinner' } },
   { key: 'bath', word: 'Bath', picture: { place: 'task', name: 'bath' } },
-  { key: 'homework', word: 'Homework', picture: { place: 'task', name: 'school' } },
+  { key: 'oven', word: 'Oven', picture: { place: 'task', name: 'kitchen' } },
   { key: 'piano', word: 'Piano', picture: { place: 'task', name: 'piano' } },
   { key: 'reading', word: 'Reading', picture: { place: 'task', name: 'book' } },
   { key: 'bedtime', word: 'Bedtime', picture: { place: 'task', name: 'bed' } },
