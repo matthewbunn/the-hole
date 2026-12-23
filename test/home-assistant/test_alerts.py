@@ -128,21 +128,12 @@ async def tap(hass: HomeAssistant, answer: str) -> None:
     await hass.async_block_till_done(wait_background_tasks=True)
 
 
-async def last_walk(house: House) -> str | None:
-    """Return when the last walk was."""
-    care = await house.ask("GET", "/api/m/map/care")
-    return care["pets"][0]["items"][1]["last_at"]
-
-
 async def walked(house: House, *, ever: bool) -> None:
     """Let Buddy have been out just now, or never, and have eaten."""
     for item in ("fed", "walk"):
         await house.ask("POST", "/api/m/map/care", {"pet": "buddy", "item": item})
-    while not ever:
-        care = await house.ask("GET", "/api/m/map/care")
-        if not (undo_id := care["pets"][0]["items"][1]["undo_id"]):
-            break
-        await house.ask("POST", "/api/m/map/care/undo", {"id": undo_id})
+    if not ever:
+        await house.forget_care("walk")
 
 
 async def test_done(
@@ -166,14 +157,14 @@ async def test_done(
     assert told(sent) == []
 
     await tap(hass, "DONE")
-    done_at = await last_walk(house)
+    done_at = (await house.care("walk"))["last_at"]
     assert done_at is not None
     assert {alert["data"]["tag"] for alert in sent} == {data["tag"]}
     assert told(sent) == [TAKEN_BACK]
 
     # A tap on an alert that was still there when somebody else was done.
     await tap(hass, "DONE")
-    assert await last_walk(house) == done_at
+    assert (await house.care("walk"))["last_at"] == done_at
 
 
 async def test_done_on_the_wall(

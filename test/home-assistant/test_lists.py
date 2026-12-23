@@ -148,12 +148,13 @@ async def test_dinner(hass: HomeAssistant, house: House) -> None:
 @pytest.mark.usefixtures("entry")
 async def test_a_pet(hass: HomeAssistant, house: House) -> None:
     """A button for each thing it needs, and whether it is due."""
+    await house.forget_care("fed")
+    await glance(hass)
     assert hass.states.get("binary_sensor.buddy_fed_due").state == "on"
     assert hass.states.get("sensor.buddy_last_fed").state == "unknown"
 
     await act(hass, "button.press", "button.buddy_fed")
-    care = await house.ask("GET", "/api/m/map/care")
-    fed = care["pets"][0]["items"][0]
+    fed = await house.care("fed")
     assert dt_util.utcnow() - dt_util.parse_datetime(fed["last_at"]) < timedelta(
         seconds=9
     )

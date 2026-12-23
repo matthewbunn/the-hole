@@ -44,6 +44,16 @@ class House:
         """Return what this person signs in with."""
         return {"username": name, "secret": self.passwords[name]}
 
+    async def care(self, need: str) -> dict[str, Any]:
+        """Return how one of Buddy's needs stands."""
+        care = await self.ask("GET", "/api/m/map/care")
+        return next(item for item in care["pets"][0]["items"] if item["id"] == need)
+
+    async def forget_care(self, need: str) -> None:
+        """Take back every time that Buddy got this, as if it had never been."""
+        while undo_id := (await self.care(need))["undo_id"]:
+            await self.ask("POST", "/api/m/map/care/undo", {"id": undo_id})
+
     async def tokens(self) -> list[str]:
         """Return the names of the tokens that still open it."""
         tokens = await self.ask("GET", "/api/admin/tokens")
