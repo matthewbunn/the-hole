@@ -109,8 +109,13 @@ describe('ISC-7, ISC-46, ISC-49 seed starter, pronouns, family.local.json, and s
   });
 
   test('familyConfigPath prefers data/family.local.json when present and gitignore excludes it', () => {
-    const gitignore = readFileSync(join(ROOT, '.gitignore'), 'utf8');
-    expect(gitignore).toContain('data/family.local.json');
+    // The app image does not carry .gitignore (it is listed in .dockerignore), so
+    // the exclusion check only runs where the repo checkout is present — the same
+    // rule for which the auto-updater skips export-not-ignored.test.ts.
+    const gitignorePath = join(ROOT, '.gitignore');
+    if (existsSync(gitignorePath)) {
+      expect(readFileSync(gitignorePath, 'utf8')).toContain('data/family.local.json');
+    }
 
     const localPath = join(ROOT, 'data/family.local.json');
     const hadLocal = existsSync(localPath);
