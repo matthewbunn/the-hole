@@ -2,8 +2,8 @@
  * The moving half of a Live Photo on the server (run ISA
  * wall-kit F5, lane F, release Fb): server/modules/pensieve/motion.ts.
  *
- * ISC-162: for a slide in today's set that is a Live Photo, the Burrow makes one
- * silent H.264 MP4 in the background, once, and keeps it; the Daily Burrow's
+ * ISC-162: for a slide in today's set that is a Live Photo, the Hearth makes one
+ * silent H.264 MP4 in the background, once, and keeps it; the Daily Hearth's
  * `front.live` names exactly the slides whose clip is ready. ISC-113 / ISC-51:
  * the clip is a GET under the panel, only to the wall's own networks, only for
  * today's slides, never through the public door; everything else is the 404 it
@@ -40,11 +40,11 @@ afterEach(async () => {
 });
 
 function isolateEnv(vars: Record<string, string>): void {
-  const saved = Object.entries(process.env).filter(([key]) => key.startsWith('BURROW_'));
+  const saved = Object.entries(process.env).filter(([key]) => key.startsWith('BURROW_') && key !== 'BURROW_FAMILY_CONFIG');
   for (const [key] of saved) delete process.env[key];
   Object.assign(process.env, { BURROW_TZ: ZONE, ...vars });
   cleanups.push(() => {
-    for (const key of Object.keys(process.env)) if (key.startsWith('BURROW_')) delete process.env[key];
+    for (const key of Object.keys(process.env)) if (key.startsWith('BURROW_') && key !== 'BURROW_FAMILY_CONFIG') delete process.env[key];
     for (const [key, value] of saved) process.env[key] = value;
   });
 }
@@ -105,7 +105,7 @@ async function house(opts: { ffmpeg?: string | null; nets?: string | null; immic
   expect((await syncPensieve(app.db)).result).toBe('synced');
   if (opts.immich === false) delete process.env.BURROW_IMMICH_URL;
   const wall = (path: string, ip = HOUSE, init: { method?: string; headers?: Record<string, string> } = {}) =>
-    app.fetch(new Request(`http://burrow.local${path}`, { method: init.method ?? 'GET', headers: { host: 'burrow.local', ...(init.headers ?? {}) } }), ip);
+    app.fetch(new Request(`http://hearth.local${path}`, { method: init.method ?? 'GET', headers: { host: 'hearth.local', ...(init.headers ?? {}) } }), ip);
   const block = async () => (await (await wall('/api/panel')).json()).blocks.pensieve;
   const src = (id: string) => `${WALL}/asset/${id}/preview`;
   const seenPlayback = (id: string) => fake.seen.filter((s) => s.path === `/api/assets/${id}/video/playback`).length;
@@ -351,7 +351,7 @@ describe('ISC-162: a Live Photo in today\'s slides is made once, in the backgrou
     expect((await syncPensieve(app.db)).result).toBe('synced');
     let clock = Date.now() + 30 * 60_000;
     motion.setMotionDepsForTests({ run: fakeFfmpeg().run, now: () => clock });
-    const firstPanel = await (await app.fetch(new Request('http://burrow.local/api/panel', { headers: { host: 'burrow.local' } }), HOUSE)).json();
+    const firstPanel = await (await app.fetch(new Request('http://hearth.local/api/panel', { headers: { host: 'hearth.local' } }), HOUSE)).json();
     const orderedIds = (firstPanel.blocks.pensieve.slides as Array<{ src: string }>)
       .map((s) => /asset\/([0-9a-f-]+)\/preview/.exec(s.src)![1]!);
     expect(orderedIds).toHaveLength(4);
@@ -361,7 +361,7 @@ describe('ISC-162: a Live Photo in today\'s slides is made once, in the backgrou
     writeFileSync(join(motion.clipDir(), 'keep-non-clip.txt'), 'keep');
     motion.setMotionDepsForTests({ run: fakeFfmpeg().run, now: () => clock, maxCacheClips: 3 });
     clock += 11 * 60_000;
-    await app.fetch(new Request('http://burrow.local/api/panel', { headers: { host: 'burrow.local' } }), HOUSE);
+    await app.fetch(new Request('http://hearth.local/api/panel', { headers: { host: 'hearth.local' } }), HOUSE);
     await motion.drainMotionForTests(app.db);
     const kept = readdirSync(motion.clipDir()).filter((n) => n.endsWith('.mp4')).sort();
     expect(kept).toEqual(orderedIds.slice(0, 3).map((id) => `${id}.mp4`).sort());
@@ -595,7 +595,7 @@ describe('ISC-113 and ISC-51: the motion read', () => {
   });
 });
 
-describe('Daily Burrow Live-Photo pool and pre-warm (ISC-1, ISC-2, ISC-3, ISC-4, ISC-8)', () => {
+describe('Daily Hearth Live-Photo pool and pre-warm (ISC-1, ISC-2, ISC-3, ISC-4, ISC-8)', () => {
   async function customHouse(assets: FakeAsset[], opts: { autoSync?: boolean } = {}) {
     const fake = fakeImmich({ key: KEY, assets });
     cleanups.push(fake.stop);
@@ -617,7 +617,7 @@ describe('Daily Burrow Live-Photo pool and pre-warm (ISC-1, ISC-2, ISC-3, ISC-4,
     seedUsers(app.db);
     if (opts.autoSync !== false) expect((await syncPensieve(app.db)).result).toBe('synced');
     const wall = (path: string, ip = HOUSE, init: { method?: string; headers?: Record<string, string> } = {}) =>
-      app.fetch(new Request(`http://burrow.local${path}`, { method: init.method ?? 'GET', headers: { host: 'burrow.local', ...(init.headers ?? {}) } }), ip);
+      app.fetch(new Request(`http://hearth.local${path}`, { method: init.method ?? 'GET', headers: { host: 'hearth.local', ...(init.headers ?? {}) } }), ip);
     const block = async () => (await (await wall('/api/panel')).json()).blocks.pensieve;
     const src = (id: string) => `${WALL}/asset/${id}/preview`;
     return { app, db: app.db, wall, block, src, fake, cache };

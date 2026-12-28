@@ -3,9 +3,9 @@
  * ISC-19, ISC-103).
  *
  * Each of the family has a face mark on the wall: the face the photo library
- * already knows them by, chosen by a parent on a signed-in phone, or their
- * letter when none is chosen. A parent also lists the names an event's title
- * may call each person (their first name always, and the nicknames a parent
+ * already knows them by, chosen by a Keeper on a signed-in phone, or their
+ * letter when none is chosen. A Keeper also lists the names an event's title
+ * may call each person (their first name always, and the nicknames a Keeper
  * lists); the wall reads the
  * titles for those names (`client/src/wall/people/match.ts`).
  *
@@ -32,7 +32,7 @@ import { join } from 'node:path';
 import { faceResponse } from './bytes.ts';
 import { immichConfig } from './immich.ts';
 import { uuid } from './items.ts';
-import { familyPerson, requireParent } from './mapping.ts';
+import { familyPerson, requireKeeper } from './mapping.ts';
 import { storedPeople } from './sync.ts';
 import { knownPerson, peopleList } from './view.ts';
 
@@ -57,30 +57,20 @@ export const MAX_NAMES = 8;
 /** The longest one name may be. */
 export const MAX_NAME = 24;
 
-/**
- * Words that name a parent by their role. They are everyone's mom or dad, so a
- * title holding one says nothing about whose event it is, and no parent may
- * list one (ISC-103). The wall's reader refuses them too.
- */
-export const NO_FACE_WORDS: readonly string[] = ['mom', 'dad', 'mommy', 'daddy'];
-
 /** Letters, joined by a single space, apostrophe, full stop (with or without a space after) or hyphen; it may end in a full stop. */
 const NAME = /^[\p{L}\p{M}]+(?:(?:\. |[ '’.-])[\p{L}\p{M}]+)*\.?$/u;
 
 const fold = (name: string) => name.normalize('NFC').toLocaleLowerCase('en-US');
-/** Mom, Dad, Mommy or Daddy, in any case, with or without the full stop a name may end in. */
-const roleWord = (name: string) => NO_FACE_WORDS.includes(fold(name).replace(/\.$/, ''));
-
-/** A person's first name, the name they go by when a parent has listed none. */
+/** A person's first name, the name they go by when a Keeper has listed none. */
 export function firstName(name: string): string {
   const first = name.trim().split(/\s+/)[0] ?? '';
   return NAME.test(first) ? first : '';
 }
 
 /**
- * The names a parent typed, cleaned: each trimmed, its spaces folded to one,
+ * The names a Keeper typed, cleaned: each trimmed, its spaces folded to one,
  * letters only (with a space, apostrophe, full stop or hyphen between them), at
- * most 24 long, never Mom, Dad, Mommy or Daddy; the same name twice is kept
+ * most 24 long; the same name twice is kept
  * once; at most eight. Throws a 400 that says which rule a name broke.
  */
 export function cleanNames(raw: unknown): string[] {
@@ -94,7 +84,6 @@ export function cleanNames(raw: unknown): string[] {
     if (!name) continue;
     if (name.length > MAX_NAME) throw badRequest(`"${name.slice(0, MAX_NAME)}..." is longer than ${MAX_NAME} letters.`);
     if (!NAME.test(name)) throw badRequest(`"${name}" can hold only letters, with a space, apostrophe or hyphen between them.`);
-    if (roleWord(name)) throw badRequest(`"${name}" is everyone's ${fold(name).startsWith('m') ? 'mom' : 'dad'}, so it never picks out one person.`);
     if (seen.has(fold(name))) continue;
     seen.add(fold(name));
     out.push(name);
@@ -123,14 +112,13 @@ function members(db: DB): Member[] {
 
 /**
  * The names a title may call this person: always their own first name, then
- * the nicknames a parent listed, each once. The list a parent types only adds
+ * the nicknames a Keeper listed, each once. The list a Keeper types only adds
  * names, so no saved list can stop a title saying their first name from
- * wearing their face (the lead's call, 2026-11-22 14:01). Mom, Dad, Mommy and
- * Daddy are never among them.
+ * wearing their face (the lead's call, 2026-11-22 14:01).
  */
 function namesOf(member: Member, listed: readonly string[] | undefined): string[] {
   const first = firstName(member.name);
-  const out = first && !roleWord(first) ? [first] : [];
+  const out = first ? [first] : [];
   for (const name of listed ?? []) if (!out.some((kept) => fold(kept) === fold(name))) out.push(name);
   return out;
 }
@@ -203,9 +191,9 @@ export function facesPanelApi({ db, req, ip, method, subPath }: PanelApiCtx): Pa
   return faceResponse(db, face, req.signal);
 }
 
-// ── the parents' page ───────────────────────────────────────────────────────
+// ── the Keepers' page ───────────────────────────────────────────────────────
 
-/** What the parents' Faces page reads, and what every change answers with. */
+/** What the Keepers' Faces page reads, and what every change answers with. */
 export type FacesPage = {
   /** Whether the photo library can be asked for faces at all. */
   library_connected: boolean;
@@ -257,15 +245,15 @@ function bodyOf(raw: unknown, key: string, message: string): unknown {
   return (raw as Record<string, unknown>)[key];
 }
 
-/** A parent's face pick and clear, and the names each person goes by, on a phone (ISC-11, ISC-12). */
+/** A Keeper's face pick and clear, and the names each person goes by, on a phone (ISC-11, ISC-12). */
 export const ROUTES: Route[] = [
   { method: 'GET', path: '/faces', scope: 'pensieve:read', admin: true, handler: ctx => {
-    const viewer = requireParent(ctx);
+    const viewer = requireKeeper(ctx);
     return facesPage(ctx.db, viewer);
   } },
   // Choose a face the photo library knows, or null to go back to the letter.
   { method: 'PUT', path: '/faces/:id/photo', scope: 'pensieve:write', admin: true, handler: async ctx => {
-    const viewer = requireParent(ctx);
+    const viewer = requireKeeper(ctx);
     const member = target(ctx);
     const wanted = bodyOf(await ctx.body<unknown>(), 'personId', 'Send { personId }: a face the photo library knows, or null for the letter.');
     let personId: string | null = null;
@@ -281,7 +269,7 @@ export const ROUTES: Route[] = [
   } },
   // The nicknames an event's title may call this person, beside their first name, which always counts; an empty list leaves the first name alone.
   { method: 'PUT', path: '/faces/:id/names', scope: 'pensieve:write', admin: true, handler: async ctx => {
-    const viewer = requireParent(ctx);
+    const viewer = requireKeeper(ctx);
     const member = target(ctx);
     const names = cleanNames(bodyOf(await ctx.body<unknown>(), 'names', 'Send { names }: a list of the names this person goes by.'));
     ctx.db.transaction(() => {
@@ -302,7 +290,7 @@ export const ROUTES: Route[] = [
 type FaceExportRow = { person: string; photo: string | null; names: string[] };
 
 /**
- * `pensieve/faces.json`: one row per person a parent set something for, named
+ * `pensieve/faces.json`: one row per person a Keeper set something for, named
  * by username, with the chosen face's library id and the listed names. No
  * file when no one has a row, so an older house exports exactly as before.
  */
@@ -330,7 +318,7 @@ export function restoreFaces(db: DB, files: readonly ExportFile[], people: Resto
     const where = `${FILE} row ${index}`;
     if (!exactKeys(row, ['person', 'photo', 'names'])) throw new Error(`${where} is malformed`);
     const userId = people.byUsername(row.person) ?? people.byName(row.person) ?? undefined;
-    // A member a parent later made a guest keeps her row (the live table does), so it restores whatever her role is now.
+    // A member a Keeper later made a guest keeps her row (the live table does), so it restores whatever her role is now.
     if (!userId) throw new Error(`${where} names no one in the family`);
     if (seen.has(userId)) throw new Error(`${where} repeats a person`);
     seen.add(userId);
@@ -340,9 +328,9 @@ export function restoreFaces(db: DB, files: readonly ExportFile[], people: Resto
     try {
       names = cleanNames(row.names);
     } catch {
-      throw new Error(`${where} has a name a parent could not have listed`);
+      throw new Error(`${where} has a name a Keeper could not have listed`);
     }
-    if (JSON.stringify(names) !== JSON.stringify(row.names)) throw new Error(`${where} has a name a parent could not have listed`);
+    if (JSON.stringify(names) !== JSON.stringify(row.names)) throw new Error(`${where} has a name a Keeper could not have listed`);
     if (photo === null && names.length === 0) throw new Error(`${where} says nothing`);
     return { userId, photo, names };
   });

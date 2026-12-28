@@ -1,5 +1,5 @@
 /**
- * PAT ON THE WALL — her presence (run ISA burrow-wall-command-center, F4;
+ * PAT ON THE WALL — her presence (run ISA wall-command-center, F4;
  * ISC-42, 43, 45, 46, 50–59, 94, 95, 98, and ISC-9 for her three states).
  *
  * Every timed claim runs on a fake clock and a fake socket through the real
@@ -869,18 +869,18 @@ describe('ISC-57, ISC-58, ISC-59: her own feed, reconnecting, and screens withou
     globalThis.fetch = realFetch;
   });
 
-  test('local feed: the glow needs only the Pi\'s loopback feed, with the Burrow server unreachable', () => {
+  test('local feed: the glow needs only the Pi\'s loopback feed, with the Hearth server unreachable', () => {
     let calls = 0;
     globalThis.fetch = (() => {
       calls += 1;
-      return Promise.reject(new Error('the Burrow is unreachable'));
+      return Promise.reject(new Error('the Hearth is unreachable'));
     }) as unknown as typeof fetch;
     const r = rig();
     expect(r.socket().url).toBe('ws://127.0.0.1:6055');
     r.socket().event('wake_word_detected', { wake_word_id: 'hey_pat', slot: 0, score: 0.9 });
     expect(phase(r)).toBe('listening');
     expect(calls).toBe(0);
-    // Her code imports nothing that reaches the Burrow server or Home Assistant.
+    // Her code imports nothing that reaches the Hearth server or Home Assistant.
     for (const file of patSources()) expect(file.text, file.path).not.toMatch(/from ['"][^'"]*\/api(\.ts)?['"]/);
   });
 

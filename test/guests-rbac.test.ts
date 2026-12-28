@@ -27,7 +27,6 @@ const offlineWebSocket = class {
 const MEMBER_NAV = [
   { label: 'Home', glyph: '🏠', href: '/', order: 10 },
   { label: 'The Calendar', glyph: '🗓', href: '/calendar', order: 18 },
-  { label: 'Remembrall', glyph: '📖', href: '/remembrall', order: 20 },
   { label: 'The Owlery', glyph: '✉', href: '/owlery', order: 40 },
   { label: "Marauder's Map", glyph: '🗺', href: '/map', order: 60 },
   { label: 'Music', glyph: '♫', href: '/music', order: 61 },
@@ -39,34 +38,26 @@ const MEMBER_NAV = [
 
 const EVERYDAY_SEASON = { name: 'base', theme: 'base' };
 const BRANDING = {
-  houseName: 'The Burrow',
-  dailyTitle: 'The Daily Burrow',
-  coinName: 'Burrow Koin',
+  houseName: 'The Hearth',
+  dailyTitle: 'The Daily Hearth',
 };
 
 const MEMBER_WIDGETS = {
-  scriptorium: {
-    due: 0,
-    mastered: 0,
-    studied_today: { reviews: 0, minutes: 0 },
-    decks: [],
-    verses: 0,
-  },
   owlery: { sealed: 0 },
   map: { candles: 0, quiet: true },
   music: { room: null },
   pensieve: { status: 'not_connected', asOf: null, total: 0, dayYears: [], years: [] },
-  tasks: { day: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), current_part: expect.stringMatching(/^(morning|afternoon|evening)$/), user_id: userId('Nora'), read_aloud: false, items: expect.any(Array) },
+  tasks: { day: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), current_part: expect.stringMatching(/^(morning|afternoon|evening)$/), user_id: userId('Nora'), items: expect.any(Array) },
   grocery: { needs: 0 },
   calendar: {
     date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     events: [],
     pill: {
       kind: 'unknown',
-      label: 'Daddy',
+      label: 'Alex',
       until: null,
       until_label: null,
-      text: 'Not sure about Daddy — not connected',
+      text: 'Not sure about Alex — not connected',
     },
     synced_at: null,
     stale: true,
@@ -83,8 +74,8 @@ const MEMBER_WIDGETS = {
       },
       {
         id: 'work',
-        label: 'Daddy · work',
-        person: { id: '', name: 'Daddy' },
+        label: 'Alex · work',
+        person: { id: '', name: 'Alex' },
         state: 'not_connected',
         account_email: null,
         last_synced_at: null,
@@ -109,12 +100,12 @@ function request(
   init: { method?: string; body?: unknown; cookie?: string } = {},
 ): Request {
   const headers: Record<string, string> = {
-    host: 'burrow.local',
-    origin: 'http://burrow.local',
+    host: 'hearth.local',
+    origin: 'http://hearth.local',
   };
   if (init.cookie) headers.cookie = init.cookie;
   if (init.body !== undefined) headers['content-type'] = 'application/json';
-  return new Request(`http://burrow.local${path}`, {
+  return new Request(`http://hearth.local${path}`, {
     method: init.method ?? 'GET',
     headers,
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
@@ -191,7 +182,7 @@ async function connectMap(app: App): Promise<void> {
 }
 
 beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-guests-rbac-test-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-guests-rbac-test-'));
 });
 
 afterEach(() => {
@@ -287,7 +278,7 @@ describe('guest RBAC and Keeper API', () => {
 
     for (const path of [
       '/api/m/owlery/mailbox',
-      '/api/m/scriptorium/queue',
+      '/api/m/grocery/state',
       '/api/admin/people',
     ]) {
       expect((await app.fetch(request(path, { cookie: guestCookie }))).status).toBe(403);

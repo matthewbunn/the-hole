@@ -33,11 +33,10 @@ export type PanelReader = {
 };
 
 /**
- * The blocks that hold one house day: its events, its task board, its reading
- * and who has read it, and its Pensieve photos (taken on this date in earlier
+ * The blocks that hold one house day: its events, its task board, and its Pensieve photos (taken on this date in earlier
  * years, captioned "On this day").
  */
-export const DAY_BLOCKS = ['calendar', 'tasks', 'devotions', 'pensieve'] as const;
+export const DAY_BLOCKS = ['calendar', 'tasks', 'pensieve'] as const;
 
 type Blocks = WallPanel['blocks'];
 /**
@@ -47,8 +46,7 @@ type Blocks = WallPanel['blocks'];
  * whole block would blank the grocery count and THE HOUSE, so only the field
  * goes. The weather goes whole: its forecast is counted from `today`, and a
  * reading from another house day is hours old in any case (ISC-32).
- * Countdowns and Burrow Koin ride the calendar and tasks blocks, and the faces
- * and the front page the Pensieve block, all withheld whole above; the Week
+ * Countdowns ride the calendar block, and the faces and the front page the Pensieve block, all withheld whole above; the Week
  * page reads its own week.
  */
 export const DAY_FIELDS = {

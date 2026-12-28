@@ -34,11 +34,11 @@ let tmp: string;
 type App = ReturnType<typeof createApp>;
 
 function request(path: string, cookie: string): Request {
-  return new Request(`http://burrow.local${path}`, {
+  return new Request(`http://hearth.local${path}`, {
     headers: {
       cookie,
-      host: 'burrow.local',
-      origin: 'http://burrow.local',
+      host: 'hearth.local',
+      origin: 'http://hearth.local',
     },
   });
 }
@@ -88,7 +88,7 @@ function digest(path: string): string {
 }
 
 beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-owlery-objects-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-owlery-objects-'));
 });
 
 afterAll(() => {

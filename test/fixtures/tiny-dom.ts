@@ -221,7 +221,7 @@ type DevtoolsHook = {
 
 // React DOM keeps the hook it found when it first loaded, for the life of the process, so there is exactly one,
 // kept across installs: each counter adds itself to its listeners and leaves again.
-const HOOK_KEY = Symbol.for('burrow.test.tiny-dom.devtools-hook');
+const HOOK_KEY = Symbol.for('hearth.test.tiny-dom.devtools-hook');
 function devtoolsHook(): DevtoolsHook {
   const g = globalThis as unknown as Record<symbol, DevtoolsHook | undefined>;
   const existing = g[HOOK_KEY];

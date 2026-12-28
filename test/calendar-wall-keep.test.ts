@@ -169,8 +169,8 @@ describe('through a real sync and the wall\'s own add', () => {
     expect(h.google.calls.some((call) => call.url.endsWith(`/events/${ID}`))).toBe(false);
 
     const cookie = h.cookie('Alex');
-    const action = (name: string) => h.app.fetch(new Request(`http://burrow.local/api/m/calendar/feeds/family/${name}`, {
-      method: 'POST', headers: { cookie, origin: 'http://burrow.local', host: 'burrow.local' },
+    const action = (name: string) => h.app.fetch(new Request(`http://hearth.local/api/m/calendar/feeds/family/${name}`, {
+      method: 'POST', headers: { cookie, origin: 'http://hearth.local', host: 'hearth.local' },
     }));
     expect((await action('pause')).status).toBe(200);
     expect(feedRow(h.app.db, 'family')!.state).toBe('paused');

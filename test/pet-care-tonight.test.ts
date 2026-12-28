@@ -6,7 +6,7 @@ import { createApp } from '../server/app.ts';
 import { rid } from '../server/lib/ids.ts';
 import { exportCare, panelCare, parsePets, restoreCare, setPetsForTest, UNDO_MS, type PetConfig } from '../server/modules/map/care.ts';
 import { episodes, movies, order, panelTonight, refreshTonight, setTonightFetch } from '../server/modules/map/tonight.ts';
-import { careState, houseCardOn, tonightWhen } from '../client/src/wall/home/HouseCard.tsx';
+import { careState, tonightWhen } from '../client/src/wall/home/HouseCard.tsx';
 
 let tmp: string;
 beforeAll(() => { tmp = mkdtempSync(join(tmpdir(), 'pets-')); });
@@ -24,9 +24,9 @@ const BUDDY: PetConfig[] = parsePets({ pets: [{ name: 'Buddy', icon: '🐶', car
 
 const app = () => createApp(join(tmp, `${rid('pets')}.sqlite`));
 const post = (a: ReturnType<typeof createApp>, path: string, body: unknown, ip = '127.0.0.1') =>
-  a.fetch(new Request(`http://burrow.local/api/panel/m/map${path}`, {
+  a.fetch(new Request(`http://hearth.local/api/panel/m/map${path}`, {
     method: 'POST',
-    headers: { origin: 'http://burrow.local', host: 'burrow.local', 'content-type': 'application/json' },
+    headers: { origin: 'http://hearth.local', host: 'hearth.local', 'content-type': 'application/json' },
     body: JSON.stringify(body),
   }), ip);
 
@@ -43,7 +43,7 @@ describe('pet care config', () => {
     expect(parsePets(null)).toEqual([]);
   });
 
-  test('no pets means no care block (the verse card stays)', () => {
+  test('no pets means no care block', () => {
     setPetsForTest([]);
     expect(panelCare(app().db)).toBeUndefined();
   });
@@ -106,7 +106,6 @@ describe('pet care at the wall', () => {
 describe('new tonight', () => {
   test('unset means no block', () => {
     expect(panelTonight()).toBeUndefined();
-    expect(houseCardOn(undefined, undefined)).toBe(false);
   });
 
   test('reads both calendars with the key in a header, ready first', async () => {
@@ -131,7 +130,6 @@ describe('new tonight', () => {
     expect(asked[0]!.url.startsWith('http://sonarr.lan:8989/api/v3/calendar?')).toBe(true);
     const block = panelTonight()!;
     expect(block.items.map((i) => i.title)).toEqual(['Dune: Part Two', 'Slow Horses', 'Severance']);
-    expect(houseCardOn(undefined, block)).toBe(true);
   });
 
   test('a failed read keeps the last good list', async () => {

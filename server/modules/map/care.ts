@@ -9,7 +9,7 @@
  *       "care": [ { "id": "fed",  "label": "Fed",  "icon": "🍖", "every_hours": 12 },
  *                 { "id": "walk", "label": "Walk", "icon": "🦮", "every_hours": 6 } ] } ] }
  *
- * With no file, the lane says nothing: the wall keeps its verse card.
+ * With no file, the lane says nothing: the house card shows its other half.
  *
  * Each tap is one row in `map_pet_care`. An item is "done" until `every_hours`
  * after its last tap, then "due". A tap made at the wall can be taken back for

@@ -81,7 +81,7 @@ const DEVICES = [{ entity_id: 'light.porch', kind: 'light' }, { entity_id: 'swit
 let tmp: string;
 const KEYS = ['BURROW_OUTSIDE', 'BURROW_WEATHER_ENTITY', 'BURROW_HOUSE_CONFIG', 'BURROW_HOUSE_DIR', 'BURROW_WALL_NETS', 'BURROW_DEMO_MODE'] as const;
 const before = Object.fromEntries(KEYS.map((key) => [key, process.env[key]]));
-beforeAll(() => { tmp = mkdtempSync(join(tmpdir(), 'burrow-outside-')); });
+beforeAll(() => { tmp = mkdtempSync(join(tmpdir(), 'hearth-outside-')); });
 beforeEach(() => {
   process.env.BURROW_WEATHER_ENTITY = ENTITY;
   process.env.BURROW_HOUSE_CONFIG = join(tmp, 'none.json');
@@ -449,7 +449,7 @@ describe('at the wall and signed in', () => {
   const WALL = '192.0.2.42';
   const app = (): App => { const a = createApp(join(tmp, `${rid('outside')}.sqlite`)); seedUsers(a.db); return a; };
   const get = (a: App, path: string, init: { ip?: string; cookie?: string; headers?: Record<string, string> } = {}) =>
-    a.fetch(new Request(`http://burrow.local${path}`, { headers: { host: 'burrow.local', ...(init.cookie ? { cookie: init.cookie } : {}), ...init.headers } }), init.ip ?? WALL);
+    a.fetch(new Request(`http://hearth.local${path}`, { headers: { host: 'hearth.local', ...(init.cookie ? { cookie: init.cookie } : {}), ...init.headers } }), init.ip ?? WALL);
   const signedIn = (a: App): string => {
     const raw = rid('outside-session') + crypto.randomUUID();
     const user = a.db.query<{ id: string }, []>("SELECT id FROM users WHERE role = 'admin' LIMIT 1").get()!.id;

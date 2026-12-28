@@ -27,7 +27,7 @@ type App = ReturnType<typeof createApp>;
 let tmp: string;
 
 beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-impersonation-test-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-impersonation-test-'));
 });
 
 afterAll(() => {
@@ -45,13 +45,13 @@ function request(
   init: { cookie?: string; bearer?: string; method?: string; body?: unknown } = {},
 ): Request {
   const headers: Record<string, string> = {
-    origin: 'http://burrow.local',
-    host: 'burrow.local',
+    origin: 'http://hearth.local',
+    host: 'hearth.local',
   };
   if (init.body !== undefined) headers['content-type'] = 'application/json';
   if (init.cookie) headers.cookie = init.cookie;
   if (init.bearer) headers.authorization = `Bearer ${init.bearer}`;
-  return new Request(`http://burrow.local${path}`, {
+  return new Request(`http://hearth.local${path}`, {
     method: init.method ?? 'GET',
     headers,
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
@@ -425,19 +425,6 @@ describe('impersonation routes and payloads', () => {
     expect(homePayload.nav.some(({ href }) => href === '/admin')).toBe(false);
     expect(homePayload.impersonating).toEqual(sessionPayload.impersonating);
 
-    const deckRes = await app.fetch(
-      request('/api/m/scriptorium/decks', {
-        method: 'POST',
-        cookie: alex.cookie,
-        body: {
-          name: 'The route contract',
-          description: 'Wisdom for the impersonation route',
-        },
-      }),
-    );
-    expect(deckRes.status).toBe(200);
-    const deckId = (await json<{ id: string }>(deckRes)).id;
-
     const grocery = await app.fetch(
       request('/api/m/grocery/items', {
         method: 'POST',
@@ -447,14 +434,11 @@ describe('impersonation routes and payloads', () => {
     );
     expect(grocery.status).toBe(200);
     const groceryId = (await json<{ id: string }>(grocery)).id;
+    const ticked = await app.fetch(
+      request(`/api/m/grocery/items/${groceryId}/done`, { method: 'POST', cookie: alex.cookie, body: { done: true } }),
+    );
+    expect(ticked.status).toBe(200);
 
-    expect(
-      app.db
-        .query<{ created_by: string }, [string]>(
-          'SELECT created_by FROM decks WHERE id = ?',
-        )
-        .get(deckId),
-    ).toEqual({ created_by: userId('Nora') });
     expect(
       app.db
         .query<{ added_by: string | null }, [string]>(
@@ -466,18 +450,18 @@ describe('impersonation routes and payloads', () => {
       app.db
         .query<{ action: string; actor: string; via: string | null }, []>(
           `SELECT action, actor, via FROM audit_log
-            WHERE action IN ('scriptorium.deck.create', 'grocery.item.add')
+            WHERE action IN ('grocery.item.add', 'grocery.item.done')
             ORDER BY id`,
         )
         .all(),
     ).toEqual([
       {
-        action: 'scriptorium.deck.create',
+        action: 'grocery.item.add',
         actor: `user:${userId('Nora')}`,
         via: `user:${userId('Alex')}`,
       },
       {
-        action: 'grocery.item.add',
+        action: 'grocery.item.done',
         actor: `user:${userId('Nora')}`,
         via: `user:${userId('Alex')}`,
       },
@@ -488,7 +472,7 @@ describe('impersonation routes and payloads', () => {
     );
     expect(desk.status).toBe(403);
     expect((await json<{ message: string }>(desk)).message).toBe(
-      "the keeper's desk is for grown-ups",
+      "the keeper's desk is for a Keeper",
     );
 
     const ended = await app.fetch(
@@ -509,7 +493,7 @@ describe('impersonation routes and payloads', () => {
     );
     expect(endedAgain.status).toBe(403);
     expect((await json<{ message: string }>(endedAgain)).message).toBe(
-      "the keeper's desk is for grown-ups",
+      "the keeper's desk is for a Keeper",
     );
 
     const restored = await app.fetch(
@@ -589,7 +573,7 @@ describe('impersonation routes and payloads', () => {
     );
     expect(adminTarget.status).toBe(403);
     expect((await json<{ message: string }>(adminTarget)).message).toBe(
-      'you can only see the Burrow as a member or a guest',
+      'you can only see the Hearth as a member or a guest',
     );
 
     app.db
@@ -626,7 +610,7 @@ describe('impersonation routes and payloads', () => {
       );
       expect(response.status).toBe(403);
       expect((await json<{ message: string }>(response)).message).toBe(
-        "the keeper's desk is for grown-ups",
+        "the keeper's desk is for a Keeper",
       );
     }
   });
@@ -681,7 +665,7 @@ describe('impersonation routes and payloads', () => {
       );
       expect(response.status).toBe(403);
       expect((await json<{ message: string }>(response)).message).toBe(
-        "the keeper's desk is for grown-ups",
+        "the keeper's desk is for a Keeper",
       );
       expect(actingAs(app, alex.id)).toBe(userId('Nora'));
     }
@@ -715,7 +699,7 @@ describe('impersonation routes and payloads', () => {
       );
       expect(start.status).toBe(403);
       expect((await json<{ message: string }>(start)).message).toBe(
-        "the keeper's desk is for grown-ups",
+        "the keeper's desk is for a Keeper",
       );
       expect(actingAs(app, alex.id)).toBeNull();
 
@@ -731,7 +715,7 @@ describe('impersonation routes and payloads', () => {
       );
       expect(end.status).toBe(403);
       expect((await json<{ message: string }>(end)).message).toBe(
-        "the keeper's desk is for grown-ups",
+        "the keeper's desk is for a Keeper",
       );
       expect(actingAs(app, alex.id)).toBe(userId('Nora'));
 
@@ -794,7 +778,7 @@ describe('impersonation client', () => {
 
     expect(html.length, 'banner render corpus is non-empty').toBeGreaterThan(0);
     expect(html).toContain('role="status"');
-    expect(html).toContain('You&#x27;re seeing the Burrow as');
+    expect(html).toContain('You&#x27;re seeing the Hearth as');
     expect(html).toContain('<b>Nora</b>');
     expect(html).toContain('Back to yourself');
     expect(html).toMatch(/<button[^>]*type="button"/);
@@ -848,14 +832,12 @@ describe('impersonation client', () => {
     expect(positions[1]!).toBeLessThan(positions[2]!);
 
     expect(source).toContain("if (path === '/panel') return <Panel />;");
-    // Before the Remembrall's switch the old review is still its own chromeless screen (no door opened).
-    expect(source).toContain("if (!door && path === '/review') return <Review onLeave={() => go('/')} />;");
   });
 
   test('the person editor offers safe impersonation only for enabled non-admin people', () => {
     const source = clientSource('screens/Admin.tsx');
     expect(source.length, 'Admin source corpus is non-empty').toBeGreaterThan(0);
-    const handler = sourceBetween(source, 'async function seeBurrowAs(person: AdminPerson)', 'async function changeGuestStanding', 'Admin impersonation handler');
+    const handler = sourceBetween(source, 'async function seeHearthAs(person: AdminPerson)', 'async function changeGuestStanding', 'Admin impersonation handler');
     expect(handler).toContain('if (pendingRef.current) return;');
     expect(handler).toContain('await api.impersonate(person.id);');
     expect(handler).toContain("window.location.assign(placed('/'));");
@@ -868,8 +850,8 @@ describe('impersonation client', () => {
       'enabled non-admin impersonation button',
     );
     expect(enabledNonAdminButton.length, 'enabled non-admin button corpus is non-empty').toBeGreaterThan(0);
-    expect(enabledNonAdminButton).toContain('onClick={() => void seeBurrowAs(editingPerson)}');
-    expect(enabledNonAdminButton).toContain('See the Burrow as {editingPerson.name}');
+    expect(enabledNonAdminButton).toContain('onClick={() => void seeHearthAs(editingPerson)}');
+    expect(enabledNonAdminButton).toContain('See the Hearth as {editingPerson.name}');
     expect(enabledNonAdminButton).toContain('style={{ minHeight: 44 }}');
     expect(enabledNonAdminButton).toContain('disabled={pending}');
   });

@@ -59,9 +59,9 @@ describe('ISC-27, ISC-48, ISC-50 verify-custom customization & documentation val
       writeFileSync(
         join(tmp, 'data', 'family.json'),
         JSON.stringify({
-          houseName: 'The Burrow',
-          dailyTitle: 'The Daily Burrow',
-          coinName: 'Burrow Koin',
+          houseName: 'The Hearth',
+          dailyTitle: 'The Daily Hearth',
+          coinName: 'Hearth Koin',
           members: [{ name: 'Alex', username: 'alex', role: 'parent' }],
         }),
       );
@@ -97,7 +97,7 @@ describe('ISC-27, ISC-48, ISC-50 verify-custom customization & documentation val
     }
   });
 
-  test('verifyAgentsDoc detects non-existent table names, wrong screen paths, and wrong BurrowModule property names', () => {
+  test('verifyAgentsDoc detects non-existent table names, wrong screen paths, and wrong HearthModule property names', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'verify-agents-doc-'));
     try {
       const badDoc = join(tmp, 'AGENTS.md');
@@ -108,23 +108,23 @@ describe('ISC-27, ISC-48, ISC-50 verify-custom customization & documentation val
       );
       writeFileSync(
         badPrompts,
-        'Implement BurrowModule (`id`, `name`, `panelRoutes`, `export`).\n',
+        'Implement HearthModule (`id`, `name`, `panelRoutes`, `export`).\n',
       );
       const issues = verifyAgentsDoc(ROOT, badDoc, badPrompts);
       expect(issues.some((i) => i.message.includes('client/src/screens/Home.tsx'))).toBe(true);
       expect(issues.some((i) => i.message.includes('tasks_ledger'))).toBe(true);
       expect(issues.some((i) => i.message.includes('tasks_marks'))).toBe(true);
-      expect(issues.some((i) => i.message.includes('AGENTS.md references non-existent BurrowModule property'))).toBe(true);
-      expect(issues.some((i) => i.message.includes('PROMPTS.md references non-existent BurrowModule property'))).toBe(true);
-      expect(issues.some((i) => i.message.includes('BurrowModule property "title"'))).toBe(true);
-      expect(issues.some((i) => i.message.includes('BurrowModule property "panelApi"'))).toBe(true);
-      expect(issues.some((i) => i.message.includes('BurrowModule property "exportContent"'))).toBe(true);
+      expect(issues.some((i) => i.message.includes('AGENTS.md references non-existent HearthModule property'))).toBe(true);
+      expect(issues.some((i) => i.message.includes('PROMPTS.md references non-existent HearthModule property'))).toBe(true);
+      expect(issues.some((i) => i.message.includes('HearthModule property "title"'))).toBe(true);
+      expect(issues.some((i) => i.message.includes('HearthModule property "panelApi"'))).toBe(true);
+      expect(issues.some((i) => i.message.includes('HearthModule property "exportContent"'))).toBe(true);
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
   });
 
-  test('ISC-48: docs/AGENT-API.md, GLOSSARY.md, PROMPTS.md, README.md, and SECURITY.md match the 8 starter modules', () => {
+  test('ISC-48: docs/AGENT-API.md, GLOSSARY.md, PROMPTS.md, README.md, and SECURITY.md match the starter modules', () => {
     const agentApi = readFileSync(join(ROOT, 'docs/AGENT-API.md'), 'utf8');
     const glossary = readFileSync(join(ROOT, 'GLOSSARY.md'), 'utf8');
     const prompts = readFileSync(join(ROOT, 'PROMPTS.md'), 'utf8');
@@ -141,10 +141,7 @@ describe('ISC-27, ISC-48, ISC-50 verify-custom customization & documentation val
     expect(prompts).toContain('client/src/screens/Home.tsx');
 
     expect(readme).toContain('data/family.local.json');
-    expect(readme).toContain('server/ai.ts');
-    expect(readme).toContain('ANTHROPIC_API_KEY');
-    expect(readme).toContain('OPENAI_API_KEY');
-    expect(readme).toContain('GEMINI_API_KEY');
+    expect(readme).toContain('https://github.com/theNetworkChuck/the-burrow');
 
     expect(security).toContain('x-forwarded-for');
     expect(security).toContain('BURROW_TRUST_PROXY=1');

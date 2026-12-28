@@ -1,22 +1,22 @@
 /**
  * COUNTDOWNS: lane D4's file (run ISA wall-kit F4, ISC-34 to
- * ISC-39, ISC-106, ISC-107; approved mockups beats-1-home and beats-9-parents).
+ * ISC-39, ISC-106, ISC-107; approved mockups beats-1-home and beats-9-keeper).
  *
- * Four kids, six birthdays and Christmas. What counts down:
+ * Birthdays and Christmas. What counts down:
  *
  * - by itself, never stored: Christmas Day, each family member's stored
  *   birthday, and a coming event whose title holds "birthday", "bday" or
  *   "b day" and names a family member (read by the wall's one title reader,
- *   `client/src/wall/people/match.ts`, against the names a parent listed in
+ *   `client/src/wall/people/match.ts`, against the names a Keeper listed in
  *   Faces). A guest's or a stranger's birthday never does (ISC-107). Each
  *   shows from AUTO_HORIZON_DAYS before it, the mirror's own reach ahead.
- * - added by a parent on a signed-in phone, or by Pat when someone says
+ * - added by a Keeper on a signed-in phone, or by Pat when someone says
  *   "Hey Pat, count down to" a named thing: an event on the calendar (stored
  *   by the mirror's event id, never its title) or a name and a day (stored as
- *   typed). A parent may remove one, or hide one that came by itself.
+ *   typed). A Keeper may remove one, or hide one that came by itself.
  *
  * A birthday reads "<name>'s birthday" and never an age or a year, whatever
- * the event's title says (ISC-106): a filmed date plus an age is a child's
+ * the event's title says (ISC-106): a filmed date plus an age is somebody's
  * birth date. Every day is a house day (BURROW_TZ, `time.ts`), so the count
  * changes at the house's midnight (ISC-39), and a countdown is gone the day
  * after its date (ISC-38). Nothing here reads the clock but the request's own
@@ -55,11 +55,11 @@ export const FILES: readonly string[] = [FILE];
 
 /** A countdown that comes by itself shows this many days ahead: as far as the mirror reads the calendar. */
 export const AUTO_HORIZON_DAYS = 60;
-/** The furthest day a parent or Pat may count to, so the time left is never more than "366 days". */
+/** The furthest day a Keeper or Pat may count to, so the time left is never more than "366 days". */
 export const MAX_DAYS_AHEAD = 366;
 /** The most countdowns the wall's panel carries; the home board turns through them. */
 export const PANEL_MAX = 12;
-/** The longest name a parent may type or Pat may hear. */
+/** The longest name a Keeper may type or Pat may hear. */
 export const NAME_MAX = 40;
 
 // ── the words ───────────────────────────────────────────────────────────────
@@ -111,7 +111,7 @@ const AGE_TOKEN = new RegExp(
 /**
  * A birthday's title with every age and year taken out (ISC-106): digits,
  * ordinals and number words, and a "turns" before them. Used only for a
- * birthday a parent picked that names no one in the family; a family
+ * birthday a Keeper picked that names no one in the family; a family
  * member's birthday is always "<name>'s birthday".
  */
 export function withoutAge(title: string): string {
@@ -122,7 +122,7 @@ export function withoutAge(title: string): string {
 /** No emoji on the wall: the Pi has no font to draw one. */
 const PICTOGRAPH = /\p{Extended_Pictographic}/u;
 
-/** A name a parent typed or Pat heard: one line, trimmed, 1 to 40 letters, no emoji. Throws a 400 saying which rule it broke. */
+/** A name a Keeper typed or Pat heard: one line, trimmed, 1 to 40 letters, no emoji. Throws a 400 saying which rule it broke. */
 export function cleanName(raw: unknown): string {
   if (typeof raw !== 'string') throw badRequest('Send a name for the countdown.');
   if (hasLineBreak(raw)) throw badRequest('A countdown name is one line.');
@@ -171,7 +171,7 @@ function family(db: DB, at: number): Member[] {
 
 type Source = 'christmas' | 'birthday' | 'event' | 'date';
 
-/** One countdown before its words, with what the parents' page needs to say about it. */
+/** One countdown before its words, with what the Keepers' page needs to say about it. */
 type Item = {
   id: string;
   label: string;
@@ -251,7 +251,7 @@ function eventLabel(title: string, people: readonly Member[]): string {
   return member ? birthdayOf(member.name) : withoutAge(title);
 }
 
-/** The countdowns a parent or Pat added that are still coming: an event's day and words are read from the mirror. */
+/** The countdowns a Keeper or Pat added that are still coming: an event's day and words are read from the mirror. */
 function addedItems(db: DB, today: string, people: readonly Member[]): Item[] {
   const rows = db.query<CountdownRow, []>('SELECT id, kind, event_id, name, day, added_by, via FROM calendar_countdowns ORDER BY day, id').all();
   if (rows.length === 0 && isCalendarDemo(db)) {
@@ -325,21 +325,21 @@ export function panelCountdowns(ctx: ViewCtx): CalendarCountdown[] | undefined {
   return list.filter(({ hidden }) => !hidden).slice(0, PANEL_MAX).map(({ item }) => toCountdown(item, today));
 }
 
-// ── the parents' page ───────────────────────────────────────────────────────
+// ── the Keepers' page ───────────────────────────────────────────────────────
 
 export type CountdownsPageRow = CalendarCountdown & {
-  /** A countdown that came by itself and a parent hid; it shows on the wall again once shown here. */
+  /** A countdown that came by itself and a Keeper hid; it shows on the wall again once shown here. */
   hidden: boolean;
   /** Who added it, by the name the viewer calls them; null for one that came by itself. */
   added_by: string | null;
   via: 'phone' | 'voice' | null;
 };
 
-/** What the parents' Countdowns page reads, and what every change answers with. */
+/** What the Keepers' Countdowns page reads, and what every change answers with. */
 export type CountdownsPage = {
   today: string;
   countdowns: CountdownsPageRow[];
-  /** Coming events a parent may count down to, from the mirror, without one already counted. */
+  /** Coming events a Keeper may count down to, from the mirror, without one already counted. */
   events: { id: string; title: string; date: string }[];
 };
 
@@ -436,7 +436,7 @@ function comingEvent(db: DB, raw: unknown, today: string): { id: string; day: st
   return { id: event.id, day };
 }
 
-/** An id of a countdown that comes by itself and is coming now: what a parent may hide or show again. */
+/** An id of a countdown that comes by itself and is coming now: what a Keeper may hide or show again. */
 function autoTarget(db: DB, id: string, at: number): Item {
   const today = houseDay(at);
   const item = autoItems(db, today, family(db, at)).find((entry) => entry.id === id);
@@ -477,8 +477,8 @@ function exact(said: string, title: string): boolean {
 /**
  * What "Hey Pat, count down to …" means (ISC-36): a name with the day said is
  * a new countdown on that day; otherwise check exact normalized matches across
- * visible countdowns and upcoming events before partial containment ("School
- * play" before "School play rehearsal"), then Christmas, else 404.
+ * visible countdowns and upcoming events before partial containment ("Garden
+ * party" before "Garden party setup"), then Christmas, else 404.
  */
 function voicePlan(db: DB, name: string, day: unknown, at: number): { write: What } | { id: string } {
   const today = houseDay(at);
@@ -513,7 +513,7 @@ function voiceAnswer(db: DB, id: string, added: boolean, name: string, at: numbe
 
 // ── routes ──────────────────────────────────────────────────────────────────
 
-/** A parent's add, remove, hide and show on a signed-in phone (or a parent's agent holding calendar:keeper), and Pat's one voice route. */
+/** A Keeper's add, remove, hide and show on a signed-in phone (or a Keeper's agent holding calendar:keeper), and Pat's one voice route. */
 export const ROUTES: Route[] = [
   { method: 'GET', path: '/countdowns', scope: 'calendar:read', admin: true, handler: (ctx) => countdownsPage(ctx.db, keeperPerson(ctx.db, ctx.actor)) },
   {
@@ -538,7 +538,7 @@ export const ROUTES: Route[] = [
       const parent = keeperPerson(ctx.db, ctx.actor);
       ctx.db.transaction(() => {
         const gone = ctx.db.query('DELETE FROM calendar_countdowns WHERE id = ?').run(ctx.params.id ?? '').changes;
-        if (!gone) throw notFound('No countdown a parent or Pat added has that id.');
+        if (!gone) throw notFound('No countdown a Keeper or Pat added has that id.');
         audit(ctx.db, ctx.actor, 'calendar.countdown.remove', ctx.params.id ?? null, {});
       }).immediate();
       return countdownsPage(ctx.db, parent);
@@ -574,7 +574,7 @@ export const ROUTES: Route[] = [
       return countdownsPage(ctx.db, parent, at);
     },
   },
-  // Pat's door: not a parent's route, so the router does not gate it on a grown-up; `patDoor` does.
+  // Pat's door: not a Keeper's route, so the router does not gate it on a Keeper; `patDoor` does.
   {
     method: 'POST', path: '/countdowns/voice', scope: 'calendar:write',
     handler: async (ctx) => {
@@ -601,7 +601,7 @@ type ExportCountdown = { id: string; kind: 'event' | 'date'; event: string | nul
 type ExportHidden = { kind: 'birthday' | 'christmas'; person: string | null; day: string; hidden_by: string };
 
 /**
- * `calendar/countdowns.json`: the countdowns a parent or Pat added (an event
+ * `calendar/countdowns.json`: the countdowns a Keeper or Pat added (an event
  * by the mirror's id, never its title; a date by the name typed or said) and
  * the hides, people named by username. No file while both are empty.
  */
@@ -643,7 +643,7 @@ export function restoreCountdowns(db: DB, files: readonly ExportFile[], people: 
   }
   const { countdowns, hidden } = parsed as { countdowns: unknown; hidden: unknown };
   if (!Array.isArray(countdowns) || !Array.isArray(hidden)) throw new Error(`${FILE} must hold two lists`);
-  // Who added, hid or has a birthday is checked only to be someone: a parent may change a role later, and the row stays as written.
+  // Who added, hid or has a birthday is checked only to be someone: a Keeper may change a role later, and the row stays as written.
   const ids = new Set<string>();
   const events = new Set<string>();
   const rows = countdowns.map((raw, index) => {
@@ -681,7 +681,7 @@ export function restoreCountdowns(db: DB, files: readonly ExportFile[], people: 
     if (!exactKeys(row, ['kind', 'person', 'day', 'hidden_by'])) throw new Error(`${where} is malformed`);
     if (!isDay(row.day)) throw new Error(`${where} has no day`);
     const by = personOf(people, row.hidden_by);
-    if (!by) throw new Error(`${where} names no parent who hid it`);
+    if (!by) throw new Error(`${where} names no Keeper who hid it`);
     let person: string | null = null;
     if (row.kind === 'birthday') {
       person = personOf(people, row.person) ?? null;

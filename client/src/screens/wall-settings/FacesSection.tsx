@@ -1,9 +1,9 @@
 /**
- * The parents' wall settings, the faces: each person's photo and the names a title may call them (run ISA wall-kit, ISC-11, ISC-12):
- * lane C's file, one section of /wall-settings (WallSettings.tsx). A parent
+ * The Keeper's wall settings, the faces: each person's photo and the names a title may call them (run ISA wall-kit, ISC-11, ISC-12):
+ * lane C's file, one section of /wall-settings (WallSettings.tsx). A Keeper
  * signed in on a phone sets it here; nothing in it is reachable from the wall.
  *
- * The approved mockup (beats-9-parents.html, screens 7 and 8): the family in a
+ * The approved mockup (beats-9-keeper.html, screens 7 and 8): the family in a
  * card, each in a gold ring with "Photo" or "Letter" in words and a Choose or
  * Change button; Choose opens the faces the photo library already knows, one
  * tap picks one, and "Use the letter" goes back. One line under each person,

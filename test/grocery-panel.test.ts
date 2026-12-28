@@ -36,7 +36,7 @@ const PANEL = '/api/panel/m/grocery';
 let tmp: string;
 
 beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-grocery-panel-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-grocery-panel-'));
 });
 
 afterAll(() => {
@@ -54,14 +54,14 @@ function request(
   path: string,
   init: { method?: string; body?: unknown; cookie?: string } = {},
 ): Promise<Response> {
-  const headers: Record<string, string> = { host: 'burrow.local' };
+  const headers: Record<string, string> = { host: 'hearth.local' };
   if (init.cookie) {
     headers.cookie = init.cookie;
-    headers.origin = 'http://burrow.local';
+    headers.origin = 'http://hearth.local';
   }
   if (init.body !== undefined) headers['content-type'] = 'application/json';
   return app.fetch(
-    new Request(`http://burrow.local${path}`, {
+    new Request(`http://hearth.local${path}`, {
       method: init.method ?? 'GET',
       headers,
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
@@ -384,7 +384,7 @@ describe('grocery kitchen panel lane', () => {
     ]);
     expect(applied).toEqual([authoritative]);
 
-    // The 1920x1080 wall (run ISA burrow-wall-command-center) reads the list
+    // The 1920x1080 wall (run ISA wall-command-center) reads the list
     // behind THE DAY. The kitchen kiosk, whose address carries ?voice=1, has
     // no keyboard and shows it read-only; every other screen that opens
     // /panel keeps the old add box, wired through this same function to the

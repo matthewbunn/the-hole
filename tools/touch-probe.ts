@@ -150,7 +150,7 @@ async function apiFetch<T>(
   const method = init.method ?? 'GET';
   const headers: Record<string, string> = {
     accept: 'application/json',
-    'user-agent': 'burrow-genuine-touch-probe',
+    'user-agent': 'hearth-genuine-touch-probe',
   };
   if (init.body !== undefined) headers['content-type'] = 'application/json';
   if (init.cookie) headers.cookie = init.cookie;
@@ -473,19 +473,19 @@ async function run(): Promise<void> {
     await evaluate(
       cdp,
       `(() => {
-        window.__burrowTouchProbe = {
+        window.__hearthTouchProbe = {
           touchStarts: 0,
           touchMoves: 0,
           pointerTypes: []
         };
         document.addEventListener("touchstart", () => {
-          window.__burrowTouchProbe.touchStarts += 1;
+          window.__hearthTouchProbe.touchStarts += 1;
         }, { capture: true, passive: true });
         document.addEventListener("touchmove", () => {
-          window.__burrowTouchProbe.touchMoves += 1;
+          window.__hearthTouchProbe.touchMoves += 1;
         }, { capture: true, passive: true });
         document.addEventListener("pointerdown", (event) => {
-          window.__burrowTouchProbe.pointerTypes.push(event.pointerType);
+          window.__hearthTouchProbe.pointerTypes.push(event.pointerType);
         }, { capture: true });
       })()`,
     );
@@ -504,9 +504,9 @@ async function run(): Promise<void> {
               y: rect.top + rect.height * 0.18
             },
             textBoxes: parchment.querySelectorAll(".ow-positioned-text").length,
-            touchStarts: window.__burrowTouchProbe.touchStarts,
-            touchMoves: window.__burrowTouchProbe.touchMoves,
-            pointerTypes: window.__burrowTouchProbe.pointerTypes
+            touchStarts: window.__hearthTouchProbe.touchStarts,
+            touchMoves: window.__hearthTouchProbe.touchMoves,
+            pointerTypes: window.__hearthTouchProbe.pointerTypes
           };
         })()`,
       );
@@ -531,9 +531,9 @@ async function run(): Promise<void> {
                 count: boxes.length,
                 focused: document.activeElement === textBox,
                 editable: !textBox.disabled && !textBox.readOnly && textBox.tabIndex === 0,
-                touchStarts: window.__burrowTouchProbe.touchStarts,
-                touchMoves: window.__burrowTouchProbe.touchMoves,
-                pointerTypes: window.__burrowTouchProbe.pointerTypes
+                touchStarts: window.__hearthTouchProbe.touchStarts,
+                touchMoves: window.__hearthTouchProbe.touchMoves,
+                pointerTypes: window.__hearthTouchProbe.pointerTypes
               };
             })()`,
           ).then((value) =>
@@ -644,9 +644,9 @@ async function run(): Promise<void> {
             scrollDirection,
             scrollRoom,
             polylines: wrapper.querySelectorAll(".ow-inkpad polyline").length,
-            touchStarts: window.__burrowTouchProbe.touchStarts,
-            touchMoves: window.__burrowTouchProbe.touchMoves,
-            pointerTypes: window.__burrowTouchProbe.pointerTypes
+            touchStarts: window.__hearthTouchProbe.touchStarts,
+            touchMoves: window.__hearthTouchProbe.touchMoves,
+            pointerTypes: window.__hearthTouchProbe.pointerTypes
           };
         })()`,
       );
@@ -696,9 +696,9 @@ async function run(): Promise<void> {
                 pointCounts: lines.map((line) =>
                   line instanceof SVGPolylineElement ? line.points.numberOfItems : 0
                 ),
-                touchStarts: window.__burrowTouchProbe.touchStarts,
-                touchMoves: window.__burrowTouchProbe.touchMoves,
-                pointerTypes: window.__burrowTouchProbe.pointerTypes
+                touchStarts: window.__hearthTouchProbe.touchStarts,
+                touchMoves: window.__hearthTouchProbe.touchMoves,
+                pointerTypes: window.__hearthTouchProbe.pointerTypes
               };
             })()`,
           );
@@ -755,9 +755,9 @@ async function run(): Promise<void> {
             chip: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 },
             glyph: chip.textContent?.trim() ?? "",
             stamps: document.querySelectorAll(".ow-positioned-stamp-shell").length,
-            touchStarts: window.__burrowTouchProbe.touchStarts,
-            touchMoves: window.__burrowTouchProbe.touchMoves,
-            pointerTypes: window.__burrowTouchProbe.pointerTypes
+            touchStarts: window.__hearthTouchProbe.touchStarts,
+            touchMoves: window.__hearthTouchProbe.touchMoves,
+            pointerTypes: window.__hearthTouchProbe.pointerTypes
           };
         })()`,
       );
@@ -818,9 +818,9 @@ async function run(): Promise<void> {
                 left: Number.parseFloat(shell.style.left),
                 top: Number.parseFloat(shell.style.top),
                 holding: document.querySelector('.ow-chip[aria-pressed="true"]') !== null,
-                touchStarts: window.__burrowTouchProbe.touchStarts,
-                touchMoves: window.__burrowTouchProbe.touchMoves,
-                pointerTypes: window.__burrowTouchProbe.pointerTypes
+                touchStarts: window.__hearthTouchProbe.touchStarts,
+                touchMoves: window.__hearthTouchProbe.touchMoves,
+                pointerTypes: window.__hearthTouchProbe.pointerTypes
               };
             })()`,
           ).then((value) =>
@@ -901,9 +901,9 @@ async function run(): Promise<void> {
             maxScroll,
             scrollDirection,
             scrollRoom,
-            touchStarts: window.__burrowTouchProbe.touchStarts,
-            touchMoves: window.__burrowTouchProbe.touchMoves,
-            pointerTypes: window.__burrowTouchProbe.pointerTypes
+            touchStarts: window.__hearthTouchProbe.touchStarts,
+            touchMoves: window.__hearthTouchProbe.touchMoves,
+            pointerTypes: window.__hearthTouchProbe.pointerTypes
           };
         })()`,
       );
@@ -949,9 +949,9 @@ async function run(): Promise<void> {
                 left: Number.parseFloat(shell.style.left),
                 top: Number.parseFloat(shell.style.top),
                 scrollY: window.scrollY,
-                touchStarts: window.__burrowTouchProbe.touchStarts,
-                touchMoves: window.__burrowTouchProbe.touchMoves,
-                pointerTypes: window.__burrowTouchProbe.pointerTypes
+                touchStarts: window.__hearthTouchProbe.touchStarts,
+                touchMoves: window.__hearthTouchProbe.touchMoves,
+                pointerTypes: window.__hearthTouchProbe.pointerTypes
               };
             })()`,
           ).then((value) =>

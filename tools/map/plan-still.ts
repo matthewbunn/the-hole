@@ -1,5 +1,5 @@
 // Writes the Map's still plan layer, client/public/map/plan-still-f{1,2}.svg, from PLAN_INK
-// (run ISA burrow-wall-map ISC-22). usage: bun tools/map/plan-still.ts
+// (run ISA wall-map ISC-22). usage: bun tools/map/plan-still.ts
 import { fileURLToPath } from 'node:url';
 import { inkTokens, planStillSvg } from '../../client/src/wall/map/plan-still.ts';
 

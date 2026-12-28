@@ -143,11 +143,11 @@ export function readEventFields(raw: unknown, at: number, opts?: { allowPastDay?
 /** Why the wall may not add now, in words, or null (ISC-126, ISC-144). */
 export function whyNot(db: DB, at: number): { status: 409 | 429; outcome: string; words: string; reopensAt: number | null } | null {
   if (!isStandaloneCalendar(db)) {
-    if (!addsAllowed(db)) return { status: 409, outcome: 'switched_off', words: 'A parent has not turned on adding events at the wall.', reopensAt: null };
+    if (!addsAllowed(db)) return { status: 409, outcome: 'switched_off', words: 'A Keeper has not turned on adding events at the wall.', reopensAt: null };
     if (familyState(db) !== 'connected') return { status: 409, outcome: 'feed_down', words: 'The family calendar is not connected right now.', reopensAt: null };
     const writer = writerStatus(db);
     if (writer.state === 'not_set_up') return { status: 409, outcome: 'not_set_up', words: "The wall's Google account is not set up.", reopensAt: null };
-    if (writer.state === 'refused') return { status: 409, outcome: 'refused', words: "Google will not let the wall's account add events. A parent can check it.", reopensAt: null };
+    if (writer.state === 'refused') return { status: 409, outcome: 'refused', words: "Google will not let the wall's account add events. A Keeper can check it.", reopensAt: null };
   }
   const cap = capUse(db, at);
   if (cap.used >= ADDS_PER_HOUR) {

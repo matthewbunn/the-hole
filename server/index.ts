@@ -43,4 +43,4 @@ const server = Bun.serve({
   },
 });
 
-console.log(`The Burrow is open at http://${server.hostname}:${server.port}`);
+console.log(`The Hearth is open at http://${server.hostname}:${server.port}`);

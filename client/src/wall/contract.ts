@@ -1,5 +1,5 @@
 /**
- * The seam between the wall's lanes (run ISA burrow-wall-command-center, pass 1).
+ * The seam between the wall's lanes (run ISA wall-command-center, pass 1).
  * board owns the shell and the home board, views owns what the doors open,
  * pat owns her presence. Every lane carries this file word for word.
  */
@@ -10,7 +10,7 @@ export const WALL_H = 1080;
 
 /**
  * What the stage is showing. `memories` is the photo viewer (run ISA
- * burrow-wall-memories): a layer the shell draws over the home board or THE
+ * wall-memories): a layer the shell draws over the home board or THE
  * DAY, never a door. It counts as a view so the idle return closes it and the
  * wall never reloads itself under it. `note` is the family's note board full
  * screen (run ISA wall-kit F6, lane E): a view with no door,
@@ -27,7 +27,7 @@ export type WallPanel = Awaited<ReturnType<typeof api.panel>>;
 /** The dock, left to right (ISC-28). pat is her button, not a view. */
 export const WALL_DOCK = [
   { id: 'day', label: 'THE DAY', sub: 'calendar · photos' },
-  { id: 'family', label: 'FAMILY', sub: 'tasks · verses' },
+  { id: 'family', label: 'FAMILY', sub: 'tasks' },
   { id: 'pat', label: 'PAT', sub: 'say "Hey Pat" or tap' },
   { id: 'house', label: 'THE HOUSE', sub: 'the Map · lights · spells' },
 ] as const;
@@ -42,7 +42,6 @@ export const WALL_BLOCK_PLACES: Record<string, readonly WallView[]> = {
   // also carries the family's note from this block (F6, lane E), which moved that pin with this line.
   owlery: ['home', 'day'],
   tasks: ['home', 'family'],
-  scriptorium: ['home', 'family'],
   map: ['home', 'house'],
 };
 
@@ -92,7 +91,7 @@ export interface WallViewHostProps {
   /** Read /api/panel again now; resolves once the shell holds the answer. Call it after every tick. */
   reload: () => Promise<void>;
   onHome: () => void;
-  /** A girl's user id when she tapped her ring on the home board: open at her PIN (ISC-21). */
+  /** A person's user id when their ring was tapped on the home board: open at their PIN (ISC-21). */
   focusPerson: string | null;
   /** Open the memories viewer on the Pensieve photo at this address (THE DAY's photo pane). */
   onMemories?: (src: string) => void;
@@ -100,7 +99,7 @@ export interface WallViewHostProps {
   under?: boolean;
 }
 
-/** The shell calls useWallAutoView with this on every render: the idle return (ISC-31) and the Zone Mode takeover (ISC-85). */
+/** The shell calls useWallAutoView with this on every render: the idle return (ISC-31). */
 export interface WallAutoViewArgs {
   view: WallView;
   setView: (view: WallView, focusPerson?: string | null) => void;
@@ -108,7 +107,7 @@ export interface WallAutoViewArgs {
 }
 
 /**
- * The Daily Burrow's one mount (run ISA wall-kit F5, lane F).
+ * The Daily Hearth's one mount (run ISA wall-kit F5, lane F).
  * A layer over the home board, never a view: the reload rule reloads only on
  * home (reload-rule.ts), so a build reaches the wall while the front page is
  * up (ISC-111). The shell draws it only on home with the memories viewer

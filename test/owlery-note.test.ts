@@ -29,7 +29,7 @@ import {
   WALL_UNCLEAR_MS,
 } from '../server/modules/owlery/note.ts';
 import { RESERVED_MIGRATIONS } from '../server/modules/reserved-migrations.ts';
-import { seedContent, seedUsers, userId } from '../server/seed.ts';
+import { seedUsers, userId } from '../server/seed.ts';
 import { TextNormalization } from '../server/lib/text.ts';
 
 type App = ReturnType<typeof createApp>;
@@ -42,7 +42,7 @@ let tmp: string;
 const before = process.env.BURROW_WALL_NETS;
 
 beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-owlery-note-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-owlery-note-'));
 });
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 afterEach(() => {
@@ -61,9 +61,9 @@ function freshDb(): DB {
 
 /** A login-free wall request from one address. */
 function wall(app: App, ip: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
-  return app.fetch(new Request(`http://burrow.local${path}`, {
+  return app.fetch(new Request(`http://hearth.local${path}`, {
     method: body === undefined ? 'GET' : 'POST',
-    headers: { host: 'burrow.local', ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...headers },
+    headers: { host: 'hearth.local', ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   }), ip);
 }
@@ -75,9 +75,9 @@ function cookieFor(app: App, name: string): string {
   return `${COOKIE}=${raw}`;
 }
 function phone(app: App, name: string, path: string, body?: unknown) {
-  return app.fetch(new Request(`http://burrow.local/api/m/owlery${path}`, {
+  return app.fetch(new Request(`http://hearth.local/api/m/owlery${path}`, {
     method: body === undefined ? 'GET' : 'POST',
-    headers: { host: 'burrow.local', origin: 'http://burrow.local', cookie: cookieFor(app, name), ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+    headers: { host: 'hearth.local', origin: 'http://hearth.local', cookie: cookieFor(app, name), ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
     body: body === undefined ? undefined : JSON.stringify(body),
   }), HOUSE);
 }
@@ -105,13 +105,13 @@ describe('the wall writes the note (ISC-54, ISC-115)', () => {
   test('a line saved when the finger lifts is on the wall panel, in Owlery ink with its pen, in the order drawn', async () => {
     process.env.BURROW_WALL_NETS = NETS;
     const app = freshApp();
-    expect((await (await app.fetch(new Request('http://burrow.local/api/panel'))).json()).blocks.owlery.note).toBeNull();
+    expect((await (await app.fetch(new Request('http://hearth.local/api/panel'))).json()).blocks.owlery.note).toBeNull();
     for (const [i, id] of ['lineAAAA1', 'lineBBBB2', 'lineCCCC3'].entries()) {
       const answer = await wall(app, HOUSE, `${WALL}/strokes`, line(id, ['black', 'red', 'erase'][i]!, [1, 2, 3][i]!));
       expect(answer.status).toBe(200);
       expect((await answer.json()).note.ink.strokes.at(-1).id).toBe(id);
     }
-    const panel = (await (await app.fetch(new Request('http://burrow.local/api/panel'))).json()).blocks.owlery.note;
+    const panel = (await (await app.fetch(new Request('http://hearth.local/api/panel'))).json()).blocks.owlery.note;
     expect(panel.ink.strokes).toEqual([
       { id: 'lineAAAA1', p: [[10, 20], [30, 40]], c: 'black', w: 1 },
       { id: 'lineBBBB2', p: [[10, 20], [30, 40]], c: 'red', w: 2 },
@@ -280,13 +280,13 @@ describe('the wall\'s writes answer only the wall\'s own networks', () => {
     process.env.BURROW_WALL_NETS = NETS;
     const app = freshApp();
     for (const [method, path] of [['PUT', `${WALL}/strokes`], ['DELETE', WALL], ['GET', `${WALL}/strokes`], ['POST', WALL], ['POST', `${WALL}/everything`]] as const) {
-      const response = await app.fetch(new Request(`http://burrow.local${path}`, { method, headers: { host: 'burrow.local' } }), HOUSE);
+      const response = await app.fetch(new Request(`http://hearth.local${path}`, { method, headers: { host: 'hearth.local' } }), HOUSE);
       expect(response.status, `${method} ${path}`).toBe(404);
     }
   });
 });
 
-describe('Clear, its Undo, and a parent\'s phone (ISC-55)', () => {
+describe('Clear, its Undo, and a Keeper\'s phone (ISC-55)', () => {
   test('Clear starts a clean sheet; the wall\'s Undo brings the note back; a second Undo changes nothing', async () => {
     process.env.BURROW_WALL_NETS = NETS;
     const app = freshApp();
@@ -318,7 +318,7 @@ describe('Clear, its Undo, and a parent\'s phone (ISC-55)', () => {
     addStroke(db, line('lineAAAA1'), at);
     clearNote(db, 'clearOp01', at);
     expect(() => unclearNote(db, 'clearOp01', 'undoOp001', new Date(at.getTime() + WALL_UNCLEAR_MS + 1)))
-      .toThrow('too late to undo the clear here: a parent can bring the note back from a phone today');
+      .toThrow('too late to undo the clear here: a Keeper can bring the note back from a phone today');
     expect(noteView(db)!.ink.strokes).toEqual([]);
     expect(unclearNote(db, 'clearOp01', 'undoOp001', new Date(at.getTime() + WALL_UNCLEAR_MS))).toBe(true);
     expect(noteView(db)!.ink.strokes.map((s) => s.id)).toEqual(['lineAAAA1']);
@@ -330,7 +330,7 @@ describe('Clear, its Undo, and a parent\'s phone (ISC-55)', () => {
     addStroke(db, line('lineAAAA1'), at);
     clearNote(db, 'clearOp01', at);
     addStroke(db, line('lineBBBB2'), at);
-    // Writing ended the offer: a late Undo leaves the new line on the note and the old note where a parent finds it.
+    // Writing ended the offer: a late Undo leaves the new line on the note and the old note where a Keeper finds it.
     expect(unclearNote(db, 'clearOp01', 'undoOp001', at)).toBe(false);
     expect(noteView(db)!.ink.strokes.map((s) => s.id)).toEqual(['lineBBBB2']);
     expect(db.query<{ id: string }, []>("SELECT s.id FROM owlery_note_strokes s JOIN owlery_note_sheets h ON h.id = s.sheet WHERE h.state = 'cleared'").all())
@@ -353,7 +353,7 @@ describe('Clear, its Undo, and a parent\'s phone (ISC-55)', () => {
     addStroke(db, line('lineAAAA1'), at);
     clearNote(db, 'clearOp01', at);
     addStroke(db, line('lineBBBB2'), at);
-    // A parent's phone brings the cleared note back over lines written since (the wall's Undo no longer can, #45).
+    // A Keeper's phone brings the cleared note back over lines written since (the wall's Undo no longer can, #45).
     const sheet = db.query<{ id: string }, []>("SELECT id FROM owlery_note_sheets WHERE state = 'cleared'").get()!.id;
     restoreCleared(db, sheet, at);
     expect(noteView(db)!.ink.strokes.map((s) => s.id)).toEqual(['lineAAAA1']);
@@ -375,7 +375,7 @@ describe('Clear, its Undo, and a parent\'s phone (ISC-55)', () => {
     expect(db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM owlery_note_strokes').get()!.n).toBe(1);
   });
 
-  test('a parent reads the last cleared note on a phone and brings it back; a girl cannot', async () => {
+  test('a Keeper reads the last cleared note on a phone and brings it back; a member cannot', async () => {
     process.env.BURROW_WALL_NETS = NETS;
     const app = freshApp();
     await wall(app, HOUSE, `${WALL}/strokes`, line('lineAAAA1'));
@@ -425,7 +425,7 @@ describe('Clear, its Undo, and a parent\'s phone (ISC-55)', () => {
   });
 });
 
-describe('the note is durable: it exports and restores with the Burrow (ISC-57)', () => {
+describe('the note is durable: it exports and restores with the Hearth (ISC-57)', () => {
   const sheetsAndLines = (db: DB) => ({
     sheets: db.query('SELECT * FROM owlery_note_sheets ORDER BY id').all(),
     strokes: db.query('SELECT * FROM owlery_note_strokes ORDER BY id').all(),
@@ -455,7 +455,6 @@ describe('the note is durable: it exports and restores with the Burrow (ISC-57)'
     // The keeper's lines in server/restore-drill.ts (NOTE_CARRIED): before them the drill only counted the note's rows.
     const live = freshDb();
     seedUsers(live);
-    seedContent(live);
     const at = new Date('2026-11-22T15:00:00.000Z');
     addStroke(live, line('lineAAAA1', 'gold', 3), at);
     addStroke(live, line('lineBBBB2', 'blue', 2), new Date(at.getTime() + 1000));

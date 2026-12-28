@@ -1,5 +1,5 @@
 /**
- * The Daily Burrow on the server (run ISA wall-kit F5, lane F,
+ * The Daily Hearth on the server (run ISA wall-kit F5, lane F,
  * release Fa): server/modules/pensieve/front.ts. A parent sets the night hours
  * on a signed-in phone (9 PM to 6 AM until one does, ISC-49); the wall's panel
  * carries them in the Pensieve block's `front`, with no moving photograph while
@@ -28,7 +28,7 @@ import * as motion from '../server/modules/pensieve/motion.ts';
 import { pensieve } from '../server/modules/pensieve/index.ts';
 import { RESERVED_MIGRATIONS } from '../server/modules/reserved-migrations.ts';
 import { syncPensieve } from '../server/modules/pensieve/sync.ts';
-import { seedContent, seedUsers } from '../server/seed.ts';
+import { seedUsers } from '../server/seed.ts';
 import { fakeImmich, library, localToday, ZONE } from './fixtures/pensieve-immich.ts';
 
 const KEY = 'SENTINEL';
@@ -43,21 +43,21 @@ afterEach(() => {
 });
 
 function isolateEnv(vars: Record<string, string>): void {
-  const saved = Object.entries(process.env).filter(([key]) => key.startsWith('BURROW_'));
+  const saved = Object.entries(process.env).filter(([key]) => key.startsWith('BURROW_') && key !== 'BURROW_FAMILY_CONFIG');
   for (const [key] of saved) delete process.env[key];
   Object.assign(process.env, { BURROW_TZ: ZONE, ...vars });
   cleanups.push(() => {
-    for (const key of Object.keys(process.env)) if (key.startsWith('BURROW_')) delete process.env[key];
+    for (const key of Object.keys(process.env)) if (key.startsWith('BURROW_') && key !== 'BURROW_FAMILY_CONFIG') delete process.env[key];
     for (const [key, value] of saved) process.env[key] = value;
   });
 }
 
-/** The seed's people by role, never by name: two parents and a child. */
+/** The seed's people by role, never by name: two Keepers and a child. */
 function seededPeople(db: { query: (sql: string) => { all: () => unknown[] } }) {
   const rows = db.query("SELECT id, username, role FROM users WHERE disabled_at IS NULL ORDER BY id").all() as { id: string; username: string | null; role: string }[];
-  const parents = rows.filter((row) => row.role === 'admin');
+  const keepers = rows.filter((row) => row.role === 'admin');
   const child = rows.find((row) => row.role === 'member')!;
-  return { parent: parents[0]!.id, other: parents[1]!.id, child: child.id, childUsername: child.username! };
+  return { parent: keepers[0]!.id, other: keepers[1]!.id, child: child.id, childUsername: child.username! };
 }
 
 async function house() {
@@ -86,9 +86,9 @@ async function house() {
     return cookies.get(who)!;
   };
   async function call(path: string, who: string | null, init: { method?: string; body?: unknown } = {}) {
-    const res = await app.fetch(new Request(`http://burrow.local${path}`, {
+    const res = await app.fetch(new Request(`http://hearth.local${path}`, {
       method: init.method ?? 'GET',
-      headers: { host: 'burrow.local', origin: 'http://burrow.local', 'content-type': 'application/json', ...(who ? { cookie: cookie(who) } : {}) },
+      headers: { host: 'hearth.local', origin: 'http://hearth.local', 'content-type': 'application/json', ...(who ? { cookie: cookie(who) } : {}) },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     }));
     const text = await res.text();
@@ -97,7 +97,7 @@ async function house() {
     return { status: res.status, body };
   }
   const wall = (path: string, ip: string, headers: Record<string, string> = {}) =>
-    app.fetch(new Request(`http://burrow.local${path}`, { headers: { host: 'burrow.local', ...headers } }), ip);
+    app.fetch(new Request(`http://hearth.local${path}`, { headers: { host: 'hearth.local', ...headers } }), ip);
   const panel = async () => (await (await wall('/api/panel', HOUSE)).json()).blocks.pensieve;
   return { app, db: app.db, ids, call, wall, panel, lib };
 }
@@ -122,8 +122,8 @@ describe('the lane is on, through the seams the foundation cut', () => {
   });
 });
 
-describe('ISC-49: the night hours, 9 PM to 6 AM until a parent sets them, on a signed-in phone', () => {
-  test('the panel carries them with no moving photograph; a parent sets them, the panel follows, and the audit row holds only the times', async () => {
+describe('ISC-49: the night hours, 9 PM to 6 AM until a Keeper sets them, on a signed-in phone', () => {
+  test('the panel carries them with no moving photograph; a Keeper sets them, the panel follows, and the audit row holds only the times', async () => {
     const h = await house();
     expect((await h.panel()).front).toEqual({ rest: { from: '21:00', to: '06:00' }, live: [] });
     expect((await h.call(`${P}/front`, 'parent')).body).toEqual({ rest: { from: '21:00', to: '06:00' }, set: false });
@@ -135,17 +135,17 @@ describe('ISC-49: the night hours, 9 PM to 6 AM until a parent sets them, on a s
     expect(rows).toEqual([{ action: 'pensieve.front.rest', target: 'night', meta: JSON.stringify({ from: '20:30', to: '06:45' }) }]);
   });
 
-  test('a tap sends only the end it moved, so two parents moving different ends never undo each other (fix round, digest #14)', async () => {
+  test('a tap sends only the end it moved, so two Keepers moving different ends never undo each other (fix round, digest #14)', async () => {
     const h = await house();
     expect((await h.call(`${P}/front`, 'other', { method: 'PUT', body: { to: '07:00' } })).body).toEqual({ rest: { from: '21:00', to: '07:00' }, set: true });
-    // The first parent's phone still shows 06:00 for the wake; its tap on the rest sends only the rest.
+    // The first Keeper's phone still shows 06:00 for the wake; its tap on the rest sends only the rest.
     expect((await h.call(`${P}/front`, 'parent', { method: 'PUT', body: { from: '21:15' } })).body).toEqual({ rest: { from: '21:15', to: '07:00' }, set: true });
     expect(h.db.query('SELECT rest_from, wake_at FROM pensieve_front').get()).toEqual({ rest_from: '21:15', wake_at: '07:00' });
     // Both ends together still set both.
     expect((await h.call(`${P}/front`, 'parent', { method: 'PUT', body: { from: '20:00', to: '06:30' } })).body.rest).toEqual({ from: '20:00', to: '06:30' });
   });
 
-  test('only a parent sets them; a time off the quarter hour, the same two times or any other key is refused in words', async () => {
+  test('only a Keeper sets them; a time off the quarter hour, the same two times or any other key is refused in words', async () => {
     const h = await house();
     expect((await h.call(`${P}/front`, 'child')).status).toBe(403);
     expect((await h.call(`${P}/front`, 'child', { method: 'PUT', body: { from: '20:00', to: '07:00' } })).status).toBe(403);
@@ -172,14 +172,14 @@ describe('ISC-51: the front page reads only the panel, which answers 404 through
       expect((await h.wall(`${WALL}/asset/${item.id}/video`, HOUSE)).status).toBe(404);
       expect((await h.wall(`${WALL}/motion/${item.id}`, HOUSE)).status).toBe(404);
     }
-    // The routes the lane adds are the parents' two, both signed-in and admin; none is a wall route.
+    // The routes the lane adds are the Keepers' two, both signed-in and admin; none is a wall route.
     const added = pensieve.routes.filter((route) => route.path === '/front');
     expect(added.map((route) => `${route.method} ${route.admin}`)).toEqual(['GET true', 'PUT true']);
   });
 });
 
 describe('the night hours round-trip through pensieve/front.json, and the drill reads them column by column', () => {
-  test('no file until a parent sets them; the file names the setter by username; a restore refuses what a parent could not have set', async () => {
+  test('no file until a Keeper sets them; the file names the setter by username; a restore refuses what a Keeper could not have set', async () => {
     const h = await house();
     expect(front.exportFront(h.db)).toEqual([]);
     await h.call(`${P}/front`, 'parent', { method: 'PUT', body: { from: '21:30', to: '06:15' } });
@@ -206,8 +206,8 @@ describe('the night hours round-trip through pensieve/front.json, and the drill 
     };
     expect(bad({ ...rows[0], from: '21:10' })).toThrow(/could not have set/);
     expect(bad({ ...rows[0], to: rows[0].from })).toThrow(/could not have set/);
-    expect(bad({ ...rows[0], set_by: 'nobody.at.all' })).toThrow(/names no parent/);
-    // A setter whose role a parent changed later restores as written (fix round, digest #15): this was refused before.
+    expect(bad({ ...rows[0], set_by: 'nobody.at.all' })).toThrow(/names no Keeper/);
+    // A setter whose role a Keeper changed later restores as written (fix round, digest #15): this was refused before.
     expect(bad({ ...rows[0], set_by: seededPeople(h.db).childUsername })).not.toThrow();
     expect(bad({ ...rows[0], extra: 1 })).toThrow(/malformed/);
   });
@@ -218,7 +218,6 @@ describe('the night hours round-trip through pensieve/front.json, and the drill 
     const live = openDb(join(dir, 'live.sqlite'), allMigrations());
     cleanups.push(() => live.close());
     seedUsers(live);
-    seedContent(live);
     live.query("INSERT INTO pensieve_front (id, rest_from, wake_at, set_by, set_at) VALUES (1, '22:00', '05:45', ?, '2026-11-22T03:00:00.000Z')").run(seededPeople(live).parent);
     const out = join(dir, 'export');
     writeExport(live, out);

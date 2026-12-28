@@ -1,6 +1,6 @@
 /**
  * One floor of the wall's Map, as in the approved mockup's floor panels
- * (mockups/previews/wall-map-v1.html, Alex's yes 2026-11-21; run ISA burrow-wall-map lane F).
+ * (mockups/previews/wall-map-v1.html, Alex's yes 2026-11-21; run ISA wall-map lane F).
  * The floor draws only inside its own box: a flat hand-inked map on the parchment (ISC-15, Alex
  * 2026-11-23: no painted floor, no 3D, no room glow). Its drawing is the house's own detail as
  * flat etched ink, /map/ink-f{n}.webp, traced from the painted plan so every wall stays where it

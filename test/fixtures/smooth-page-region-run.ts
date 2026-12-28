@@ -288,12 +288,12 @@ if (scenario === 'partial') {
   const on = { visit: 1, direction: 'forward' as const, scrollTo: 0, motion: true };
   const plain = { reducedMotion: false, noPageMotion: false, windowFixed: false };
   const cases: Record<string, string | null> = {};
-  for (const [from, to] of [['/', '/owlery'], ['/', '/review'], ['/review', '/'], ['/', '/prayer/today'], ['/prayer/today', '/prayer'],
-    ['/', '/videos'], ['/videos', '/videos/shelf'], ['/videos/shelf', '/videos/new'], ['/', '/panel'], ['/panel', '/panel/tasks']] as const) {
+  for (const [from, to] of [['/', '/owlery'], ['/', '/tasks/list'], ['/tasks/list', '/grocery'],
+    ['/', '/pensieve'], ['/pensieve', '/pensieve/shelf'], ['/pensieve/shelf', '/pensieve/new'], ['/', '/panel'], ['/panel', '/panel/tasks']] as const) {
     cases[`${from} → ${to}`] = region.entryAttribute('slide', on, from, to, plain);
   }
   cases['reduced motion'] = region.entryAttribute('slide', on, '/', '/owlery', { ...plain, reducedMotion: true });
-  cases['typing run'] = region.entryAttribute('slide', on, '/', '/owlery', { ...plain, noPageMotion: true });
+  cases['a still page'] = region.entryAttribute('slide', on, '/', '/owlery', { ...plain, noPageMotion: true });
   cases['browser Back'] = region.entryAttribute('slide', { ...on, motion: false }, '/', '/owlery', plain);
   cases['off'] = region.entryAttribute('off', on, '/', '/owlery', plain);
   result = { cases, pageChange: region.PAGE_CHANGE };

@@ -5,7 +5,7 @@
  *
  *   HolidaySky     drifting pieces on the ground, behind the cards
  *   HolidayOver    card trim, the greeting ribbon, the day's hidden find, visitors and bursts (z-index 30:
- *                  over the cards, under the health pill, the gear, the Daily Burrow, Pat and the timers)
+ *                  over the cards, under the health pill, the gear, the Daily Hearth, Pat and the timers)
  *   HolidayMotif   the picture beside the house name; tap it for a burst
  *
  * Everything here is a picture (pointer-events: none) except the motif and the
@@ -204,14 +204,14 @@ export function HolidayOver({ season, now }: { season: SeasonName; now: Date }) 
 function Corners({ motif }: { motif: Motif }) {
   if (motif === 'web') {
     // Cobwebs hang in each card's top right corner, inside its frame.
-    const cards = [WALL_CARDS.today, WALL_CARDS.music, WALL_CARDS.tasks, WALL_CARDS.verse];
+    const cards = [WALL_CARDS.today, WALL_CARDS.music, WALL_CARDS.tasks, WALL_CARDS.house];
     return <>{cards.map((c, i) => <i key={i} className="hol-corner hol-web" style={{ left: c.left + c.width - 86, top: c.top }}><MotifSvg motif="web" /></i>)}</>;
   }
   const spots = [
     { left: WALL_CARDS.today.left + WALL_CARDS.today.width - 34, top: WALL_CARDS.today.top - 18, r: 18 },
     { left: WALL_CARDS.tasks.left - 20, top: WALL_CARDS.tasks.top - 18, r: -16 },
     { left: WALL_CARDS.music.left - 18, top: WALL_CARDS.music.top + WALL_CARDS.music.height - 34, r: -24 },
-    { left: WALL_CARDS.verse.left + WALL_CARDS.verse.width - 34, top: WALL_CARDS.verse.top - 18, r: 14 },
+    { left: WALL_CARDS.house.left + WALL_CARDS.house.width - 34, top: WALL_CARDS.house.top - 18, r: 14 },
   ];
   return (
     <>

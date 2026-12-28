@@ -7,7 +7,6 @@ import { pictureFor, taskPictureToStore } from '../../../shared/tasks-pictures.t
 import { isDue, dueDayCount } from './rules.ts';
 import { turnFor } from './turns.ts';
 import { providedHabits } from '../../daily-habits.ts';
-import { listedPays, partsKoin, validPay } from './koin-pay.ts';
 export const PARTS = ['morning', 'afternoon', 'evening'] as const;
 export type Part = typeof PARTS[number] | 'anytime';
 export type Step = {
@@ -120,7 +119,7 @@ function text(value: unknown, label: string, max: number): string {
   return value.trim();
 }
 export function editedTask(db: DB, b: Record<string, unknown>, old?: Task): Task {
-  const allowed = ['name', 'picture', 'parts', 'rule', 'who', 'mode', 'steps', 'habit', 'worth', 'start_person'];
+  const allowed = ['name', 'picture', 'parts', 'rule', 'who', 'mode', 'steps', 'habit', 'start_person'];
   if (Object.keys(b).some(k => !allowed.includes(k)))
     throw badRequest('unknown task field');
   const day = todayKey();
@@ -162,11 +161,6 @@ export function editedTask(db: DB, b: Record<string, unknown>, old?: Task): Task
   const habit = b.habit === undefined ? old?.habit ?? false : b.habit;
   if (typeof habit !== 'boolean' || (habit && rule.freq === 'once'))
     throw badRequest('a habit needs a repeating schedule');
-  // What a task pays is whole Burrow Koin, 0 to 500 (ISC-76). An older fraction already stored is kept as
-  // it is until a parent sets it again; it pays nothing meanwhile (koin-pay.ts).
-  if (b.worth !== undefined && b.worth !== null && !validPay(b.worth))
-    throw badRequest('what a task pays is a whole number of Koin from 0 to 500');
-  const worth: number | null = b.worth === undefined ? old?.worth ?? null : b.worth === 0 || b.worth === null ? null : b.worth;
   // A write stores a key of the painted set, never a glyph (wall beats ISC-71, ISC-120): an old glyph becomes its key,
   // anything else the keyword pick of the name. A task that keeps its old picture keeps it as stored.
   const picture = b.picture === undefined ? old?.picture ?? pictureFor(name) : taskPictureToStore(text(b.picture, 'picture', 16), name);
@@ -188,7 +182,7 @@ export function editedTask(db: DB, b: Record<string, unknown>, old?: Task): Task
       throw badRequest('the starting person must be on the roster');
     turn_offset = i;
   }
-  return { id: old?.id ?? rid('task'), name, picture, parts: Number(parts), rule, anchor, mode, who: roster, steps, habit, worth, turn_anchor: changed || !old || b.start_person !== undefined ? day : old.turn_anchor, turn_offset, archived_at: old?.archived_at ?? null, created_at: old?.created_at ?? new Date().toISOString() };
+  return { id: old?.id ?? rid('task'), name, picture, parts: Number(parts), rule, anchor, mode, who: roster, steps, habit, worth: old?.worth ?? null, turn_anchor: changed || !old || b.start_person !== undefined ? day : old.turn_anchor, turn_offset, archived_at: old?.archived_at ?? null, created_at: old?.created_at ?? new Date().toISOString() };
 }
 export function eventsFor(db: DB, task: Task, user: string, day: string, part: Part): Event[] {
   return db.query<Event, [
@@ -276,7 +270,7 @@ export function streakFor(db: DB, task: Task, user: string, day: string): number
   return streak;
 }
 /**
- * The habits other modules keep for her (the contract's `dailyHabits`, the Remembrall task): one
+ * The habits other modules keep for a person (the contract's `dailyHabits`): one
  * anytime item each, shaped like a written habit, with the module's own done and streak and the
  * place tapping it goes (`href`). Nothing here reads or writes a Tasks mark.
  */
@@ -285,22 +279,17 @@ function providedItems(db: DB, user: string, day: string, at: number, board: boo
 }
 export function listFor(db: DB, user: string, day = todayKey(), at = Date.now(), board = false) {
   const current = currentPart(at);
-  // Her own list says what each row pays her in whole Burrow Koin (ISC-121), from the same question the
-  // tick asks (`partsKoin`), so it never promises pay the tick will not give: an open row, what ticking
-  // it pays; a done row, what its tick paid; null for nothing. The login-free board carries no pay.
   return [...tasksIn(db).flatMap(task => {
     if(task.archived_at||!assigned(task,user,day))return [];
     const version = occurrenceDefinition(db, task, user, day);
     if (!version || !dueFor(db, version, user, day))
       return [];
     const streak = streakFor(db, task, user, dayOf(at));
-    const koin = board ? null : partsKoin(db, version, taskParts(version), user, day, part => folded(version, eventsFor(db, version, user, day, part)).done);
     return taskParts(version).map(part => {
       const state = folded(version, eventsFor(db, version, user, day, part));
-      const pays = koin ? { pays: listedPays(koin.get(part)!, state.done) } : {};
-      return { id: task.id, name: version.name, picture: version.picture, part, day, done: state.done, state: state.done ? 'done' as const : state.sent_back ? 'sent_back' as const : 'to_do' as const, steps: state.steps, note: state.note, habit: version.habit, ...(board ? { flame: version.habit && streak > 0 } : { streak: version.habit ? streak : null }), your_turn: version.mode === 'turns', repeat: ruleWords(version.rule), href: undefined as string | undefined, ...pays };
+      return { id: task.id, name: version.name, picture: version.picture, part, day, done: state.done, state: state.done ? 'done' as const : state.sent_back ? 'sent_back' as const : 'to_do' as const, steps: state.steps, note: state.note, habit: version.habit, ...(board ? { flame: version.habit && streak > 0 } : { streak: version.habit ? streak : null }), your_turn: version.mode === 'turns', repeat: ruleWords(version.rule), href: undefined as string | undefined };
     });
-  }), ...providedItems(db, user, day, at, board).map(item => ({ ...item, ...(board ? {} : { pays: null }) }))].sort((a, b) => board
+  }), ...providedItems(db, user, day, at, board)].sort((a, b) => board
     ? Number(b.part === current) - Number(a.part === current) || Number(a.done) - Number(b.done)
     : Number(a.done) - Number(b.done) || Number(b.part === current) - Number(a.part === current));
 }

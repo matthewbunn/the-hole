@@ -1,5 +1,5 @@
 import { afterEach, expect, setSystemTime, test } from 'bun:test';
-import { createTaskSpeaker, createWallIdleLock, wallSessionTransport, saveTaskWithPreference, taskSections, taskDraft, taskInput, taskPartOrder, type TaskTransport } from '../client/src/tasks-client.ts';
+import { createWallIdleLock, saveTask, wallSessionTransport, taskSections, taskDraft, taskInput, taskPartOrder, type TaskTransport } from '../client/src/tasks-client.ts';
 import type { SavedTask, TaskItem, TasksToday } from '../client/src/api.ts';
 import { house, cleanupTasks } from './fixtures/tasks.ts';
 import { userId } from '../server/seed.ts';
@@ -7,7 +7,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { TasksBoardView } from '../client/src/screens/TasksWall.tsx';
 import { TaskStreak } from '../client/src/screens/TaskList.tsx';
-import { TaskParent } from '../client/src/screens/TaskParent.tsx';
+import { TaskOverview } from '../client/src/screens/TaskOverview.tsx';
 import { TaskEditor } from '../client/src/screens/TaskEditor.tsx';
 import type { TasksBoard, TasksKeeperPayload } from '../client/src/api.ts';
 afterEach(cleanupTasks);
@@ -15,7 +15,7 @@ afterEach(cleanupTasks);
 test('fix1: each board card has one heading per part and its own left/today count',async()=>{
   const {call}=house();setSystemTime(new Date('2026-10-24T19:40:00Z'));
   const board:TasksBoard=await (await call('Nora','/api/panel/m/tasks/today')).json();
-  const html=renderToStaticMarkup(createElement(TasksBoardView,{board,onFace:()=>{},onParent:()=>{}}));
+  const html=renderToStaticMarkup(createElement(TasksBoardView,{board,onFace:()=>{},onKeeper:()=>{}}));
   const cards=html.split('<article class="card tasks-board-card"').slice(1).map(card=>card.split('</article>')[0]);
   expect(cards).toHaveLength(4);
   for(const [index,card] of cards.entries()){
@@ -32,13 +32,13 @@ test('fix1: a zero streak has no flame while a live streak keeps its private num
   expect(renderToStaticMarkup(createElement(TaskStreak,{item:{...item,streak:4}}))).toContain('4 day streak');
 });
 
-test('fix1: the parent day list renders one row per task with its combined parts',async()=>{
-  const {call}=house(),girl=userId('Maya');
+test('fix1: the Keeper day list renders one row per task with its combined parts',async()=>{
+  const {call}=house(),member=userId('Maya');
   setSystemTime(new Date('2026-10-24T19:40:00Z'));
-  const payload:TasksKeeperPayload=await (await call('Sam',`/api/m/tasks/keeper?user=${girl}`)).json();
-  const noop=()=>{},html=renderToStaticMarkup(createElement(TaskParent,{payload,selectedDay:payload.today.day,busy:false,onPick:noop,onDay:noop,onEdit:noop,onAdd:noop,onRecord:noop,onSendBack:noop,onPin:async()=>{},onRead:noop}));
+  const payload:TasksKeeperPayload=await (await call('Sam',`/api/m/tasks/keeper?user=${member}`)).json();
+  const noop=()=>{},html=renderToStaticMarkup(createElement(TaskOverview,{payload,selectedDay:payload.today.day,busy:false,onPick:noop,onDay:noop,onEdit:noop,onAdd:noop,onRecord:noop,onSendBack:noop,onPin:async()=>{}}));
   const unique=new Set(payload.today.items.map(item=>item.id));expect(unique.size).toBeGreaterThan(2);
-  expect(html.match(/class="tasks-parent-entry/g)).toHaveLength(unique.size);
+  expect(html.match(/class="tasks-keeper-entry/g)).toHaveLength(unique.size);
   expect(html).toContain('Morning + Evening');expect(html).not.toContain('Tick ✓');
 });
 
@@ -46,7 +46,7 @@ test('fix1: display order wraps later parts, any time, then earlier parts withou
   expect(taskPartOrder('afternoon')).toEqual(['afternoon','evening','anytime','morning']);
   const base:TaskItem={id:'a',name:'Task',picture:'📝',part:'morning',day:'2026-10-24',done:false,state:'to_do',steps:[],note:null,habit:false,streak:null,your_turn:false,repeat:'every day'};
   const items=['morning','anytime','evening','afternoon'].map((part,i)=>({...base,id:String(i),part:part as TaskItem['part']}));
-  const result=taskSections({day:base.day,current_part:'afternoon',user_id:'a',read_aloud:false,items});
+  const result=taskSections({day:base.day,current_part:'afternoon',user_id:'a',items});
   expect([result.next!,...result.todo].map(item=>item.part)).toEqual(taskPartOrder('afternoon'));
   expect(items.map(item=>item.part)).toEqual(['morning','anytime','evening','afternoon']);
 });
@@ -55,7 +55,7 @@ test('fix1: completed rows follow all unfinished rows, with one part heading eve
   const {call}=house();setSystemTime(new Date('2026-10-24T19:40:00Z'));
   await call('Nora','/api/m/tasks/marks','POST',{task_id:'task_seed_bed',part:'morning',done:true});
   const board:TasksBoard=await (await call('Nora','/api/panel/m/tasks/today')).json();
-  const html=renderToStaticMarkup(createElement(TasksBoardView,{board,onFace:()=>{},onParent:()=>{}}));
+  const html=renderToStaticMarkup(createElement(TasksBoardView,{board,onFace:()=>{},onKeeper:()=>{}}));
   const card=html.split('<article class="card tasks-board-card"')[3]!.split('</article>')[0]!;
   expect(card.lastIndexOf('data-done="false"')).toBeLessThan(card.indexOf('data-done="true"'));
   expect(card.match(/class="label tasks-part[^\"]*">Morning/g)).toHaveLength(1);
@@ -63,10 +63,10 @@ test('fix1: completed rows follow all unfinished rows, with one part heading eve
 });
 
 test('fix1: parent tick and untick controls live inside the task sheet for every due part',async()=>{
-  const {call}=house(),girl=userId('Maya');
-  const payload:TasksKeeperPayload=await (await call('Sam',`/api/m/tasks/keeper?user=${girl}`)).json();
-  const saved=payload.tasks.find(task=>task.name==='Kitchen zone')!,person=payload.people.find(p=>p.id===girl)!;
-  const html=renderToStaticMarkup(createElement(TaskEditor,{person,people:payload.people,saved,readAloud:false,busy:false,onSave:async()=>{},onBack:()=>{},todayItems:payload.today.items.filter(item=>item.id===saved.id),onMark:()=>{},onSendBack:()=>{}}));
+  const {call}=house(),member=userId('Maya');
+  const payload:TasksKeeperPayload=await (await call('Sam',`/api/m/tasks/keeper?user=${member}`)).json();
+  const saved=payload.tasks.find(task=>task.name==='Kitchen zone')!,person=payload.people.find(p=>p.id===member)!;
+  const html=renderToStaticMarkup(createElement(TaskEditor,{person,people:payload.people,saved,busy:false,onSave:async()=>{},onBack:()=>{},todayItems:payload.today.items.filter(item=>item.id===saved.id),onMark:()=>{},onSendBack:()=>{}}));
   expect(html).toContain('Today for Maya');expect(html).toContain('Tick Kitchen zone · Morning');expect(html).toContain('Tick Kitchen zone · Evening');
 });
 
@@ -113,49 +113,22 @@ test('personal sections preserve the server order and fold finished items away',
   expect(taskSections({items} as TasksToday)).toEqual({next:items[1],todo:[items[2]],done:[items[0]]});
 });
 
-test('a new daily task needs only its name after opening the selected girl’s form',()=>{
+test('a new daily task needs only its name after opening the selected member’s form',()=>{
   const draft=taskDraft('nora');draft.name='Fold the laundry';
   expect(taskInput(draft)).toMatchObject({name:'Fold the laundry',picture:'fold',who:['nora'],rule:{freq:'daily',interval:1},parts:0,mode:'each'});
 });
 
 test('editor output creates new steps and preserves existing step identities and turn anchors on an edit',async()=>{
-  const {call,app}=house(),girl=userId('Nora'),draft=taskDraft(girl);
-  draft.name='Fold the laundry';draft.mode='turns';draft.who=[girl,userId('Leo')];
+  const {call,app}=house(),member=userId('Nora'),draft=taskDraft(member);
+  draft.name='Fold the laundry';draft.mode='turns';draft.who=[member,userId('Leo')];
   draft.steps=[{id:'temporary-ui-key',name:'Towels',persisted:false}];
   const response=await call('Sam','/api/m/tasks/tasks','POST',taskInput(draft));expect(response.status).toBe(200);
   const saved:SavedTask=await response.json();expect(saved.steps[0].id).not.toBe('temporary-ui-key');
-  const edit=taskDraft(girl,saved);expect(edit.start_person).toBeUndefined();
+  const edit=taskDraft(member,saved);expect(edit.start_person).toBeUndefined();
   edit.name='Fold and put away';edit.steps.push({id:'new-ui-key',name:'Put away',persisted:false});
   const changed=await call('Sam',`/api/m/tasks/tasks/${saved.id}`,'PATCH',taskInput(edit));expect(changed.status).toBe(200);
   const updated:SavedTask=await changed.json();expect(updated.steps[0].id).toBe(saved.steps[0].id);expect(updated.steps[1].name).toBe('Put away');expect(updated.turn_anchor).toBe(saved.turn_anchor);expect(updated.turn_offset).toBe(saved.turn_offset);
   expect(app.db.query('SELECT count(*) n FROM tasks_tasks WHERE id=?').get(saved.id)).toEqual({n:1});
-});
-
-test('task speaker uses the returned private audio path, plays once, and revokes its URL on stop',async()=>{
-  const calls:string[]=[],revoked:string[]=[];let played=0,paused=0;
-  const request:TaskTransport=async<T,>(path:string,method?:string)=>{calls.push(`${method} ${path}`);return {state:'ready',audio:'/api/panel/m/tasks/tasks/a/audio'} as T;};
-  const speaker=createTaskSpeaker(request,async(path,signal)=>{expect(path).toBe('/api/panel/m/tasks/tasks/a/audio');expect(signal.aborted).toBe(false);return new Blob(['voice']);},()=>({play:async()=>{played++;},pause:()=>{paused++;},onended:null}),{createObjectURL:()=> 'blob:task',revokeObjectURL:url=>revoked.push(url)});
-  await speaker.speak('a');expect(calls).toEqual(['POST /tasks/a/narration']);expect(played).toBe(1);speaker.stop();expect(paused).toBe(1);expect(revoked).toEqual(['blob:task']);
-});
-
-test('a phone that blocks async playback can play the ready clip on the next picture tap without another fetch',async()=>{
-  let requests=0,fetches=0,plays=0,inGesture=false;
-  const request:TaskTransport=async<T,>()=>{requests++;return {state:'ready',audio:'/api/m/tasks/tasks/a/audio'} as T;};
-  const speaker=createTaskSpeaker(request,async()=>{fetches++;return new Blob(['voice']);},()=>({play:()=>{plays++;if(!inGesture)return Promise.reject(new Error('NotAllowedError'));return Promise.resolve();},pause:()=>{},onended:null}),{createObjectURL:()=> 'blob:ready',revokeObjectURL:()=>{}});
-  await expect(speaker.speak('a')).rejects.toThrow('Tap the picture again');
-  inGesture=true;const retry=speaker.speak('a');inGesture=false;await retry;
-  expect(requests).toBe(1);expect(fetches).toBe(1);expect(plays).toBe(2);speaker.stop();
-});
-
-test('locking during voice generation or the audio fetch cannot start playback',async()=>{
-  let finish:(value:unknown)=>void=()=>{},played=0;
-  const request:TaskTransport=<T,>()=>new Promise<T>(resolve=>{finish=value=>resolve(value as T);});
-  const speaker=createTaskSpeaker(request,async()=>new Blob(['voice']),()=>({play:async()=>{played++;},pause:()=>{},onended:null}));
-  const work=speaker.speak('a');speaker.stop();finish({state:'ready',audio:'/api/m/tasks/tasks/a/audio'});await work;expect(played).toBe(0);
-  let finishAudio:(blob:Blob)=>void=()=>{};
-  const ready:TaskTransport=async<T,>()=>({state:'ready',audio:'/api/m/tasks/tasks/a/audio'} as T);
-  const fetching=createTaskSpeaker(ready,()=>new Promise(resolve=>{finishAudio=resolve;}),()=>({play:async()=>{played++;},pause:()=>{},onended:null}));
-  const pending=fetching.speak('a');await Promise.resolve();fetching.stop();finishAudio(new Blob(['voice']));await pending;expect(played).toBe(0);
 });
 
 test('a delayed response or refusal from an old wall session cannot replace or close the new one',async()=>{
@@ -174,17 +147,17 @@ test('a wall response arriving after the idle deadline is discarded and the sess
   live=false;finish({items:['old day']});await expect(pending).rejects.toThrow('Open your list with your PIN again');expect(closed).toBe(1);
 });
 
-test('retry after a failed read-aloud preference keeps the submitted setting and never creates a second task',async()=>{
+test('a retry after a failed save never creates a second task',async()=>{
   const {call,app}=house(),user=userId('Nora'),draft=taskDraft(user);draft.name='Read together';
-  let id:string|undefined,failPreference=true,creates=0;
+  let id:string|undefined,fail=true,creates=0;
   const request:TaskTransport=async<T,>(path:string,method='GET',body?:unknown)=>{
-    if(path.startsWith('/people/')&&failPreference){failPreference=false;throw new Error('Preference connection failed');}
+    if(method==='PATCH'&&fail){fail=false;throw new Error('Connection failed');}
     if(path==='/tasks'&&method==='POST')creates++;
     const response=await call('Sam',`/api/m/tasks${path}`,method,body),value=await response.json();if(!response.ok)throw new Error(value.message);return value as T;
   };
-  const input={task:taskInput(draft),user,read:true,previousRead:false,onSaved:(saved:SavedTask)=>{id=saved.id;}};
-  await expect(saveTaskWithPreference(request,input)).rejects.toThrow('Preference connection failed');expect(id).toBeDefined();
-  const recovered=await saveTaskWithPreference(request,{...input,id});expect(recovered.id).toBe(id!);expect(creates).toBe(1);
+  const input={task:taskInput(draft),onSaved:(saved:SavedTask)=>{id=saved.id;}};
+  await saveTask(request,input);expect(id).toBeDefined();
+  await expect(saveTask(request,{...input,id})).rejects.toThrow('Connection failed');
+  const recovered=await saveTask(request,{...input,id});expect(recovered.id).toBe(id!);expect(creates).toBe(1);
   expect(app.db.query('SELECT count(*) n FROM tasks_tasks WHERE name=?').get(draft.name)).toEqual({n:1});
-  const today=await (await call('Nora','/api/m/tasks/today')).json();expect(today.read_aloud).toBe(true);
 });

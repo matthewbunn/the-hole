@@ -35,14 +35,14 @@ export function boundKeeper(db: DB, actor: Actor): boolean {
  *
  * Eight surfaces across five files each took `?user=` from an agent AT FACE
  * VALUE — one line apiece, the same line — so any token holding the scope could
- * read one child's mail, another's prayers, a third's assignments. An agent is
+ * read one person's mail and another's tasks. An agent is
  * not a person: it acts as the person its token is bound to, and an unbound
  * token has nobody to be.
  *
  * `keeperMayName` is the ONLY variation, and it exists so this helper can
  * mirror the surface it guards rather than flatten it: pass it where a Keeper
  * can already name another person through the SAME route as a signed-in user
- * (copywork's assignments), and leave it off where nobody can — mail, prayer,
+ * (a person's tasks), and leave it off where nobody can — mail,
  * the house map, the home screen, the perch — so the agent lane never grows a
  * reach the person lane does not have.
  */
@@ -68,21 +68,21 @@ export function agentPerson(
 }
 
 /**
- * WHICH GROWN-UP is behind this request — a person, or the person an agent is
+ * WHICH KEEPER is behind this request — a person, or the person an agent is
  * bound to (2026-09-06).
  *
  * The principal's directive is that every control a person can operate is
  * operable through that person's own agent, with the same reach and no more.
  * Handlers that recorded "which Keeper decided this" were reading
  * `actor.user.id`, which meant they had to refuse an agent outright — a
- * Keeper could hide a margin note in the Burrow but could not ask her own
+ * Keeper could change a thing in the Hearth but could not ask their own
  * agent to hide it. This answers the question the handlers were actually
  * asking, for both kinds of actor.
  *
  * It is NOT a gate on its own account, and it is not `isAdmin`: an agent is
  * never admin, so asking that of a token always answers no. The role read is
  * LIVE on every call, so a Keeper who is demoted or disabled takes her agents
- * down with her on the very next request — the training-v2 lesson, which cost
+ * down with her on the very next request, a lesson that cost
  * a hardening pass when demotion left bound tokens alive.
  *
  * The AUDIT row is a different question and keeps its own answer: `actorRef`
@@ -91,13 +91,13 @@ export function agentPerson(
  */
 export function keeperPerson(db: DB, actor: Actor): string {
   if (actor.kind === 'user') {
-    if (actor.user.role !== 'admin') throw forbidden('that one is for grown-ups');
+    if (actor.user.role !== 'admin') throw forbidden('that one is for Keepers');
     return actor.user.id;
   }
   if (actor.kind === 'agent' && actor.user_id && boundKeeper(db, actor)) {
     return actor.user_id;
   }
-  throw forbidden('that one is for grown-ups');
+  throw forbidden('that one is for Keepers');
 }
 
 /**

@@ -1,7 +1,7 @@
 /**
  * Pictures, faces and video, proxied from the house Immich (C21-C24).
  *
- * The browser only ever sees Burrow URLs; the key stays on the server. Every
+ * The browser only ever sees Hearth URLs; the key stays on the server. Every
  * byte route takes exactly a UUID, and an asset streams only after Immich's
  * own asset info says it is not archived, not trashed and in the timeline.
  * That answer is remembered for five minutes per asset, so a page of

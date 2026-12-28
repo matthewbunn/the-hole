@@ -2,14 +2,14 @@
 # The wall's own Google key: let the kitchen wall add events to the family calendar
 # (F7, calendar write plan v3 sections 3 and 19).
 #
-# Run on the Burrow host, as root:   sudo bash ~/burrow/tools/calendar-write/wall-key.sh
+# Run on the Hearth host, as root:   sudo bash ~/burrow/tools/calendar-write/wall-key.sh
 #
 # First mint the key on a workstation, by hand, signed in as the WALL's Google account:
 #   bun tools/calendar-auth.ts --wall --calendar <the family calendar id>
 # It must print the scope .../calendar.events and a role that writes.
 #
 # This asks for that refresh token without showing it and for the wall account's
-# address, and writes them to a root-only environment file the burrow service
+# address, and writes them to a root-only environment file the Hearth service
 # reads through its own drop-in (`calendar-wall.conf`), so `systemctl show burrow`
 # never prints the key. The family's `calendar.conf` is never touched. The server
 # checks the key's grant (exactly calendar.events) and the account's role on every
@@ -72,4 +72,4 @@ say "The wall's key is saved to $ENV_FILE (root only)."
 say "Drop-in written: $DROPIN"
 say "Now run this one line:"
 say "  sudo systemctl daemon-reload && sudo systemctl restart burrow"
-say "Then the parents' hub on a phone shows the wall's Google account; adding stays off if the parents' switch is off, or resumes if a parent already turned it on."
+say "Then the Keepers' hub on a phone shows the wall's Google account; adding stays off if the Keepers' switch is off, or resumes if a Keeper already turned it on."

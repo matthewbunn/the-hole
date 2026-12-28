@@ -11,7 +11,7 @@
  * that attribute.
  *
  * The boxes are the approved mockup's (beats-1-home.html at ?state=fullest,
- * approved on 2026-11-22): the note, six balances, a countdown, the
+ * approved on 2026-11-22): the note, a countdown, the
  * weather, the Timer control and the running timers all at their longest.
  * test/wall-beats-places.test.ts holds them to the stage, to their cards and
  * to each other, and holds wall-places.css to these numbers.
@@ -21,7 +21,6 @@ import { READY as TIMER } from '../timer-start/TimerControl.tsx';
 import { READY as NOTE } from '../note/NoteSlip.tsx';
 import { READY as DINNER } from '../dinner/DinnerLine.tsx';
 import { READY as COUNTDOWN } from '../countdowns/CountdownLine.tsx';
-import { READY as KOIN } from '../koin/KoinBadge.tsx';
 import { READY as PEOPLE } from '../people/EventPeople.tsx';
 import { facesChosen } from '../people/faces.tsx';
 import { TODAY_BUDGET, TODAY_ROW_PX, type TodayRowKind } from './today.ts';
@@ -31,12 +30,12 @@ import { comingCountdowns } from '../countdowns/countdowns.ts';
 import { dinnerOn } from '../dinner/dinner.ts';
 import { currentWeather } from '../weather/sky.ts';
 
-export const WALL_PLACE_IDS = ['weather', 'timer', 'note', 'dinner', 'countdown', 'koin', 'people'] as const;
+export const WALL_PLACE_IDS = ['weather', 'timer', 'note', 'dinner', 'countdown', 'people'] as const;
 export type WallPlaceId = (typeof WALL_PLACE_IDS)[number];
 
 /** Each place's lane switch, read from the lane's own file. */
 export const WALL_PLACE_READY: Readonly<Record<WallPlaceId, boolean>> = {
-  weather: WEATHER, timer: TIMER, note: NOTE, dinner: DINNER, countdown: COUNTDOWN, koin: KOIN, people: PEOPLE,
+  weather: WEATHER, timer: TIMER, note: NOTE, dinner: DINNER, countdown: COUNTDOWN, people: PEOPLE,
 };
 
 /** The places that are on, in a fixed order; empty while every lane is off. */
@@ -53,7 +52,7 @@ export function wallPlacesOn(ready: Readonly<Record<WallPlaceId, boolean>> = WAL
  * weather: while the wall has no reading to say (dormant, unavailable, or over
  * a day old on `now`; ISC-32) its place is left out, so the timers keep the
  * header row and the date stays where it is. With no `now` given, the weather
- * place is left out. The faces on Today's rows wait until a parent has chosen
+ * place is left out. The faces on Today's rows wait until a Keeper has chosen
  * a face for someone: with none chosen (or no people on the panel) the people
  * place is left out, so the card keeps exactly the live card's rows (the lead's
  * Today-card rule, 2026-11-22). The countdown takes the Tasks card's foot only
@@ -106,8 +105,6 @@ export const WALL_PLACES = {
   dinner: { lane: 'D10', in: 'today', left: 76, top: 460, width: 636, height: 66 },
   /** The Tasks card's foot, in place of "Tap your name": the nearest countdown (ISC-37). */
   countdown: { lane: 'D4', in: 'tasks', width: 496, height: 62 },
-  /** Under each girl's name: her balance (ISC-79). */
-  koin: { lane: 'G', in: 'tasks', width: 160, height: 52 },
   /** Each Today row, between the time and the title: the event's faces (ISC-12); `pastHeight` on a struck row. */
   people: { lane: 'C', in: 'today', width: 120, height: 54, pastHeight: 48 },
 } as const satisfies Record<WallPlaceId, {
@@ -129,7 +126,7 @@ export const WALL_CARDS = {
   music: { left: 44, top: 580, width: 700, height: 260 },
   tasks: { left: 772, top: 152, width: 540, height: 688 },
   photo: { left: 1340, top: 152, width: 536, height: 380, rotate: 1.1 },
-  verse: { left: 1340, top: 560, width: 536, height: 280 },
+  house: { left: 1340, top: 560, width: 536, height: 280 },
   dock: { left: 44, top: 868, width: 1832, height: 172 },
 } as const satisfies Record<string, WallBox>;
 
@@ -149,16 +146,3 @@ export const TODAY_ROW_PX_WITH_PEOPLE: Readonly<Record<TodayRowKind, number>> = 
   next: Math.max(TODAY_ROW_PX.next, WALL_PLACES.people.height + 30),
   later: Math.max(TODAY_ROW_PX.later, WALL_PLACES.people.height + 30),
 };
-
-/**
- * A girl's column on the Tasks card with her balance under her name (the
- * mockup's): the ring a little smaller, the count on a ribbon over the ring's
- * foot, then her name and her balance. Two rows of three fit with the
- * countdown at the foot; seven or more lists have no Koin place yet.
- */
-export const TASKS_WITH_KOIN = {
-  padTop: 24, padBottom: 20, label: 27.5, girlsTop: 16, rowGap: 16,
-  ring: 132, ribbon: 34, ribbonOverlap: 22, nameGap: 6, name: 37.4, koinGap: 6,
-  /** The most rows of three the Koin place is laid out for. */
-  rows: 2,
-} as const;

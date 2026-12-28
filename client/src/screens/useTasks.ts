@@ -1,18 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, isRefusal, type TaskItem, type TasksToday } from '../api.ts';
 import { kept } from '../kept.ts';
-import { createTaskSpeaker, type TaskTransport } from '../tasks-client.ts';
 import { TICK_TIMED_OUT, TickGuard, type TapPoint } from '../tick.ts';
 
-export function useTaskSpeaker(request:TaskTransport,wallSession?:string) {
-  const [voice,setVoice]=useState('');
-  const mounted=useRef(true);
-  const speaker=useMemo(()=>createTaskSpeaker(request,(path,signal)=>api.tasksAudio(path,signal,wallSession)),[request,wallSession]);
-  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;speaker.stop();};},[speaker]);
-  const hear=async(item:TaskItem)=>{setVoice('Asking Daddy’s voice…');try{await speaker.speak(item.id);if(mounted.current)setVoice('');}catch(error){if(mounted.current)setVoice(error instanceof Error?error.message:'Daddy’s voice could not be played.');}};
-  return {voice,hear,stop:speaker.stop};
-}
-/** One page can show the same list twice (Zone Mode's own zones beside the Tasks card): a tick in one is news to the other at once. */
+/** One page can show the same list twice: a tick in one is news to the other at once. */
 const TICKED='burrow:tasks-ticked';
 type Ticked={source:object;today:TasksToday};
 export function onTasksTicked(listener:(today:TasksToday,source:object)=>void):()=>void {

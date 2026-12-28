@@ -24,11 +24,11 @@ function bodies(css: string, selector: string): string[] {
     .map((match) => match[2] ?? '');
 }
 
-/** A phone-sized nav so the six slots are the ones a child actually taps. */
+/** A phone-sized nav so the six slots are the ones a person actually taps. */
 const NAV: NavItem[] = [
   { href: '/', label: 'Home', glyph: '🏠', order: 0 },
-  { href: '/remembrall', label: 'The Remembrall', glyph: '📖', order: 1 },
-  { href: '/prayer', label: 'Prayer', glyph: '🙏', order: 2 },
+  { href: '/calendar', label: 'The Owlery', glyph: '📖', order: 1 },
+  { href: '/outside', label: 'Outside', glyph: '🌤️', order: 2 },
   { href: '/owlery', label: 'The Owlery', glyph: '🦉', order: 3 },
   { href: '/training', label: 'Training Grounds', glyph: '⚔', order: 4 },
   { href: '/calendar', label: 'The Calendar', glyph: '🗓', order: 5 },
@@ -68,7 +68,7 @@ const LABEL_RULES = [
 ] as const;
 
 describe('The Calendar on glass', () => {
-  test('the phone bar has four pinned destinations and five rendered slots, none of them the Calendar', () => {
+  test('the phone bar has four pinned destinations and five rendered slots, the Calendar among them', () => {
     const html = renderToStaticMarkup(
       createElement(MobileNavigation, {
         nav: NAV,
@@ -83,16 +83,14 @@ describe('The Calendar on glass', () => {
     expect(html.length).toBeGreaterThan(0);
     expect(MOBILE_PINNED_HREFS).toEqual([
       '/',
-      '/remembrall',
+      '/calendar',
       '/tasks',
       '/owlery',
     ]);
-    expect(MOBILE_PINNED_HREFS).not.toContain('/calendar');
     // Five slots since 2026-09-26: four pinned plus More, the same for everyone.
     expect(html.match(/class="family-mobile-nav-item/g) ?? []).toHaveLength(5);
-    expect(html).not.toContain('href="/calendar" class="family-mobile-nav-item');
-    // The Calendar is reached from the sheet, where the server's nav puts it.
-    expect(mobileNavigationModel(NAV).sheetOnly.map(({ href }) => href)).toContain('/calendar');
+    expect(html).toContain('href="/calendar" class="family-mobile-nav-item on"');
+    expect(mobileNavigationModel(NAV).sheetOnly.map(({ href }) => href)).not.toContain('/calendar');
     expect(mobileNavigationModel(NAV).sheet.map(({ href }) => href)).toContain('/calendar');
   });
 

@@ -3,7 +3,7 @@
  *
  * Machine id `calendar`, family name "The Calendar". Two feeds: `family` (the
  * shared house calendar) and `work` (Alex's business primary, bound to one
- * person, whom the family calls Dad). Work titles are shown as they are — the
+ * person, whom the family calls Alex). Work titles are shown as they are — the
  * decision was that a redacted 'Busy' block is less useful to a family than the
  * truth, and the pill is the only place the distinction matters.
  *
@@ -38,7 +38,7 @@ import type { DB } from '../../db.ts';
 import { badRequest, notFound } from '../../lib/http.ts';
 import { laneFiles, laneList, unclaimedFiles, withLaneFields } from '../../lib/lane-seams.ts';
 import type { TextNormalization } from '../../lib/text.ts';
-import type { BurrowModule, Ctx, ExportFile, RestorePeople, ViewCtx } from '../../module.ts';
+import type { HearthModule, Ctx, ExportFile, RestorePeople, ViewCtx } from '../../module.ts';
 import * as countdowns from './countdowns.ts';
 import * as wallEvents from './wall-events.ts';
 import * as wallWrite from './write/index.ts';
@@ -215,7 +215,7 @@ function restoreCalendar(db: DB, files: readonly ExportFile[], people: RestorePe
   })();
 }
 
-export const calendar: BurrowModule = {
+export const calendar: HearthModule = {
   id: 'calendar',
   title: 'The Calendar',
   nav: { label: 'The Calendar', glyph: '🗓', href: '/calendar', order: 18 },

@@ -121,7 +121,7 @@ describe('never-stale', () => {
     const inSource = neverKeptInSource();
     const inFixture = fixture.rules.map(({ why: _why, ...rule }) => rule);
     console.log(`never-kept rules: ${inSource.length} in kept.ts, ${inFixture.length} in the fixture`);
-    expect(inSource.length).toBeGreaterThan(20);
+    expect(inSource.length).toBeGreaterThan(15);
     expect(inSource).toEqual(inFixture);
   });
 
@@ -138,20 +138,20 @@ describe('never-stale', () => {
       }
     }
     console.log(`never-kept addresses checked: ${checked}`);
-    expect(checked).toBeGreaterThan(40);
+    expect(checked).toBeGreaterThan(30);
   });
 
   test('an answer for a never-kept address is delivered and never stored', async () => {
     openAs(STAMP.a);
     answerFetches(() => json({ minutes_left: 30 }));
-    expect(await call<unknown>('/api/m/telly/state')).toEqual({ minutes_left: 30 });
+    expect(await call<unknown>('/api/m/map/state')).toEqual({ minutes_left: 30 });
     expect(await call<unknown>('/api/m/music/rooms')).toEqual({ minutes_left: 30 });
     expect(keptStats().entries).toBe(0);
   });
 
   test('near misses stay keepable: the gate names data, not whole modules', () => {
-    for (const address of ['/api/home', '/api/m/tasks/zone-mode/settings', '/api/m/prayer/book/audio', '/api/m/telly/history?days=7',
-      '/api/m/scriptorium/ladder?user=x', '/api/m/map/rooms', '/api/m/grocery/state', '/api/people']) {
+    for (const address of ['/api/home', '/api/m/tasks/family', '/api/m/owlery/sent', '/api/m/calendar/month?days=7',
+      '/api/m/tasks/today?user=x', '/api/m/map/rooms', '/api/m/grocery/state', '/api/people']) {
       expect(keepable(address), address).toBe(true);
     }
   });
@@ -225,20 +225,20 @@ describe('identity', () => {
   test('view-as start and end each empty the store before the next paint, a failed end included', async () => {
     openAs(STAMP.parent);
     land('/api/m/tasks/today', { tasks: ['parent row'] });
-    answerFetches(() => json({ ok: true }));                            // start view-as: answered 200, as the parent
+    answerFetches(() => json({ ok: true }));                            // start view-as: answered 200, as the Keeper
     expect(await state(api.impersonate('person-a'))).toBe('pending');
     expect(keptStats()).toMatchObject({ entries: 0, document: 'retired' });
     freshDocument();
     openAs(STAMP.asGirl);
-    land('/api/m/tasks/today', { tasks: ['girl row'] });
-    answerFetches(() => json({ ok: true }));                            // end view-as: answered 200, as the girl viewed
+    land('/api/m/tasks/today', { tasks: ['member row'] });
+    answerFetches(() => json({ ok: true }));                            // end view-as: answered 200, as the member viewed
     expect(await state(api.endImpersonation())).toBe('pending');
     expect(keptStats()).toMatchObject({ entries: 0, document: 'retired' });
     expect(copyOf('/api/m/tasks/today')).toBeUndefined();
     // A failed end: the DELETE answers 500 and the session still says view-as; the write alone empties the store.
     freshDocument();
     openAs(STAMP.asGirl);
-    land('/api/m/tasks/today', { tasks: ['girl row'] });
+    land('/api/m/tasks/today', { tasks: ['member row'] });
     answerFetches(() => json({ message: 'no' }, 500));
     await expect(api.endImpersonation()).rejects.toBeInstanceOf(ApiError);
     expect(keptStats()).toMatchObject({ entries: 0, document: 'open' });
@@ -380,8 +380,8 @@ describe('late answers', () => {
   });
 
   test('answers that land after sign-out, sign-in or a view-as change never settle and are never stored', async () => {
-    // The change is whatever the server says next: nobody (signed out), another girl (signed in elsewhere), the girl
-    // viewed (view-as started), the parent again (view-as ended). Every answer after it, of any status, goes nowhere.
+    // The change is whatever the server says next: nobody (signed out), another member (signed in elsewhere), the member
+    // viewed (view-as started), the Keeper again (view-as ended). Every answer after it, of any status, goes nowhere.
     for (const [from, to] of [[STAMP.a, NOBODY], [STAMP.a, STAMP.b], [STAMP.parent, STAMP.asGirl], [STAMP.asGirl, STAMP.parent]] as const) {
       freshDocument();
       openAs(from);
@@ -506,22 +506,22 @@ describe('lost authorization', () => {
 // ── withheld (ISC-85) ────────────────────────────────────────────────────────
 
 describe('withheld', () => {
-  const home = { nav: [], widgets: { telly: { line: '30 min' }, calendar: { line: 'free' }, music: { playing: true }, scriptorium: { due: 4 } } };
+  const home = { nav: [], widgets: { calendar: { line: 'free' }, music: { playing: true }, grocery: { due: 4 } } };
 
-  test('a kept /api/home holds none of the three never-stale fields; the screen still gets the whole answer', async () => {
+  test('a kept /api/home holds neither of the never-stale fields; the screen still gets the whole answer', async () => {
     openAs(STAMP.a);
     answerFetches(() => json(home));
     expect(await api.home()).toEqual(home as never);
     const page = keptPage(() => api.home());
     expect(page).toBeDefined();
     expect([...page!.withheld].sort()).toEqual([...WITHHELD['/api/home']].sort());
-    expect(page!.value).toEqual({ nav: [], widgets: { scriptorium: { due: 4 } } } as never);
-    expect(JSON.stringify(page!.value)).not.toMatch(/30 min|free|playing/);
+    expect(page!.value).toEqual({ nav: [], widgets: { grocery: { due: 4 } } } as never);
+    expect(JSON.stringify(page!.value)).not.toMatch(/free|playing/);
   });
 
   test('a field absent from the real answer is not reported as withheld', () => {
     openAs(STAMP.a);
-    land('/api/home', { nav: [], widgets: { calendar: { line: 'busy' }, scriptorium: { due: 1 } } });
+    land('/api/home', { nav: [], widgets: { calendar: { line: 'busy' }, grocery: { due: 1 } } });
     const page = keptPage(() => api.home());
     expect([...page!.withheld]).toEqual(['widgets.calendar']);
   });
@@ -532,12 +532,12 @@ describe('withheld', () => {
 describe('query key', () => {
   test('the same path under two queries is two pages, and neither seeds the other', () => {
     openAs(STAMP.parent);
-    land('/api/m/tasks/keeper?user=girl-a', { rows: ['a'] });
-    expect(copyOf('/api/m/tasks/keeper?user=girl-b')).toBeUndefined();
-    expect(kept(() => api.tasksKeeper('girl-a'))).toEqual({ rows: ['a'] } as never);
-    land('/api/m/tasks/keeper?user=girl-b', { rows: ['b'] });
-    expect(kept(() => api.tasksKeeper('girl-b'))).toEqual({ rows: ['b'] } as never);
-    expect(kept(() => api.tasksKeeper('girl-a'))).toEqual({ rows: ['a'] } as never);
+    land('/api/m/tasks/keeper?user=member-a', { rows: ['a'] });
+    expect(copyOf('/api/m/tasks/keeper?user=member-b')).toBeUndefined();
+    expect(kept(() => api.tasksKeeper('member-a'))).toEqual({ rows: ['a'] } as never);
+    land('/api/m/tasks/keeper?user=member-b', { rows: ['b'] });
+    expect(kept(() => api.tasksKeeper('member-b'))).toEqual({ rows: ['b'] } as never);
+    expect(kept(() => api.tasksKeeper('member-a'))).toEqual({ rows: ['a'] } as never);
     expect(copyOf('/api/m/tasks/keeper')).toBeUndefined();
   });
 });
@@ -615,19 +615,18 @@ describe('visits', () => {
     expect(visitWarm(v1)).toBe(true);
     void call('/api/people');                                           // a second keepable read with no copy
     expect(visitWarm(v1)).toBe(false);
-    const v2 = beginVisit('/telly');
-    void call('/api/m/telly/state');                                    // never kept: always waits
+    const v2 = beginVisit('/map');
+    void call('/api/m/map/state');                                    // never kept: always waits
     expect(visitReads(v2)).toMatchObject({ outstanding: 1 });
     expect(visitWarm(v2)).toBe(false);
     const v3 = beginVisit('/');
-    void call('/api/m/tasks/zone-mode');                                // QUIET_PENDING: silent, not counted
     void call('/api/m/music/rooms');                                    // quiet on Today only
     void call('/api/perch');                                            // the shell's own read
     expect(visitReads(v3).outstanding).toBe(0);
     const v4 = beginVisit('/music');
     void call('/api/m/music/rooms');                                    // the door's own content on /music
     expect(visitReads(v4).neverKept.has('/api/m/music/rooms')).toBe(true);
-    expect(QUIET_PENDING.length).toBe(3);
+    expect(QUIET_PENDING.length).toBe(1);
   });
 
   test('visitSettled resolves when the visit\'s counted reads settle, or at the cap', async () => {

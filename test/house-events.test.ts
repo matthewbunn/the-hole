@@ -2,7 +2,7 @@
 // Every task and name here is made up.
 import { afterEach, describe, expect, test } from 'bun:test';
 import { cleanupTasks } from './fixtures/tasks.ts';
-import { koinHouse } from './fixtures/koin.ts';
+import { taskHouse } from './fixtures/task-house.ts';
 import { userId } from '../server/seed.ts';
 import { announce, houseEventsOn, setHouseEventSender, type HouseEventData } from '../server/house-events.ts';
 import { HomeAssistantClient } from '../server/ha.ts';
@@ -38,7 +38,7 @@ describe('the switch', () => {
 describe('task ticks', () => {
   test('done and undone each fire once, after the tick, with names not ids', async () => {
     const sent = recorder();
-    const h = koinHouse();
+    const h = taskHouse();
     const id = await h.task({ name: 'Water the made-up fern', who: [userId('Nora')] });
     await h.tick('Nora', id);
     await settle();
@@ -51,7 +51,7 @@ describe('task ticks', () => {
 
   test('a refused tick fires nothing', async () => {
     const sent = recorder();
-    const h = koinHouse();
+    const h = taskHouse();
     const id = await h.task({ name: 'Water the made-up fern', who: [userId('Nora')] });
     const res = await h.call('Eli', '/api/m/tasks/marks', 'POST', { task_id: id, user_id: userId('Eli'), done: true });
     expect(res.status).toBeGreaterThanOrEqual(400);
@@ -93,12 +93,12 @@ describe('wall calendar adds', () => {
     try {
       seed(app.db);
       const sent = recorder();
-      const panel = await app.fetch(new Request('http://burrow.local/api/panel'), '127.0.0.1');
+      const panel = await app.fetch(new Request('http://hearth.local/api/panel'), '127.0.0.1');
       const day = ((await panel.json()) as { blocks: { calendar: { date: string } } }).blocks.calendar.date;
       const token = crypto.randomUUID() + crypto.randomUUID();
       app.db.query('INSERT INTO tasks_wall_sessions (token_hash, user_id, by_person, parent, expires_at) VALUES (?, ?, ?, ?, ?)')
         .run(sha256(token), userId('Nora'), userId('Nora'), 0, Date.now() + 60_000);
-      const res = await app.fetch(new Request('http://burrow.local/api/panel/m/calendar/wall/events', {
+      const res = await app.fetch(new Request('http://hearth.local/api/panel/m/calendar/wall/events', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-burrow-wall-session': token },
         body: JSON.stringify({ key: 'house-events-add-0001', title: 'Made-up telescope night', day, all_day: false, start: '18:00', end: '19:30' }),

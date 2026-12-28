@@ -80,14 +80,14 @@
       "binary_sensor.starter_primary_bath_motion",
       "sensor.starter_primary_bath_temperature"
     ],
-    "Kids Room 1": [
+    "Bedroom 2": [
       "light.kids_room_1_1",
       "light.kids_room_1_2",
       "media_player.starter_kids_1",
       "camera.kids_room_1",
       "sensor.kids_room_1_temperature"
     ],
-    "Kids Room 2": [
+    "Bedroom 3": [
       "light.kids_room_2_1",
       "light.kids_room_2_2",
       "media_player.starter_kids_2",
@@ -100,7 +100,7 @@
     "Laundry": [
       "light.laundry_ceiling"
     ],
-    "Playroom": [
+    "Den": [
       "light.playroom_ceiling",
       "switch.playroom_fan",
       "media_player.starter_playroom",

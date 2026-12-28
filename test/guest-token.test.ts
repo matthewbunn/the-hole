@@ -12,14 +12,13 @@ import { seedUsers, userId } from '../server/seed.ts';
  *
  * Pat, the house's voice agent, is a guest account so she never reads as a
  * family member. Her token is minted only with scopes the guest holds today,
- * reads prayer requests the way a guest's own screen would (family tier and
- * her own, never adults-only or private), writes as herself, and goes silent
+ * reads only what a guest's own screen would show, writes as herself, and goes silent
  * in a room the moment that room's grant is taken away.
  */
 
 let tmp: string;
 beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-guest-token-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-guest-token-'));
 });
 afterAll(() => {
   rmSync(tmp, { recursive: true, force: true });
@@ -39,11 +38,11 @@ function sessionFor(app: App, id: string): string {
 }
 
 function req(path: string, init: { method?: string; body?: unknown; cookie?: string; token?: string } = {}) {
-  const headers: Record<string, string> = { origin: 'http://burrow.local', host: 'burrow.local' };
+  const headers: Record<string, string> = { origin: 'http://hearth.local', host: 'hearth.local' };
   if (init.body !== undefined) headers['content-type'] = 'application/json';
   if (init.cookie) headers.cookie = init.cookie;
   if (init.token) headers.authorization = `Bearer ${init.token}`;
-  return new Request(`http://burrow.local${path}`, {
+  return new Request(`http://hearth.local${path}`, {
     method: init.method ?? 'GET',
     headers,
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
@@ -69,7 +68,7 @@ describe('guest-bound agent tokens', () => {
     const mint = (name: string, scopes: string[]) =>
       app.fetch(req('/api/admin/tokens', { method: 'POST', cookie: alex, body: { name, scopes, user_id: pat.id } }));
 
-    // A room she was never granted, and a grown-up gate, are both refused.
+    // A room she was never granted, and a Keeper gate, are both refused.
     for (const [scope, label] of [
       ['calendar:read', 'ungranted room'],
       ['owlery:keeper', 'keeper scope'],

@@ -1,6 +1,6 @@
 /**
- * The kitchen wall's TV remote, server side (run ISA burrow-wall-map ISC-24, ISC-25). The login-free
- * panel route sends the phone's remote commands at kid level: a screen a parent kept for grown-ups is
+ * The kitchen wall's TV remote, server side (run ISA wall-map ISC-24, ISC-25). The login-free
+ * panel route sends the phone's remote commands at everyone's level: a screen a Keeper kept for Keepers is
  * refused 403, a device the Map hides is 404, a screen with no remote is 400, an unknown command is
  * 400, and none of them reaches the house. An accepted command writes one `map.panel.remote` audit
  * row as the panel actor. Made-up Home Assistant only; nothing here reaches a real house.
@@ -81,9 +81,9 @@ function wallApp(): App {
 }
 
 function press(app: App, body: Record<string, unknown>): Promise<Response> {
-  return app.fetch(new Request('http://burrow.local/api/panel/m/map/remote', {
+  return app.fetch(new Request('http://hearth.local/api/panel/m/map/remote', {
     method: 'POST',
-    headers: { origin: 'http://burrow.local', host: 'burrow.local', 'content-type': 'application/json' },
+    headers: { origin: 'http://hearth.local', host: 'hearth.local', 'content-type': 'application/json' },
     body: JSON.stringify(body),
   }));
 }
@@ -133,7 +133,7 @@ describe('the wall TV remote route', () => {
     expect([...actors][0]).toContain('panel');
   });
 
-  test('remote: grown-ups only is 403, hidden is 404, no remote is 400, a made-up key is 400, and the house hears none', async () => {
+  test('remote: Keepers only is 403, hidden is 404, no remote is 400, a made-up key is 400, and the house hears none', async () => {
     const house = await fakeHouse();
     stop = () => house.client.stop();
     const app = wallApp();
@@ -141,7 +141,7 @@ describe('the wall TV remote route', () => {
 
     const adults = await press(app, { entity_id: TV, command: 'up' });
     expect(adults.status).toBe(403);
-    expect(await adults.text()).toContain('that remote is for grown-ups');
+    expect(await adults.text()).toContain('that remote is for Keepers');
     expect((await press(app, { entity_id: HIDDEN, command: 'up' })).status).toBe(404);
     const bare = await press(app, { entity_id: BARE, command: 'up' });
     expect(bare.status).toBe(400);
@@ -152,12 +152,12 @@ describe('the wall TV remote route', () => {
     expect(audits(app)).toEqual([]);
   });
 
-  test('remote: the wall state carries the remote at kid level, locked for a grown-ups screen', async () => {
+  test('remote: the wall state carries the remote for everyone, locked for a Keepers-only screen', async () => {
     const house = await fakeHouse();
     stop = () => house.client.stop();
     const app = wallApp();
-    const read = async () => (await (await app.fetch(new Request('http://burrow.local/api/panel/m/map/state', {
-      headers: { origin: 'http://burrow.local', host: 'burrow.local' },
+    const read = async () => (await (await app.fetch(new Request('http://hearth.local/api/panel/m/map/state', {
+      headers: { origin: 'http://hearth.local', host: 'hearth.local' },
     }))).json()) as { devices: Array<{ entity_id: string; extra?: { remote?: { may_drive: boolean } } }> };
     expect((await read()).devices.find((d) => d.entity_id === TV)?.extra?.remote?.may_drive).toBe(true);
     expect((await read()).devices.find((d) => d.entity_id === BARE)?.extra?.remote).toBeUndefined();

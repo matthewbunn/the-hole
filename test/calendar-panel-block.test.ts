@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { createApp } from '../server/app.ts';
 import { COOKIE } from '../server/auth.ts';
 import { rid, sha256 } from '../server/lib/ids.ts';
-import type { BurrowModule } from '../server/module.ts';
+import type { HearthModule } from '../server/module.ts';
 import { MODULES } from '../server/modules/index.ts';
 import { calendar } from '../server/modules/calendar/index.ts';
 import { seedFeeds } from '../server/modules/calendar/feeds.ts';
@@ -63,10 +63,10 @@ function sessionFor(app: App, name: string): string {
   return `${COOKIE}=${raw}`;
 }
 
-const withoutCalendar = (): BurrowModule[] => MODULES.filter(({ id }) => id !== 'calendar');
+const withoutCalendar = (): HearthModule[] => MODULES.filter(({ id }) => id !== 'calendar');
 
 beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-calendar-panel-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-calendar-panel-'));
   for (const name of ENV) delete process.env[name];
 });
 
@@ -97,7 +97,7 @@ describe('the wall panel and the home screen gain a block, and nothing else move
     const app = freshApp();
 
     const served = (await app
-      .fetch(new Request('http://burrow.local/api/panel'))
+      .fetch(new Request('http://hearth.local/api/panel'))
       .then((res) => res.json())) as { today: string; blocks: Record<string, unknown> };
 
     const expected = Object.fromEntries(
@@ -142,7 +142,7 @@ describe('the wall panel and the home screen gain a block, and nothing else move
     const cookie = sessionFor(app, 'Alex');
 
     const served = (await app
-      .fetch(new Request('http://burrow.local/api/home', { headers: { cookie } }))
+      .fetch(new Request('http://hearth.local/api/home', { headers: { cookie } }))
       .then((res) => res.json())) as { widgets: Record<string, unknown>; nav: unknown[] };
 
     const alex = userId('Alex');
@@ -187,7 +187,7 @@ describe('the wall panel and the home screen gain a block, and nothing else move
     expect(widget).toContain('"pill"');
 
     const route = await app
-      .fetch(new Request('http://burrow.local/api/m/calendar/today', { headers: { cookie } }))
+      .fetch(new Request('http://hearth.local/api/m/calendar/today', { headers: { cookie } }))
       .then((res) => res.text());
     expect(route).toBe(widget);
 
@@ -196,7 +196,7 @@ describe('the wall panel and the home screen gain a block, and nothing else move
 
   test('the panel is login-free, and carries no reason-for-failure', async () => {
     const app = freshApp();
-    const res = await app.fetch(new Request('http://burrow.local/api/panel'));
+    const res = await app.fetch(new Request('http://hearth.local/api/panel'));
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.blocks.calendar).toBeTruthy();
@@ -268,7 +268,7 @@ describe('the wall panel and the home screen gain a block, and nothing else move
         if (feed.person) expect(feed.person.id).toBe('');
       }
       // …and the name the family actually needs survives the scrub, in the
-      // viewer's words: the bare wall reads Alex, Nora reads Daddy
+      // viewer's words: the bare wall reads Alex, Nora reads Alex
       // (Phase 48 run ISA ISC-29/ISC-30, through the one name seam).
       expect(feeds.find(({ id }) => id === 'work')!.person).toEqual({ id: '', name });
     }
@@ -279,7 +279,7 @@ describe('the wall panel and the home screen gain a block, and nothing else move
       const { alex } = populate(app);
 
       const body = await app
-        .fetch(new Request('http://burrow.local/api/panel'))
+        .fetch(new Request('http://hearth.local/api/panel'))
         .then((res) => res.json());
       assertFamilyShape(body.blocks.calendar.feeds as Feed[], alex, 'Alex');
 
@@ -293,9 +293,9 @@ describe('the wall panel and the home screen gain a block, and nothing else move
       const cookie = sessionFor(app, 'Nora');
 
       const body = await app
-        .fetch(new Request('http://burrow.local/api/home', { headers: { cookie } }))
+        .fetch(new Request('http://hearth.local/api/home', { headers: { cookie } }))
         .then((res) => res.json());
-      assertFamilyShape(body.widgets.calendar.feeds as Feed[], alex, 'Daddy');
+      assertFamilyShape(body.widgets.calendar.feeds as Feed[], alex, 'Alex');
 
       app.db.close();
     });
@@ -312,10 +312,10 @@ describe('the wall panel and the home screen gain a block, and nothing else move
         '/api/m/calendar/events?from=2026-08-29&to=2026-08-30',
       ]) {
         const body = await app
-          .fetch(new Request(`http://burrow.local${path}`, { headers: { cookie } }))
+          .fetch(new Request(`http://hearth.local${path}`, { headers: { cookie } }))
           .then((res) => res.json());
         expect({ path, feeds: (body.feeds as Feed[]).length }).toEqual({ path, feeds: 2 });
-        assertFamilyShape(body.feeds as Feed[], alex, 'Daddy');
+        assertFamilyShape(body.feeds as Feed[], alex, 'Alex');
       }
 
       app.db.close();
@@ -328,7 +328,7 @@ describe('the wall panel and the home screen gain a block, and nothing else move
       const cookie = sessionFor(app, 'Alex');
 
       const body = await app
-        .fetch(new Request('http://burrow.local/api/m/calendar/keeper', { headers: { cookie } }))
+        .fetch(new Request('http://hearth.local/api/m/calendar/keeper', { headers: { cookie } }))
         .then((res) => res.json());
       const feeds = body.feeds as Feed[];
       expect(feeds.map(({ account_email }) => account_email)).toEqual([

@@ -19,9 +19,9 @@ function house() {
   seedUsers(app.db);
   const token = mintToken(app.db, 'Home Assistant', SCOPES, userId('Alex'));
   async function call(method: string, path: string, body?: unknown, headers: Record<string, string> = { authorization: `Bearer ${token.token}` }): Promise<Answer> {
-    const response = await app.fetch(new Request(`http://burrow.local${path}`, {
+    const response = await app.fetch(new Request(`http://hearth.local${path}`, {
       method,
-      headers: { host: 'burrow.local', 'content-type': 'application/json', ...headers },
+      headers: { host: 'hearth.local', 'content-type': 'application/json', ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
     }));
     return { status: response.status, body: await response.json() };

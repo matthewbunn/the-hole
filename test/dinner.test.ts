@@ -23,7 +23,7 @@ import {
 import { DinnerSection, rolloverDinnerPage, setDinnerSectionClock } from '../client/src/screens/wall-settings/DinnerSection.tsx';
 import type { DinnerPage } from '../client/src/screens/wall-settings/dinner-days.ts';
 import { contentDifferences, countOf, restore } from '../server/restore-drill.ts';
-import { seedContent, seedUsers, userId } from '../server/seed.ts';
+import { seedUsers, userId } from '../server/seed.ts';
 import { installTinyDom } from './fixtures/tiny-dom.ts';
 
 type App = ReturnType<typeof createApp>;
@@ -35,7 +35,7 @@ const TODAY = '2026-11-22';
 const M = '/api/m/grocery';
 
 let tmp: string;
-beforeAll(() => { tmp = mkdtempSync(join(tmpdir(), 'burrow-dinner-')); });
+beforeAll(() => { tmp = mkdtempSync(join(tmpdir(), 'hearth-dinner-')); });
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 afterEach(() => { setDinnerClock(); setDinnerSectionClock(); });
 
@@ -74,11 +74,11 @@ function patToken(app: App): { token: string; person: string } {
 }
 
 async function send(app: App, path: string, init: { method?: string; body?: unknown; cookie?: string; bearer?: string; headers?: Record<string, string>; ip?: string } = {}) {
-  const headers: Record<string, string> = { host: 'burrow.local', ...init.headers };
-  if (init.cookie) { headers.cookie = init.cookie; headers.origin = 'http://burrow.local'; }
+  const headers: Record<string, string> = { host: 'hearth.local', ...init.headers };
+  if (init.cookie) { headers.cookie = init.cookie; headers.origin = 'http://hearth.local'; }
   if (init.bearer) headers.authorization = `Bearer ${init.bearer}`;
   if (init.body !== undefined) headers['content-type'] = 'application/json';
-  const response = await app.fetch(new Request(`http://burrow.local${path}`, {
+  const response = await app.fetch(new Request(`http://hearth.local${path}`, {
     method: init.method ?? 'GET', headers, body: init.body === undefined ? undefined : JSON.stringify(init.body),
   }), init.ip ?? HOUSE_IP);
   const text = await response.text();
@@ -90,8 +90,8 @@ const audits = (db: DB) => db.query<{ action: string; target: string | null; met
   "SELECT action, target, meta FROM audit_log WHERE action LIKE 'grocery.dinner.%' ORDER BY rowid",
 ).all();
 
-describe('ISC-91 set: a parent on a phone, or Pat, sets dinner for today or any of the next 7 days', () => {
-  test('set: a parent sets today and day 7; day 8 and yesterday are refused; a girl and a guest are refused', async () => {
+describe('ISC-91 set: a Keeper on a phone, or Pat, sets dinner for today or any of the next 7 days', () => {
+  test('set: a Keeper sets today and day 7; day 8 and yesterday are refused; a member and a guest are refused', async () => {
     const app = freshApp();
     const sam = sessionFor(app, userId('Sam'));
     const today = await send(app, `${M}/dinner/${TODAY}`, { method: 'PUT', cookie: sam, body: { dish: '  Chicken   tacos ' } });
@@ -109,7 +109,7 @@ describe('ISC-91 set: a parent on a phone, or Pat, sets dinner for today or any 
     expect(gone).toEqual({ status: 400, body: expect.objectContaining({ message: 'that day has gone by' }) });
     expect((await send(app, `${M}/dinner/2026-13-01`, { method: 'PUT', cookie: sam, body: { dish: 'No day' } })).status).toBe(400);
 
-    // A girl signed in on her own phone cannot set dinner, nor can a guest; the parents' page is a parent's.
+    // A member signed in on her own phone cannot set dinner, nor can a guest; the Keepers' page is a Keeper's.
     const nora = sessionFor(app, userId('Nora'));
     expect((await send(app, `${M}/dinner/${TODAY}`, { method: 'PUT', cookie: nora, body: { dish: 'Cake' } })).status).toBe(403);
     expect((await send(app, `${M}/dinner/${TODAY}`, { method: 'DELETE', cookie: nora })).status).toBe(403);
@@ -126,7 +126,7 @@ describe('ISC-91 set: a parent on a phone, or Pat, sets dinner for today or any 
     expect(JSON.stringify(audits(app.db))).not.toMatch(/tacos|Leftovers/i);
   });
 
-  test('set: a second line for a day replaces the first, and a parent clears a day', async () => {
+  test('set: a second line for a day replaces the first, and a Keeper clears a day', async () => {
     const app = freshApp();
     const alex = sessionFor(app, userId('Alex'));
     await send(app, `${M}/dinner/${TODAY}`, { method: 'PUT', cookie: alex, body: { dish: 'Soup' } });
@@ -168,19 +168,19 @@ describe('ISC-91 set: a parent on a phone, or Pat, sets dinner for today or any 
     expect(audits(app.db).every(({ meta }) => meta === JSON.stringify({ via: 'voice' }))).toBe(true);
   });
 
-  test("set: Pat's door refuses the public door, a signed-in person, a girl's agent, a parent's agent and a token without the grant", async () => {
+  test("set: Pat's door refuses the public door, a signed-in person, a member's agent, a Keeper's agent and a token without the grant", async () => {
     const app = freshApp();
     const { token } = patToken(app);
     const through = await send(app, `${M}/dinner/voice`, { method: 'POST', bearer: token, body: { dish: 'Tacos' }, headers: { 'cf-connecting-ip': '203.0.113.9' } });
     expect(through.status).toBe(404);
     const sam = sessionFor(app, userId('Sam'));
     expect((await send(app, `${M}/dinner/voice`, { method: 'POST', cookie: sam, body: { dish: 'Tacos' } })).status).toBe(403);
-    const girls = mintToken(app.db, 'Nora helper', ['grocery:read', 'grocery:write'], userId('Nora')).token;
-    expect((await send(app, `${M}/dinner/voice`, { method: 'POST', bearer: girls, body: { dish: 'Cake' } })).status).toBe(403);
+    const members = mintToken(app.db, 'Nora helper', ['grocery:read', 'grocery:write'], userId('Nora')).token;
+    expect((await send(app, `${M}/dinner/voice`, { method: 'POST', bearer: members, body: { dish: 'Cake' } })).status).toBe(403);
     const readOnly = mintToken(app.db, 'Reader', ['grocery:read'], userId('Alex')).token;
     expect((await send(app, `${M}/dinner/voice`, { method: 'POST', bearer: readOnly, body: { dish: 'Cake' } })).status).toBe(403);
-    // Pat's voice doors are Pat's alone (the lead's call, 2026-11-22 15:24): a parent's own agent sets
-    // dinner through the parents' routes, `PUT /dinner/:day`, with the same reach as the parent.
+    // Pat's voice doors are Pat's alone (the lead's call, 2026-11-22 15:24): a Keeper's own agent sets
+    // dinner through the Keepers' routes, `PUT /dinner/:day`, with the same reach as the Keeper.
     const alexs = mintToken(app.db, 'Alex helper', ['grocery:write', 'grocery:keeper'], userId('Alex')).token;
     expect((await send(app, `${M}/dinner/voice`, { method: 'POST', bearer: alexs, body: { dish: 'Burgers' } })).status).toBe(403);
     expect(rows(app.db)).toEqual([]);
@@ -297,7 +297,6 @@ describe('ISC-94: dinner lines are the family\'s and durable', () => {
 
   test('the restore drill compares the dinner lines column by column: a changed dish or setter is named', () => {
     const live = populated();
-    seedContent(live);
     const dir = join(tmp, rid('dinner-drill'));
     writeExport(live, dir);
     const target = join(tmp, `${rid('dinner-drill-restored')}.sqlite`);
@@ -375,9 +374,9 @@ describe('midnight rollover checks a single instant after reading the request bo
 
     // PUT /dinner/2026-11-22 starts before midnight, finishes body after midnight -> refused as gone by.
     setDinnerClock(() => beforeMidnight);
-    const putRes = await app.fetch(new Request(`http://burrow.local${M}/dinner/2026-11-22`, {
+    const putRes = await app.fetch(new Request(`http://hearth.local${M}/dinner/2026-11-22`, {
       method: 'PUT',
-      headers: { host: 'burrow.local', origin: 'http://burrow.local', cookie: sam, 'content-type': 'application/json' },
+      headers: { host: 'hearth.local', origin: 'http://hearth.local', cookie: sam, 'content-type': 'application/json' },
       body: splitStream(JSON.stringify({ dish: 'Late tacos' })),
     }), HOUSE_IP);
     expect(putRes.status).toBe(400);
@@ -385,9 +384,9 @@ describe('midnight rollover checks a single instant after reading the request bo
 
     // POST /dinner/voice starts before midnight, finishes body after midnight -> lands on 2026-11-23.
     setDinnerClock(() => beforeMidnight);
-    const voiceRes = await app.fetch(new Request(`http://burrow.local${M}/dinner/voice`, {
+    const voiceRes = await app.fetch(new Request(`http://hearth.local${M}/dinner/voice`, {
       method: 'POST',
-      headers: { host: 'burrow.local', authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      headers: { host: 'hearth.local', authorization: `Bearer ${token}`, 'content-type': 'application/json' },
       body: splitStream(JSON.stringify({ dish: 'Midnight chili', day: 'today' })),
     }), HOUSE_IP);
     expect(voiceRes.status).toBe(200);

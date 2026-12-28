@@ -6,7 +6,7 @@ import { TASK_PART_LABEL, taskDayLabel, taskKey, taskPartGroups, type TaskPerson
 import { TaskPersonMark, TaskPictureMark } from './TaskMarks.tsx';
 type BoardItem=TasksBoard['lists'][number]['items'][number];
 type BoardPerson=TasksBoard['lists'][number];
-type BoardActions={onFace:(person:TaskPerson)=>void;onParent:(person:TaskPerson)=>void};
+type BoardActions={onFace:(person:TaskPerson)=>void;onKeeper:(person:TaskPerson)=>void};
 function BoardRow({item,showPart=false}:{item:BoardItem;showPart?:boolean}) {
   return <div className={`tasks-board-row${item.done?' is-done':''}`} data-done={item.done}>
     <span className="tasks-box" data-tick={item.done?'':undefined} aria-label={item.done?'done':'to do'}/><TaskPictureMark picture={item.picture} name={item.name} size={40}/><span className="tasks-name">{item.name}{showPart?<small className="tasks-meta">{TASK_PART_LABEL[item.part]}</small>:null}</span>
@@ -36,10 +36,10 @@ function BoardSummary({board,onFace}:{board:TasksBoard;onFace:BoardActions['onFa
   </div></section>;
 }
 /** `fit`: drawn on the wall behind FAMILY, where no card scrolls; everywhere else the board is as it was. */
-export function TasksBoardView({board,compact=false,clock,onFace,onParent,fit=false}:{board:TasksBoard;compact?:boolean;clock?:string;fit?:boolean}&BoardActions) {
+export function TasksBoardView({board,compact=false,clock,onFace,onKeeper,fit=false}:{board:TasksBoard;compact?:boolean;clock?:string;fit?:boolean}&BoardActions) {
   if(compact)return <BoardSummary board={board} onFace={onFace}/>;
-  return <section className="tasks-board" aria-label="Tasks board" data-wall-fit={fit?'':undefined}><header className="tasks-bar"><h2 className="page-title">The Burrow</h2><span className="tasks-sub">{taskDayLabel(board.day)}</span><div className="tasks-now"><span className="chip">{TASK_PART_LABEL[board.current_part]} · now</span>{clock?<time>{clock}</time>:null}</div></header>
+  return <section className="tasks-board" aria-label="Tasks board" data-wall-fit={fit?'':undefined}><header className="tasks-bar"><h2 className="page-title">The Hearth</h2><span className="tasks-sub">{taskDayLabel(board.day)}</span><div className="tasks-now"><span className="chip">{TASK_PART_LABEL[board.current_part]} · now</span>{clock?<time>{clock}</time>:null}</div></header>
     <div className="tasks-board-grid">{board.lists.map(person=><BoardCard key={person.id} person={person} board={board} onFace={onFace} fit={fit}/>)}{board.lists.length?null:<p className="tasks-sub">No task lists today.</p>}</div>
-    <footer className="tasks-board-foot"><p>Tap your face, then your PIN, to tick your list.</p><span className="tasks-key"><span><span className="tasks-box" aria-hidden="true"/>to do</span><span><span className="tasks-box" data-tick="" aria-hidden="true"/>done</span><span><span className="tasks-flame" aria-hidden="true">streak</span>habit, streak alive</span></span><div className="tasks-parents"><span className="label">Parent</span>{[{id:'mum',name:'Mommy',glyph:'M'},{id:'dad',name:'Daddy',glyph:'D'}].map(person=><button key={person.id} className="btn tasks-ground-button" aria-label={`Open with ${person.name}’s PIN`} onClick={()=>onParent(person)}><span aria-hidden="true">{person.name[0]}</span></button>)}</div></footer>
+    <footer className="tasks-board-foot"><p>Tap your face, then your PIN, to tick your list.</p><span className="tasks-key"><span><span className="tasks-box" aria-hidden="true"/>to do</span><span><span className="tasks-box" data-tick="" aria-hidden="true"/>done</span><span><span className="tasks-flame" aria-hidden="true">streak</span>habit, streak alive</span></span><div className="tasks-keepers"><button type="button" className="btn tasks-ground-button" onClick={()=>onKeeper({id:'keeper',name:'Keeper',glyph:'K'})}>Change the lists</button></div></footer>
   </section>;
 }

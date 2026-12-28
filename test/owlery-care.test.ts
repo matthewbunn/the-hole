@@ -47,13 +47,13 @@ function req(
   init: { method?: string; body?: unknown; cookie?: string; bearer?: string } = {},
 ): Request {
   const headers: Record<string, string> = {
-    origin: 'http://burrow.local',
-    host: 'burrow.local',
+    origin: 'http://hearth.local',
+    host: 'hearth.local',
   };
   if (init.body !== undefined) headers['content-type'] = 'application/json';
   if (init.cookie) headers.cookie = init.cookie;
   if (init.bearer) headers.authorization = `Bearer ${init.bearer}`;
-  return new Request(`http://burrow.local${path}`, {
+  return new Request(`http://hearth.local${path}`, {
     method: init.method ?? 'GET',
     headers,
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
@@ -96,7 +96,7 @@ function household() {
 
 beforeAll(() => {
   setSystemTime(new Date('2026-08-23T12:00:00.000Z'));
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-owlery-care-test-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-owlery-care-test-'));
 });
 
 afterAll(() => {
@@ -320,7 +320,7 @@ describe("her owl's corner", () => {
     const apiSource = readFileSync(new URL('../client/src/api.ts', import.meta.url), 'utf8');
     const cssSource = readFileSync(new URL('../client/src/app.css', import.meta.url), 'utf8');
     const owleryStart = cssSource.indexOf('/* ── owlery:');
-    const owleryEnd = cssSource.indexOf('/* ── The Quill', owleryStart);
+    const owleryEnd = cssSource.indexOf("/* ── the keeper's desk", owleryStart);
     const cornerStart = owlerySource.indexOf('<section className="ow-care card"');
     const cornerEnd = owlerySource.indexOf('{mailbox.owl_away ?', cornerStart);
 
@@ -341,7 +341,7 @@ describe("her owl's corner", () => {
     expect(owlerySource).toContain('className="ow-care card"');
     expect(owlerySource).toContain('className="ow-trinkets"');
     expect(owlerySource).toContain('🫙 The treat jar is full — it always is.');
-    expect(owlerySource).toContain('Her first trinket comes at 5 letters.');
+    expect(owlerySource).toContain('The first trinket comes at 5 letters.');
     expect(owlerySource).not.toContain('<use ');
     expect(owlerySource.match(/<svg\b/g) ?? []).toHaveLength(6);
     expect(cornerSource).toContain(
@@ -999,7 +999,7 @@ describe('owl care export and restore', () => {
 
     for (const [caseName, user] of [
       ['owl-less', 'Maya'],
-      ['unknown', 'Not A Burrow Person'],
+      ['unknown', 'Not A Hearth Person'],
     ] as const) {
       writeFileSync(
         join(exportDir, 'owlery', 'care.json'),

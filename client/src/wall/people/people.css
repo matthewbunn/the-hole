@@ -1,7 +1,7 @@
 /* ============================================================
    THE KITCHEN WALL — faces in gold rings
    (run ISA wall-kit F1, ISC-10 to ISC-16;
-   approved mockups beats-1-home.html and beats-9-parents.html,
+   approved mockups beats-1-home.html and beats-9-keeper.html,
    their kit.css .kring and .faces).
 
    A person is a gold ring holding their chosen face or their letter;
@@ -44,9 +44,8 @@
 .wall-kring-family > .wall-kring-pic { background: radial-gradient(circle at 50% 34%, var(--accent), var(--bg-2)); box-shadow: none; }
 .wall-kring-family .wall-kit-picture { display: block; width: 100%; height: 100%; border-radius: 50%; }
 
-/* In a girl's progress ring on the home board, her face sits where her letter sat. */
+/* In a person's progress ring on the home board, her face sits where her letter sat. */
 .wall-ring > .wall-ring-pic {
   position: absolute; inset: 13px; border-radius: 50%; background: var(--surface-2);
   box-shadow: inset 0 0 0 2px var(--line-soft), 0 0 0 2px var(--gold);
 }
-.wall-tasks[data-koin="true"] .wall-ring > .wall-ring-pic { inset: 9px; }

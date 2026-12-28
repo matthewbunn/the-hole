@@ -19,7 +19,7 @@ Hearth keeps everything. Home Assistant shows it, and changes it there, so the w
 You need Home Assistant 2026.10 or newer, and a Hearth of the same age as this page: update Hearth first.
 
 1. **Install.** Open **[this link](https://my.home-assistant.io/redirect/marketplace_repository/?owner=matthewbunn&repository=the-hole&category=integration)**. It leads to Hearth in the Marketplace of your own Home Assistant. Tap **Add**, then **Install**. The first time, the Marketplace shows a warning and asks you to connect a GitHub account.
-2. **Connect.** The form opens by itself. Fill in the address you use for Hearth at home, such as `http://192.168.1.20:7780`, and a parent's name and password. The password is used once and not kept.
+2. **Connect.** The form opens by itself. Fill in the address you use for Hearth at home, such as `http://192.168.1.20:7780`, and a Keeper's name and password. The password is used once and not kept.
 3. **Open it.** Hearth is in the menu now. Each person signs in to Hearth there once on each phone.
 4. **Choose the alerts.** **Settings > Devices & services > Hearth**, then the gear: which phones, about what, and the quiet hours.
 
@@ -53,14 +53,14 @@ What you change in the app is in Hearth at once, and the wall shows it within a 
 - **The older alerts:** switch off `BURROW_HA_EVENTS` and the automation from `examples/home-assistant/`, or everything is told twice.
 - **Updates:** Home Assistant offers one after every change to this repository, also when only the wall changed. It takes a restart of Home Assistant.
 - **The kitchen wall** (`/panel`) has no sign-in, so it cannot be opened through Home Assistant.
-- **Leaving:** delete the integration, and its key to Hearth ends with it. A parent can also end the key in Hearth, under **Keeper > Agent keys**.
+- **Leaving:** delete the integration, and its key to Hearth ends with it. A Keeper can also end the key in Hearth, under **Keeper > Agent keys**.
 - **Trust:** inside the app, Hearth's screens run at Home Assistant's own address, so they could do there what you can do. Connect only a Hearth that you run yourself.
 
 ## For whoever changes it
 
 | Part of `custom_components/hearth/` | Its work |
 |---|---|
-| `config_flow.py` | The form. Trades a parent's sign-in for a token with only the scopes named there |
+| `config_flow.py` | The form. Trades a Keeper's sign-in for a token with only the scopes named there |
 | `coordinator.py` | Looks at `GET /api/pulse` every five seconds, and reads Hearth again when the number moved |
 | `proxy.py`, `panel/hearth-panel.js` | Hearth's screens in the menu, passed on below `/api/hearth/ui`. The browser shows a key, a cookie that ends with its sign-in to Home Assistant |
 | `todo.py`, `calendar.py`, `button.py` and so on | The lists and buttons |

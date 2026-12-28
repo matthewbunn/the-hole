@@ -29,7 +29,7 @@ export function captureMapMusicViewport(root: HTMLElement): () => void {
   };
 }
 
-/** Shared Map music UI consumes exactly the API used by Little Burrow. */
+/** Shared Map music UI consumes exactly the API used by Little Hearth. */
 export function MapMusicModal({ device, onClose }: { device: MapDevice; onClose: () => void }) {
   const [controls, setControls] = useState<MapControls | null>(null);
   const [query, setQuery] = useState('');

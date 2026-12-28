@@ -1,5 +1,5 @@
 -- Owl care (2026-08-23). A separate table, never columns on owlery_owls: the owl row is
--- identity (written at claim and by the Keeper's cosmetic edit); care is state a girl
+-- identity (written at claim and by the Keeper's cosmetic edit); care is state a member
 -- writes many times a week. No row = the owl has never been cared for, which is the honest
 -- encoding of "resting". No clock lives here: hungry/ruffled are DERIVED from the owl's own
 -- letters at read time.

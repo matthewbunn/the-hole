@@ -1,71 +1,9 @@
 import type { RefObject } from 'react';
 import {
-  type TellyPanelBlock,
-  type CopyworkPanelAssignment,
-  type DevotionsPanelBlock,
   type GroceryPanelBlock,
   type GroceryPanelState,
 } from '../api.ts';
-import { plural } from '../ui.tsx';
 import { WallPage } from '../wall/WallPage.tsx';
-
-export function TellyPanelSection({ block }: { block: TellyPanelBlock | null }) {
-  if (!block) return null;
-  const connected = block.plex.configured && block.plex.reachable;
-  return (
-    <section className="telly-panel" aria-label="The Telly">
-      <h2>The Telly</h2>
-      {!connected || block.playing.length === 0 ? <p>{block.line}</p> : (
-        <ul>
-          {block.playing.map((row, index) => (
-            <li key={`${row.device}:${index}`}>
-              {row.device} · {row.title}
-              {row.warning ? <> <span className="telly-warning" role="status">
-                {row.remaining_minutes == null ? 'Time is nearly up'
-                  : row.remaining_minutes <= 0 ? "Time's up"
-                  : `${plural(row.remaining_minutes, 'minute')} left`}
-              </span></> : null}
-              {' · '}{row.label}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-export function QuillPanelRows({
-  assignments,
-}: {
-  assignments: CopyworkPanelAssignment[];
-}) {
-  if (assignments.length === 0) return null;
-  return (
-    <section className="quill-panel" aria-label="The Quill assignments">
-      <p className="label">The Quill</p>
-      {assignments.map((assignment) => (
-        <div className="quill-panel-row" key={assignment.id}>
-          <span aria-hidden="true">{assignment.glyph}</span>
-          <span>
-            {assignment.name} · The Quill · {assignment.reps_done} of{' '}
-            {assignment.reps_assigned}
-          </span>
-        </div>
-      ))}
-    </section>
-  );
-}
-
-export function BreadPanelSection({ bread }: { bread: DevotionsPanelBlock | null }) {
-  if (!bread) return null;
-  return (
-    <section className="bread-panel" aria-label="Today's bread">
-      <p className="label">Today&apos;s bread · {bread.plan}</p>
-      <p className="bread-panel-line">{bread.display}</p>
-      <p className="bread-panel-day">day {bread.day} of {bread.of}</p>
-    </section>
-  );
-}
 
 type PanelGroceryAddDeps = {
   add: (name: string) => Promise<unknown>;

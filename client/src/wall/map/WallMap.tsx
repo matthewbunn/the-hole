@@ -1,6 +1,6 @@
 /**
  * THE HOUSE's new Map, the view shell (wall run ISA F6; run ISA
- * burrow-wall-map, lane H). The approved 1920x1080 parchment
+ * wall-map, lane H). The approved 1920x1080 parchment
  * sheet under the wall's own bar: the left panel (the cartouche in the house's
  * own words, the spells, the key told by shape) and the two floors side by
  * side, each a <WallMapFloor> under its heading.
@@ -109,7 +109,7 @@ type DrawLife = { ink: WallMapInk; round: number; replay: () => void; leave: () 
  * opens, then 'rest'. `leave` (Home, Escape) sets 'out' once, ignores a second
  * call, and calls `onHome` after WALL_MAP_WIPE_MS. `replay` ("Draw it again")
  * draws in again from nothing; `round` changes so the drawn layers start over.
- * A view closed some other way (the idle return, Zone Mode) clears its timer
+ * A view closed some other way (the idle return) clears its timer
  * and calls nothing.
  */
 export function useWallMapInk(onHome: () => void): DrawLife {

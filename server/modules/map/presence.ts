@@ -1,5 +1,5 @@
 /**
- * Footprints on the wall's Map (run ISA burrow-wall-map ISC-6, ISC-7).
+ * Footprints on the wall's Map (run ISA wall-map ISC-6, ISC-7).
  *
  * Which rooms someone is in right now, with no name: a motion sensor on the Map
  * that reads on, or a camera whose person count is above 0. It reads the house's
@@ -59,7 +59,7 @@ function cameraSeesSomeone(state: HAState | undefined): boolean {
 
 /**
  * The rooms with someone in them now. `motion` is the Map's visible motion rows.
- * A house the Burrow is not in fresh touch with answers no rooms: its cached
+ * A house the Hearth is not in fresh touch with answers no rooms: its cached
  * states may be minutes old and would draw footprints nobody made.
  */
 export function roomsWithSomeone(

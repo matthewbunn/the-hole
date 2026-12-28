@@ -25,7 +25,7 @@ export function wallYears(slides: readonly PensieveSlide[]): number[] {
  * login and nothing here writes.
  *
  * With `onOpen` the photo's frame is one control for the pane's current photo
- * (run ISA burrow-wall-memories, ISC-2 and ISC-4), by the home card's rule:
+ * (run ISA wall-memories, ISC-2 and ISC-4), by the home card's rule:
  * Open is offered exactly when a tap would open something. The control is
  * switched on, with its word "Open", once the current photo has loaded, and a
  * tap opens that photo. While the photo is on its way, and after it would not

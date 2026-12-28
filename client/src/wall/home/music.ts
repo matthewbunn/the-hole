@@ -1,7 +1,7 @@
 import type { MapDevice, MapPanelBlock } from '../../api.ts';
 
 /**
- * The home board's Music card in pass 1 (run ISA burrow-wall-command-center,
+ * The home board's Music card in pass 1 (run ISA wall-command-center,
  * Decisions 15:20): only what the wall's existing data supports. The house's
  * media players come in the Map block; the card shows the one playing (a
  * speaker before a screen), or a paused one, and play or pause goes through

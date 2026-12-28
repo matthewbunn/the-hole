@@ -9,7 +9,7 @@ import { now } from '../../lib/ids.ts';
 import { inNets, wallNets } from '../../lib/nets.ts';
 import { exactKeys, fileText, jsonArray, validIso } from '../../lib/restore.ts';
 import type {
-  BurrowModule,
+  HearthModule,
   Ctx,
   ExportFile,
   PanelApiCtx,
@@ -882,7 +882,7 @@ function spellCastInput(
     throw badRequest('a spell cast requires entity_id and verb');
   }
   if (typeof body.entity_id !== 'string') throw badRequest('entity_id is required');
-  if (isDinnerScript(body.entity_id)) throw forbidden('dinner call uses its own parent control');
+  if (isDinnerScript(body.entity_id)) throw forbidden('dinner call uses its own Keeper control');
 
   // Registry membership is intentionally resolved before verb and audience gates.
   const spell = mapSpellByEntity(db, body.entity_id);
@@ -890,7 +890,7 @@ function spellCastInput(
   const expectedVerb = SPELL_VERB_BY_DOMAIN[domain];
   if (body.verb !== expectedVerb) throw badRequest('that verb does not cast this spell');
   if (!includeAdults && spell.cast_by === 'adults') {
-    throw forbidden('that spell is for grown-ups');
+    throw forbidden('that spell is for Keepers');
   }
   const service = expectedVerb.slice(expectedVerb.indexOf('.') + 1);
   return { spell, verb: expectedVerb, domain, service };
@@ -963,7 +963,7 @@ async function addSpell(db: DB, input: unknown): Promise<MapSpellRow> {
   if (typeof body.entity_id !== 'string' || !SPELL_ENTITY_ID.test(body.entity_id)) {
     throw badRequest('entity_id must be a scene, script, or automation');
   }
-  if (isDinnerScript(body.entity_id)) throw badRequest('dinner call uses its own parent control');
+  if (isDinnerScript(body.entity_id)) throw badRequest('dinner call uses its own Keeper control');
   const client = await requiredHomeAssistant();
   const candidate = client.getState(body.entity_id);
   if (!candidate) throw badRequest('that spell is not in the house');
@@ -1001,7 +1001,7 @@ function editSpell(
 ): { spell: MapSpellRow; changed: Record<string, unknown> } {
   const body = spellInput(input, ['display_name', 'glyph', 'cast_by', 'sort', 'zone']);
   const current = mapSpell(db, id);
-  if (isDinnerScript(current.entity_id)) throw badRequest('dinner call uses its own parent control');
+  if (isDinnerScript(current.entity_id)) throw badRequest('dinner call uses its own Keeper control');
   const changed: Record<string, unknown> = {};
   const next = {
     display_name: current.display_name,
@@ -1233,7 +1233,7 @@ async function remote(
     throw badRequest('that screen has no remote');
   }
   if (!includeAdults && row.drive_by === 'adults') {
-    throw forbidden('that remote is for grown-ups');
+    throw forbidden('that remote is for Keepers');
   }
   authorizeDeviceCommand(db, ownership, [row.entity_id]);
   const result = command === 'play_pause'
@@ -1561,9 +1561,9 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
     return json(result);
   }
 
-  // The wall's TV remote (run ISA burrow-wall-map ISC-23 to 25): the phone's
-  // command at kid level. A screen a parent kept for grown-ups is refused here
-  // exactly as it is for a child signed in on a phone, before the house hears it.
+  // The wall's TV remote (run ISA wall-map ISC-23 to 25): the phone's
+  // command at everyone's level. A screen a Keeper kept for Keepers is refused here
+  // exactly as it is for a member signed in on a phone, before the house hears it.
   if (ctx.method === 'POST' && ctx.subPath === '/remote') {
     const nets = wallNets() ?? '127.0.0.1,::1';
     if (!inNets(ctx.ip || '127.0.0.1', nets)) throw notFound();
@@ -1606,7 +1606,7 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
   return firstPanelAnswer(ctx, () => null, [[timerStart, timerStart.timerStartPanelApi], [care, care.careApi], [settings, settings.settingsApi], [outside, outside.outsideApi]]);
 }
 
-export const map: BurrowModule = {
+export const map: HearthModule = {
   id: 'map',
   title: "The Marauder's Map",
   nav: {
@@ -1695,6 +1695,10 @@ export const map: BurrowModule = {
     {
       name: 'map/015_together.sql',
       sql: readFileSync(join(import.meta.dir, 'migrations', '015_together.sql'), 'utf8'),
+    },
+    {
+      name: 'map/016_retired_settings.sql',
+      sql: readFileSync(join(import.meta.dir, 'migrations', '016_retired_settings.sql'), 'utf8'),
     },
   ],
 
@@ -1963,8 +1967,8 @@ export const map: BurrowModule = {
     return withLaneFields(together.available(ctx.db, null, ctx.ip) ? { ...shown, together: true } : shown, [
       ['weather', weather, () => weather.panelWeather(ctx.db, client, ctx.today)],
       ['outside', outside, () => outside.outsideView(house, client, shown.devices, { known: outside.onTheWallsNetwork(ctx.ip) }, ctx.today)],
-      ['care', care, () => (house.wall_verse ? undefined : care.panelCare(ctx.db, ctx.today))],
-      ['tonight', tonight, () => (house.wall_verse ? undefined : tonight.panelTonight(ctx.today, house))],
+      ['care', care, () => care.panelCare(ctx.db, ctx.today)],
+      ['tonight', tonight, () => tonight.panelTonight(ctx.today, house)],
     ]);
   },
 

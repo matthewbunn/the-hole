@@ -11,7 +11,7 @@ import { exportTasks } from '../server/modules/tasks/restore.ts';
 import { restoreTasks } from '../server/modules/tasks/restore.ts';
 import { peopleInDb } from '../server/lib/restore.ts';
 import { TextNormalization } from '../server/lib/text.ts';
-import { userId, seedContent } from '../server/seed.ts';
+import { userId } from '../server/seed.ts';
 
 afterEach(cleanupTasks);
 
@@ -24,11 +24,12 @@ test('restore refuses a missing first-boot marker atomically instead of allowing
 });
 
 test('permanent ledger, historical task definitions, pardons, worth and PIN-less preferences survive a byte-identical restore',async()=>{
-  const {app,call}=house(),girl=userId('Nora');
-  seedContent(app.db);
-  const task=await (await call('Sam','/api/m/tasks/tasks','POST',{name:'Piano',who:[girl],habit:true,worth:7,steps:['Scales']})).json();
+  const {app,call}=house(),nora=userId('Nora');
+  const task=await (await call('Sam','/api/m/tasks/tasks','POST',{name:'Piano',who:[nora],habit:true,steps:['Scales']})).json();
+  // A price an older Hearth put on a task is kept, though nothing shows it any more.
+  app.db.query('UPDATE tasks_tasks SET worth=7 WHERE id=?').run(task.id);
   expect(task).not.toHaveProperty('worth');
-  const b={task_id:task.id,user_id:girl,done:true};
+  const b={task_id:task.id,user_id:nora,done:true};
   await call('Nora','/api/m/tasks/marks','POST',b);
   await call('Sam','/api/m/tasks/send-backs','POST',{...b,note:'Again please'});
   await call('Nora','/api/m/tasks/steps','POST',{...b,step_id:task.steps[0].id});
@@ -50,9 +51,9 @@ test('permanent ledger, historical task definitions, pardons, worth and PIN-less
 });
 
 test('demoting a family person to guest preserves their durable Tasks records through export and restore',async()=>{
-  const {app,call}=house(),girl=userId('Nora');
+  const {app,call}=house(),nora=userId('Nora');
   await call('Nora','/api/m/tasks/marks','POST',{task_id:'task_seed_bed',part:'morning',done:true});
-  app.db.query("UPDATE users SET role='guest' WHERE id=?").run(girl);
+  app.db.query("UPDATE users SET role='guest' WHERE id=?").run(nora);
   const original=exportTasks(app.db);
   expect(()=>restoreTasks(app.db,original,peopleInDb(app.db),new TextNormalization())).not.toThrow();
   expect(exportTasks(app.db)).toEqual(original);

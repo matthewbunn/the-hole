@@ -167,7 +167,7 @@
       {
         "media_type": "playlist",
         "uri": "library://playlist/10",
-        "name": "The Zone Mode",
+        "name": "The Lantern Mode",
         "version": "",
         "image": "https://i.scdn.co/image/ab67616d00001e02000000000000000000000010",
         "favorite": false,
@@ -185,7 +185,7 @@
       {
         "media_type": "playlist",
         "uri": "library://playlist/11",
-        "name": "Zone Mode",
+        "name": "Lantern Mode",
         "version": "",
         "image": "https://i.scdn.co/image/ab67616d00001e02000000000000000000000011",
         "favorite": false,

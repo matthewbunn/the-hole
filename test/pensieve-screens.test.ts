@@ -1,5 +1,5 @@
 /**
- * PENSIEVE — the three screens (run ISA burrow-pensieve, F5: C29…C34).
+ * PENSIEVE — the three screens (run ISA pensieve, F5: C29…C34).
  *
  * Static renders of the home row, the wall section and the page's parts from
  * contract-shaped payloads, plus source sweeps of the client and pensieve.css.
@@ -109,7 +109,7 @@ describe('the shared words (pensieve.ts)', () => {
     expect(takenDateLine('2019-10-31T23:30:00.000Z')).toBe('Thursday, October 31, 2019');
   });
 
-  test('only the contract’s own Burrow routes are drawn', () => {
+  test('only the contract’s own Hearth routes are drawn', () => {
     expect(pensieveSrc('/api/m/pensieve/asset/abc-123/thumb')).toBe('/api/m/pensieve/asset/abc-123/thumb');
     expect(pensieveSrc('/api/panel/m/pensieve/asset/abc/preview')).toBe('/api/panel/m/pensieve/asset/abc/preview');
     expect(pensieveSrc('/api/m/pensieve/person/p1/face')).toBe('/api/m/pensieve/person/p1/face');
@@ -148,13 +148,13 @@ describe('C29 the home: a Pensieve row inside The house card (mockup A)', () => 
     weekday: 6,
     label: 'Saturday, October 31',
     events: [],
-    pill: { kind: 'unknown', label: 'Dad' },
+    pill: { kind: 'unknown', label: 'Alex' },
     feeds: [{ id: 'family', state: 'not_connected', lastSyncedAt: null }],
     stale: false,
     asOf: null,
   } as unknown as CalendarDayView;
   const house = (pensieve?: PensieveWidget, calendar: CalendarDayView | null = null) => renderToStaticMarkup(createElement(HomeHouse, {
-    calendar, telly: { line: 'Nothing playing' } as never, tellyHref: '/telly', go: NOOP, now: NOW, pensieve,
+    calendar, go: NOOP, now: NOW, pensieve,
   }));
 
   test('the model leads with the newest year someone is in, strips three photos, counts the rest', () => {
@@ -181,16 +181,16 @@ describe('C29 the home: a Pensieve row inside The house card (mockup A)', () => 
 
   test('without the widget the house card is exactly what it was', () => {
     const before = renderToStaticMarkup(createElement(HomeHouse, {
-      calendar: CALENDAR, telly: { line: 'Nothing playing' } as never, tellyHref: '/telly', go: NOOP, now: NOW,
+      calendar: CALENDAR, go: NOOP, now: NOW,
     }));
     expect(before.length).toBeGreaterThan(0);
     expect(house(undefined, CALENDAR)).toBe(before);
     expect(before).not.toContain('Pensieve');
-    expect(renderToStaticMarkup(createElement(HomeHouse, { calendar: null, telly: null, tellyHref: '/telly', go: NOOP }))).toBe('');
+    expect(renderToStaticMarkup(createElement(HomeHouse, { calendar: null, go: NOOP }))).toBe('');
   });
 
   test('the row alone still makes a house card', () => {
-    const html = renderToStaticMarkup(createElement(HomeHouse, { calendar: null, telly: null, tellyHref: '/telly', go: NOOP, now: NOW, pensieve: WIDGET }));
+    const html = renderToStaticMarkup(createElement(HomeHouse, { calendar: null, go: NOOP, now: NOW, pensieve: WIDGET }));
     expect(html).toContain('The house');
     expect(html).toContain('pv-hrow');
   });
@@ -209,7 +209,7 @@ describe('C29 the home: a Pensieve row inside The house card (mockup A)', () => 
     expect(house({ ...WIDGET, status: 'stale' })).toContain('4 Halloweens, 2012 to 2025 · as of 9:40 AM');
   });
 
-  test('a year whose thumb is not a Burrow route is dropped, never drawn', () => {
+  test('a year whose thumb is not a Hearth route is dropped, never drawn', () => {
     const html = house({ ...WIDGET, years: [{ year: 2020, ago: 'six years ago', item: item('x', 2020, { thumb: 'http://192.0.2.100:2283/api/assets/x/thumbnail' }) }] });
     expect(html).not.toContain('192.0.2.100');
     expect(html).toContain('No photos from this day yet.');
@@ -231,7 +231,7 @@ describe('C30 the wall: one memory at a time, turning every 30 s (mockup A)', ()
 
   test('the turn is thirty seconds', () => {
     expect(PENSIEVE_TURN_MS).toBe(30_000);
-    // The 1920x1080 wall (run ISA burrow-wall-command-center): the home board's
+    // The 1920x1080 wall (run ISA wall-command-center): the home board's
     // photo card and THE DAY's Pensieve both turn on this interval, fed from
     // the shell's one read of /api/panel.
     expect(source('client/src/wall/views/WallDay.tsx')).toContain('<PensieveWallSection block={blocks.pensieve} index={turn} now={now} onOpen={onMemories} />');
@@ -376,7 +376,7 @@ describe('C32 the open photo', () => {
     expect(html).toMatch(/<button type="button" disabled="">.*Previous<\/button>/);
   });
 
-  test('a video plays inline from its Burrow video route, with the preview as its poster', () => {
+  test('a video plays inline from its Hearth video route, with the preview as its poster', () => {
     const html = viewer(1);
     expect(html).toContain('<video src="/api/m/pensieve/asset/c0c0c0c0-0000-4000-8000-000000000012/video" poster="/api/m/pensieve/asset/c0c0c0c0-0000-4000-8000-000000000012/preview" controls="" playsInline="" preload="metadata">');
     expect(html).toContain('2012 · fourteen years ago · video 0:42');

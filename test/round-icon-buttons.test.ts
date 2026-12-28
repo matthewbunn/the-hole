@@ -1,5 +1,5 @@
 /**
- * ISC-33 / ISC-34 : the prayer session's back button drew the text
+ * ISC-33 / ISC-34 : a full-screen page's back button drew the text
  * glyph `‹` in its 44 px circle, so it sat left of the circle's centre while the
  * gear beside it, an SVG, sat true. A text glyph centres by its font's metrics,
  * not its ink, so every round icon button draws an SVG instead.

@@ -1,5 +1,5 @@
 /**
- * Where everything on one floor of the wall's Map goes (run ISA burrow-wall-map: ISC-3, ISC-7,
+ * Where everything on one floor of the wall's Map goes (run ISA wall-map: ISC-3, ISC-7,
  * ISC-9, ISC-11). Pure and deterministic: the same panel block and the same box always give the
  * same layout, so a test can measure it and the wall never jitters between reads.
  *
@@ -741,7 +741,7 @@ function planFurniture(floor: 1 | 2) {
 /**
  * The painting the floor is traced from is drawn from a little south of straight down, so every
  * piece shows its front below its plan box: the master bath's vanity has its sinks under the
- * plan's box and its drawers below them, and the girls' beds, the washers and the study's archive
+ * plan's box and its drawers below them, and the people's beds, the washers and the study's archive
  * reach down the same way. A piece therefore also holds PAINTED_FRONT_M of floor south of its box,
  * across its own width. Plan-canvas pixels in and out.
  */
@@ -833,14 +833,12 @@ for (const px of [...Object.values(LABEL_PX), TEMP_PX]) {
 for (const px of [BADGE_PX, RIBBON_PX, MARK_WORD_PX]) {
   if (px < WALL_MAP_MIN_TEXT_PX) throw new Error(`a Map text size under ${WALL_MAP_MIN_TEXT_PX} px`);
 }
-const GIRLS_ROOMS = new Set(['kids-1', 'kids-2', 'playroom']);
-
 export type RoomLabel = {
   room: string;
   /** The words, line by line. */
   lines: string[];
   size: LabelSize;
-  /** Mixed-case italic hand (the girls' rooms, and a room too tight for capitals). */
+  /** Mixed-case italic hand (the people's rooms, and a room too tight for capitals). */
   hand: boolean;
   rotate: boolean;
   temp: string | null;
@@ -864,12 +862,11 @@ export function roomLabels(rooms: readonly MapRoom[], g: FloorGeometry, avoid: r
     const rect = roomRect(g, room.id);
     const plan = PLAN_ROOMS[room.id];
     if (!rect || !plan) return [];
-    const girl = GIRLS_ROOMS.has(room.id);
     const temp = typeof room.temp === 'number' && Number.isFinite(room.temp) ? `${Math.round(room.temp)}°` : null;
     const configs: [LabelSize, 1 | 2, boolean, boolean][] = []; // size, lines, hand, rotate
-    if (rect.w > 190 && rect.h > 120) configs.push(['big', 1, girl, false]);
-    configs.push(['mid', 1, girl, false], ['small', 1, girl, false], ['small', 2, girl, false], ['small', 1, true, false],
-      ['small', 1, girl, true], ['small', 1, true, true], ['small', 2, true, false]);
+    if (rect.w > 190 && rect.h > 120) configs.push(['big', 1, false, false]);
+    configs.push(['mid', 1, false, false], ['small', 1, false, false], ['small', 2, false, false], ['small', 1, true, false],
+      ['small', 1, false, true], ['small', 1, true, true], ['small', 2, true, false]);
     const centre = canvasToFloor(g, plan.center);
     const fitting: { label: RoomLabel; score: number }[] = [];
     let last: { label: RoomLabel; score: number } | null = null;

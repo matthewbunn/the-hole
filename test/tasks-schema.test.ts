@@ -7,10 +7,9 @@ import { house, cleanupTasks } from './fixtures/tasks.ts';
 
 afterEach(cleanupTasks);
 
-// Gringotts ISA D8: gringotts took 11, shifting tasks to 15 and copywork to 16.
-test('successor to chores-schema: tasks occupies index 6 immediately before map',()=>{
-  expect(MODULES[6]).toBe(tasks);
-  expect(MODULES[7]!.id).toBe('map');
+test('successor to chores-schema: tasks occupies index 5 immediately before map',()=>{
+  expect(MODULES[5]).toBe(tasks);
+  expect(MODULES[6]!.id).toBe('map');
   expect(MODULES.some(m=>m.id==='chores')).toBe(false);
   const {app}=house();
   expect(app.db.query("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'chores_%'").all()).toEqual([]);
@@ -18,7 +17,7 @@ test('successor to chores-schema: tasks occupies index 6 immediately before map'
   expect(without.length).toBe(MODULES.length-1);
   expect(navigation(without).some(n=>n.href==='/tasks')).toBe(false);
   expect(without.some(m=>m.widget===tasks.widget||m.panel===tasks.panel||m.routes===tasks.routes||m.panelApi===tasks.panelApi)).toBe(false);
-  expect(collectExport(app.db).filter(f=>f.path.startsWith('tasks/'))).toHaveLength(7);
+  expect(collectExport(app.db).filter(f=>f.path.startsWith('tasks/'))).toHaveLength(6);
   expect(collectExport(app.db,without).some(f=>f.path.startsWith('tasks/'))).toBe(false);
   const db=openDb(':memory:',allMigrations(without));
   expect(db.query("SELECT name FROM sqlite_master WHERE name LIKE 'tasks_%'").all()).toEqual([]);db.close();

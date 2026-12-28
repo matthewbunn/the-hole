@@ -1,5 +1,5 @@
 /**
- * Timers on the kitchen wall (run ISA burrow-wall-command-center, F8).
+ * Timers on the kitchen wall (run ISA wall-command-center, F8).
  *
  * TimersProvider holds the timers' state from Pat's feed (through the feed
  * bridge); TimerPills is the header's row of pills; TimersLayer is the

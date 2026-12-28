@@ -159,7 +159,7 @@ export function demoCalendarEventRecords(at = Date.now(), zone = tz()): DemoCale
       id: 'demo-cal-taco',
       feed_id: 'family',
       title: 'Family Taco Night',
-      location: 'The Burrow Kitchen',
+      location: 'Kitchen',
       all_day: 1,
       start_at: null,
       end_at: null,
@@ -180,7 +180,7 @@ export function demoCalendarEventRecords(at = Date.now(), zone = tz()): DemoCale
     {
       id: 'demo-cal-piano',
       feed_id: 'family',
-      title: "Maya's Piano Lesson",
+      title: "Alex's Piano Lesson",
       location: 'Oak Street Music Studio',
       all_day: 0,
       start_at: atTime(today, 15, 30),
@@ -189,10 +189,10 @@ export function demoCalendarEventRecords(at = Date.now(), zone = tz()): DemoCale
       end_date: null,
     },
     {
-      id: 'demo-cal-soccer',
+      id: 'demo-cal-walk',
       feed_id: 'family',
-      title: "Leo's Soccer Practice",
-      location: 'Meadow Park Field 3',
+      title: 'Walk the Dog with Sam',
+      location: 'Meadow Park',
       all_day: 0,
       start_at: atTime(today, 17, 0),
       end_at: atTime(today, 18, 15),
@@ -213,7 +213,7 @@ export function demoCalendarEventRecords(at = Date.now(), zone = tz()): DemoCale
     {
       id: 'demo-cal-art',
       feed_id: 'family',
-      title: "Nora's Art Club",
+      title: 'Pottery Class',
       location: 'Community Studio',
       all_day: 0,
       start_at: atTime(tomorrow, 16, 0),
@@ -222,10 +222,10 @@ export function demoCalendarEventRecords(at = Date.now(), zone = tz()): DemoCale
       end_date: null,
     },
     {
-      id: 'demo-cal-library',
+      id: 'demo-cal-vet',
       feed_id: 'family',
-      title: "Eli's Library Story Time",
-      location: 'Town Library',
+      title: 'Vet: Buddy\'s Checkup',
+      location: 'Oak Street Vet',
       all_day: 0,
       start_at: atTime(day2, 10, 0),
       end_at: atTime(day2, 11, 0),
@@ -235,7 +235,7 @@ export function demoCalendarEventRecords(at = Date.now(), zone = tz()): DemoCale
     {
       id: 'demo-cal-games',
       feed_id: 'family',
-      title: 'Family Board Game Night',
+      title: 'Board Game Night',
       location: 'Living Room',
       all_day: 0,
       start_at: atTime(day3, 18, 30),
@@ -258,7 +258,7 @@ export function demoCalendarEventRecords(at = Date.now(), zone = tz()): DemoCale
       id: 'demo-cal-pancakes',
       feed_id: 'family',
       title: 'Sunday Pancake Breakfast',
-      location: 'The Burrow Kitchen',
+      location: 'Kitchen',
       all_day: 0,
       start_at: atTime(day5, 9, 0),
       end_at: atTime(day5, 10, 30),
@@ -266,10 +266,10 @@ export function demoCalendarEventRecords(at = Date.now(), zone = tz()): DemoCale
       end_date: null,
     },
     {
-      id: 'demo-cal-bday-maya',
+      id: 'demo-cal-bday-alex',
       feed_id: 'family',
-      title: "Maya's Birthday",
-      location: 'The Burrow',
+      title: "Alex's Birthday",
+      location: 'Home',
       all_day: 1,
       start_at: null,
       end_at: null,
@@ -279,7 +279,7 @@ export function demoCalendarEventRecords(at = Date.now(), zone = tz()): DemoCale
   ];
 }
 
-export function demoCalendarFeeds(at: number, workLabel = 'Dad'): CalendarFeed[] {
+export function demoCalendarFeeds(at: number, workLabel = 'Alex'): CalendarFeed[] {
   const iso = new Date(at).toISOString();
   return [
     {
@@ -317,10 +317,8 @@ export const DEMO_PHOTO_IDS = [
 ] as const;
 
 export const DEMO_PERSON_IDS = {
-  maya: '00000000-0000-4000-8000-000000000201',
-  leo: '00000000-0000-4000-8000-000000000202',
-  nora: '00000000-0000-4000-8000-000000000203',
-  eli: '00000000-0000-4000-8000-000000000204',
+  alex: '00000000-0000-4000-8000-000000000201',
+  sam: '00000000-0000-4000-8000-000000000202',
 } as const;
 
 export function demoPensieveStoredView(at = Date.now()): {
@@ -345,8 +343,8 @@ export function demoPensieveStoredView(at = Date.now()): {
     durationSec: null,
     place: 'Oak Creek Trail',
     people: [
-      { id: DEMO_PERSON_IDS.maya, name: 'Maya' },
-      { id: DEMO_PERSON_IDS.leo, name: 'Leo' },
+      { id: DEMO_PERSON_IDS.alex, name: 'Alex' },
+      { id: DEMO_PERSON_IDS.sam, name: 'Sam' },
     ],
     livePhotoVideoId: '00000000-0000-4000-8000-000000000101',
   };
@@ -358,11 +356,9 @@ export function demoPensieveStoredView(at = Date.now()): {
     w: 960,
     h: 720,
     durationSec: null,
-    place: 'The Burrow Backyard',
+    place: 'Backyard',
     people: [
-      { id: DEMO_PERSON_IDS.leo, name: 'Leo' },
-      { id: DEMO_PERSON_IDS.nora, name: 'Nora' },
-      { id: DEMO_PERSON_IDS.eli, name: 'Eli' },
+      { id: DEMO_PERSON_IDS.sam, name: 'Sam' },
     ],
     livePhotoVideoId: '00000000-0000-4000-8000-000000000102',
   };
@@ -374,10 +370,9 @@ export function demoPensieveStoredView(at = Date.now()): {
     w: 960,
     h: 720,
     durationSec: null,
-    place: 'The Burrow Kitchen',
+    place: 'Kitchen',
     people: [
-      { id: DEMO_PERSON_IDS.maya, name: 'Maya' },
-      { id: DEMO_PERSON_IDS.eli, name: 'Eli' },
+      { id: DEMO_PERSON_IDS.alex, name: 'Alex' },
     ],
   };
   const item4: StoredItem = {
@@ -390,9 +385,8 @@ export function demoPensieveStoredView(at = Date.now()): {
     durationSec: null,
     place: 'Living Room',
     people: [
-      { id: DEMO_PERSON_IDS.maya, name: 'Maya' },
-      { id: DEMO_PERSON_IDS.leo, name: 'Leo' },
-      { id: DEMO_PERSON_IDS.nora, name: 'Nora' },
+      { id: DEMO_PERSON_IDS.alex, name: 'Alex' },
+      { id: DEMO_PERSON_IDS.sam, name: 'Sam' },
     ],
   };
 
@@ -472,10 +466,7 @@ export function demoMotionPath(rawId: string): string | null {
 
 export function demoFacePath(rawUser: string): string | null {
   const lower = rawUser.toLowerCase();
-  let slug = 'maya';
-  if (lower.includes('leo') || lower === DEMO_PERSON_IDS.leo) slug = 'leo';
-  else if (lower.includes('nora') || lower === DEMO_PERSON_IDS.nora) slug = 'nora';
-  else if (lower.includes('eli') || lower === DEMO_PERSON_IDS.eli) slug = 'eli';
+  const slug = lower.includes('sam') || lower === DEMO_PERSON_IDS.sam ? 'sam' : 'alex';
   const full = join(DEMO_DIR, `face-${slug}.jpg`);
   return existsSync(full) ? full : null;
 }
@@ -523,7 +514,7 @@ export const DEMO_MUSIC_PLAYLISTS: readonly MusicItem[] = [
     id: 'spotify:playlist:3333333333333333333333',
     type: 'playlist',
     title: 'Road Trip Singalong',
-    subtitle: 'The Burrow Family',
+    subtitle: 'The Hearth',
     art: null,
   },
 ];

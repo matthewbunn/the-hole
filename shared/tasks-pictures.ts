@@ -10,7 +10,7 @@
  *   - a key of the set draws itself;
  *   - a glyph of the old set draws its key (the old generic glyph, and an empty value, draw the
  *     keyword pick of the task's name, as a new task would);
- *   - anything else (a parent once typed her own emoji) draws the painted fallback, `any`.
+ *   - anything else (a Keeper once typed her own emoji) draws the painted fallback, `any`.
  * A write stores a key, always (`taskPictureToStore`): a key as it is, an old glyph as its key,
  * anything else as the keyword pick of the name.
  *
@@ -21,7 +21,7 @@
 /** Every key of the painted task set, in the kit's order; `any` is the fallback. */
 export const TASK_PICTURE_KEYS = [
   'bed', 'teeth', 'kitchen', 'dishes', 'bathroom', 'laundry', 'book', 'piano', 'plants', 'toys', 'shoes', 'broom',
-  'dogs', 'dressed', 'hair', 'school', 'table', 'fold', 'bath', 'wipe', 'trash', 'any',
+  'dogs', 'dressed', 'hair', 'study', 'table', 'fold', 'bath', 'wipe', 'trash', 'any',
 ] as const;
 export type TaskPictureKey = (typeof TASK_PICTURE_KEYS)[number];
 export const TASK_PICTURE_FALLBACK: TaskPictureKey = 'any';
@@ -40,8 +40,8 @@ export const TASK_PICTURES: readonly TaskPictureWords[] = [
   { key: 'laundry', words: /laundry|clothes|towels?|hamper/i, was: '🧺' },
   { key: 'bed', words: /\bbeds?\b|bedrooms?/i, was: '🛏️' },
   { key: 'piano', words: /piano|music|violin|guitar|instrument|\bsing/i, was: '🎹' },
-  { key: 'school', words: /school|homework|\bmath|spelling|lessons?|study|worksheet/i },
-  { key: 'book', words: /\bread|books?|library|bible|scripture/i, was: '📖' },
+  { key: 'study', words: /study|lessons?|worksheet|\bmath/i },
+  { key: 'book', words: /\bread|books?|library/i, was: '📖' },
   { key: 'table', words: /table|dining/i },
   { key: 'dishes', words: /dish|plates?|wash up/i, was: '🍽️' },
   { key: 'kitchen', words: /kitchen|\bcook|pantry|counters?/i, was: '🍳' },

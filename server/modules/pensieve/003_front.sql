@@ -1,7 +1,7 @@
--- THE DAILY BURROW'S NIGHT HOURS (run ISA wall-kit F5, ISC-49).
+-- THE DAILY HEARTH'S NIGHT HOURS (run ISA wall-kit F5, ISC-49).
 --
 -- One row at most: when the wall rests each night, as HH:MM in the house's
--- zone on a 15-minute step, set by a parent on a signed-in phone. With no row
+-- zone on a 15-minute step, set by a Keeper on a signed-in phone. With no row
 -- the wall rests from 9 PM to 6 AM. Durable: exported as `pensieve/front.json`
 -- and restored by Pensieve's own restore.
 CREATE TABLE pensieve_front (

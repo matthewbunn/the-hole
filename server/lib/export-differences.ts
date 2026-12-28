@@ -10,12 +10,6 @@ import { join, sep } from 'node:path';
 /** The one line of the manifest that is allowed to differ. */
 const EXPORTED_AT = /^ {2}"exported_at": "[^"\n]*",$/m;
 
-/** Sidecar-owned evidence cannot be reconstructed from the Burrow database. */
-export const SIDECAR_EXPORT_PATHS = ['anki/'] as const;
-export function sidecarExportPath(path: string): boolean {
-  return SIDECAR_EXPORT_PATHS.some(prefix => path.startsWith(prefix));
-}
-
 /** Every file under `dir`, as export paths with forward slashes, sorted. */
 export function filesUnder(dir: string): string[] {
   return (readdirSync(dir, { recursive: true }) as string[])
@@ -29,16 +23,7 @@ function withoutTimestamp(bytes: Buffer): string | null {
   const text = bytes.toString('utf8');
   const lines = text.match(new RegExp(EXPORTED_AT.source, 'gm'));
   if (lines?.length !== 1) return null;
-  const blanked = text.replace(EXPORTED_AT, '  "exported_at": "",');
-  return blanked.replace(/("files": \[\n)([\s\S]*?)(\n  \])/,
-    (_whole, start: string, items: string, end: string) => {
-      const kept = items.split('\n').filter(line => {
-        const path = line.match(/^    "([^"\n]+)"[,]?$/)?.[1];
-        return !path || !sidecarExportPath(path);
-      });
-      if (kept.length) kept[kept.length - 1] = kept.at(-1)!.replace(/,$/, '');
-      return start + kept.join('\n') + end;
-    });
+  return text.replace(EXPORTED_AT, '  "exported_at": "",');
 }
 
 /** Each differing path with what differs about it, in path order. */
@@ -47,7 +32,6 @@ export function exportDifferences(first: string, second: string): string[] {
   const b = new Set(filesUnder(second));
   const problems: string[] = [];
   for (const path of [...new Set([...a, ...b])].sort()) {
-    if (sidecarExportPath(path)) continue;
     if (!b.has(path)) {
       problems.push(`${path}  missing from the second export`);
       continue;

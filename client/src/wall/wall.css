@@ -1,6 +1,6 @@
 /* ============================================================
    THE KITCHEN WALL — the stage and the home board
-   (run ISA burrow-wall-command-center, pass 1; approved look:
+   (run ISA wall-command-center, pass 1; approved look:
    design/wall-home-mockup.html, "Dude, I freaking love it", 2026-11-21).
 
    One stage, 1920 by 1080 CSS px, scaled to the window from its centre.
@@ -69,12 +69,6 @@ html.wall-doc #root { height: 100%; overflow: hidden; }
 .app.panel.wall button { font-family: var(--wall-serif); }
 
 .wall-home { position: absolute; inset: 0; }
-/* The falling snow (christmas/Chrome.tsx; it renders only in a Christmas look):
-   on the stage it fills the board, not the window, and stacks in board order
-   (no z-index of its own), so the cards, the header and the dock paint over it
-   and Pat's dimming and light (z-index 50) over everything. It takes no space
-   and moves nothing; the flakes fall by transform only (christmas.css). */
-.wall-home > .xmas-chrome { position: absolute; z-index: auto; }
 /* Zero specificity, so a card's own margin (the tasks foot, the notices) always wins. */
 :where(.wall-home) :where(p, h2) { margin: 0; }
 
@@ -292,8 +286,8 @@ html.wall-doc #root { height: 100%; overflow: hidden; }
 
 /* ---------- tasks ---------- */
 .wall-tasks { left: 772px; top: 152px; width: 540px; height: 688px; display: flex; flex-direction: column; }
-.wall-girls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 4px; margin-top: 24px; }
-.wall-girl {
+.wall-doers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 4px; margin-top: 24px; }
+.wall-doer {
   appearance: none; margin: 0; padding: 0; border: 0; border-radius: 12px; background: transparent;
   font: inherit; color: inherit; text-align: center; cursor: pointer;
   display: flex; flex-direction: column; align-items: center; min-width: 0;
@@ -307,13 +301,13 @@ html.wall-doc #root { height: 100%; overflow: hidden; }
   content: ""; position: absolute; inset: 13px; border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 2px var(--line-soft);
 }
 .wall-ring i { position: relative; font-style: normal; font-size: 64px; font-weight: 600; line-height: 1; color: var(--ink); }
-.wall-girl b { display: block; max-width: 100%; font-size: 34px; font-weight: 600; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wall-girl-count { font-size: 25px; color: var(--ink-2); }
-.wall-girl[data-done="true"] .wall-ring {
+.wall-doer b { display: block; max-width: 100%; font-size: 34px; font-weight: 600; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wall-doer-count { font-size: 25px; color: var(--ink-2); }
+.wall-doer[data-done="true"] .wall-ring {
   background: var(--gold); box-shadow: 0 0 0 5px color-mix(in srgb, var(--line) 35%, transparent);
 }
-.wall-girl[data-done="true"] .wall-ring i { color: var(--gold-ink); }
-.wall-girl[data-done="true"] .wall-girl-count { color: var(--accent-ink); font-weight: 700; }
+.wall-doer[data-done="true"] .wall-ring i { color: var(--gold-ink); }
+.wall-doer[data-done="true"] .wall-doer-count { color: var(--accent-ink); font-weight: 700; }
 .wall-tasks-none { padding-top: 40px; font-size: 36px; line-height: 1.2; color: var(--ink); }
 .wall-tasks-foot {
   margin-top: 26px; padding-top: 18px; border-top: 1.5px solid var(--surface-3);
@@ -324,13 +318,13 @@ html.wall-doc #root { height: 100%; overflow: hidden; }
    (ISC-3) and nothing scrolls. Every line height is set here, so the rows
    add up the same in any face: 27.5 label + 12 + 3 x 163.6 rings + 2 x 10
    gaps + 77.9 foot = 628.2 of the card's 636. Thirteen or more do not fit. */
-.wall-tasks:is([data-rows="3"], [data-rows="4"]) .wall-girls { gap: 10px 4px; margin-top: 12px; }
-.wall-tasks[data-rows="4"] .wall-girls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.wall-tasks:is([data-rows="3"], [data-rows="4"]) .wall-doers { gap: 10px 4px; margin-top: 12px; }
+.wall-tasks[data-rows="4"] .wall-doers { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .wall-tasks:is([data-rows="3"], [data-rows="4"]) .wall-ring { width: 96px; height: 96px; margin-bottom: 6px; }
 .wall-tasks:is([data-rows="3"], [data-rows="4"]) .wall-ring::before { inset: 10px; }
 .wall-tasks:is([data-rows="3"], [data-rows="4"]) .wall-ring i { font-size: 46px; }
-.wall-tasks:is([data-rows="3"], [data-rows="4"]) .wall-girl b { font-size: 32px; }
-.wall-tasks:is([data-rows="3"], [data-rows="4"]) .wall-girl-count { font-size: 22px; line-height: 1.2; }
+.wall-tasks:is([data-rows="3"], [data-rows="4"]) .wall-doer b { font-size: 32px; }
+.wall-tasks:is([data-rows="3"], [data-rows="4"]) .wall-doer-count { font-size: 22px; line-height: 1.2; }
 .wall-tasks:is([data-rows="3"], [data-rows="4"]) .wall-tasks-foot { line-height: 1.2; }
 
 /* ---------- photo ---------- */
@@ -365,37 +359,7 @@ html.wall-doc #root { height: 100%; overflow: hidden; }
 .wall-photo-open:disabled { cursor: default; }
 .wall-photo-open:disabled .wall-photo-word { visibility: hidden; }
 
-/* ---------- this week: the verse and Today's Bread ---------- */
-.wall-verse { left: 1340px; top: 560px; width: 536px; height: 280px; padding: 22px 28px; display: flex; flex-direction: column; }
-.wall-v { flex: 1; min-height: 0; margin-top: 6px; overflow: hidden; font-size: 26px; line-height: 1.26; font-style: italic; }
-.wall-v[data-cut="true"] { display: -webkit-box; -webkit-box-orient: vertical; }
-.wall-v-none { font-style: normal; color: var(--ink-2); }
-.wall-bread {
-  flex: none; display: flex; flex-direction: column; gap: 4px; margin-top: 6px; padding-top: 8px;
-  border-top: 1.5px solid var(--surface-3);
-}
-/* Its name and the day's reading share one line the card's full width; a reading too long for it
-   takes a second line rather than an ellipsis, and the verse above is fitted again (breadLayoutKey).
-   It never takes a third: past two whole lines it ends in an ellipsis, so the readers' row under it is
-   always in the card. Its lines are 25 px, as tall as the glyphs of either face (the Mac's Iowan reaches
-   24.7 px), so its own clip never cuts a letter of the two it shows. */
-.wall-bread-head { margin: 0; display: flex; align-items: baseline; gap: 12px; font-size: 20px; line-height: 1.1; color: var(--ink-2); }
-.wall-bread-head b { flex: none; font-weight: 600; color: var(--ink); }
-.wall-bread-head > span {
-  min-width: 0; overflow-wrap: anywhere; line-height: 1.25;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
-}
 .wall-faces { min-width: 0; display: flex; gap: 4px; }
-.wall-face { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; }
-.wall-face-mark {
-  width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--line-soft); background: var(--surface-2);
-  display: grid; place-items: center; font-size: 22px; font-weight: 700; color: var(--ink-2);
-}
-.wall-face[data-read="true"] .wall-face-mark { background: var(--accent); border-color: var(--line); color: var(--surface); }
-.wall-tick { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
-.wall-face-name { max-width: 100%; font-size: 20px; line-height: 1.1; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wall-face[data-read="true"] .wall-face-name { color: var(--ink); font-weight: 600; }
-.wall-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---------- the dock ---------- */
 .wall-dock { position: absolute; left: 44px; right: 44px; top: 868px; height: 172px; display: flex; gap: 28px; margin: 0; }
@@ -418,7 +382,7 @@ html.wall-doc #root { height: 100%; overflow: hidden; }
 /* ---------- motion, only for those who have not asked for less ---------- */
 @media (prefers-reduced-motion: no-preference) {
   .wall-music[data-playing="true"] .wall-disc { animation: wall-turn 6s linear infinite; }
-  .wall-girl[data-done="true"] .wall-ring { animation: wall-shine 2.4s ease-in-out infinite; }
+  .wall-doer[data-done="true"] .wall-ring { animation: wall-shine 2.4s ease-in-out infinite; }
 }
 @keyframes wall-turn { to { transform: rotate(360deg); } }
 @keyframes wall-shine { 50% { box-shadow: 0 0 0 12px color-mix(in srgb, var(--line) 12%, transparent); } }

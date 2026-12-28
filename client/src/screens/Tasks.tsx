@@ -1,18 +1,15 @@
-import { api, type Person, type TasksToday } from '../api.ts';
+import type { Person, TasksToday } from '../api.ts';
 import { DeskMasthead } from '../desk-head.tsx';
 import { TasksListView } from './TaskList.tsx';
-import { useTasksToday, useTaskSpeaker } from './useTasks.ts';
-import { withoutZoneItems, type ZonePart } from '../zone-mode.ts';
+import { useTasksToday } from './useTasks.ts';
 import { placeNotice } from '../notice.ts';
 import '../tasks.css';
 
-// hideZones: the part of a child's running Zone Mode countdown, whose card above already lists those zones.
-export function TasksTodayCard({initial,deskHead=false,phoneTitle,hideZones=null}:{initial?:TasksToday;deskHead?:boolean;phoneTitle?:string;hideZones?:ZonePart|null}) {
-  const {today,problem,saving,mark}=useTasksToday(initial),{voice,hear}=useTaskSpeaker(api.tasksRequest);
+export function TasksTodayCard({initial,deskHead=false,phoneTitle}:{initial?:TasksToday;deskHead?:boolean;phoneTitle?:string}) {
+  const {today,problem,saving,mark}=useTasksToday(initial);
   return <div className="tasks-phone">
     {problem?<p ref={el=>placeNotice(el)} className="tasks-message page-notice" role="alert">{problem}</p>:null}
-    <p className="tasks-message" role="status">{voice}</p>
-    {today?<TasksListView today={hideZones?withoutZoneItems(today,hideZones):today} actions={{saving,onMark:mark,onHear:hear}} deskHead={deskHead} phoneTitle={phoneTitle}/>:<p role="status">Opening your list…</p>}
+    {today?<TasksListView today={today} actions={{saving,onMark:mark}} deskHead={deskHead} phoneTitle={phoneTitle}/>:<p role="status">Opening your list…</p>}
   </div>;
 }
 export function Tasks({me,go}:{me:Person;go:(href:string)=>void}) {

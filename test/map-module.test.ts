@@ -49,13 +49,13 @@ function req(
   } = {},
 ): Request {
   const headers: Record<string, string> = {
-    origin: 'http://burrow.local',
-    host: 'burrow.local',
+    origin: 'http://hearth.local',
+    host: 'hearth.local',
   };
   if (init.body !== undefined) headers['content-type'] = 'application/json';
   if (init.cookie) headers.cookie = init.cookie;
   if (init.bearer) headers.authorization = `Bearer ${init.bearer}`;
-  return new Request(`http://burrow.local${path}`, {
+  return new Request(`http://hearth.local${path}`, {
     method: init.method ?? 'GET',
     headers,
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
@@ -107,7 +107,7 @@ function bearerFor(app: App, scopes: string, boundTo: string | null = null): str
 }
 
 beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-map-module-test-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-map-module-test-'));
 });
 
 afterAll(() => {
@@ -120,8 +120,8 @@ const EXPECTED_ROOMS = ([
   ['guest-bath', 'Guest Bath', 1], ['porch', 'Front Porch', 1], ['garage', 'Garage', 1],
   ['stairs1', 'Stairs', 1],
   ['hallway', 'Upstairs Hall', 2], ['master', 'Primary Bedroom', 2], ['master-bath', 'Primary Bath', 2],
-  ['kids-1', 'Kids Room 1', 2], ['kids-2', 'Kids Room 2', 2], ['bath', 'Family Bath', 2],
-  ['laundry', 'Laundry', 2], ['playroom', 'Playroom', 2], ['stairs2', 'Stairs', 2],
+  ['kids-1', 'Bedroom 2', 2], ['kids-2', 'Bedroom 3', 2], ['bath', 'Family Bath', 2],
+  ['laundry', 'Laundry', 2], ['playroom', 'Den', 2], ['stairs2', 'Stairs', 2],
 ] as const).map(([id, label, floor]) => ({ id, label, floor,
   cx: MAP_PLAN.rooms[id].center.x / MAP_PLAN.canvas.width * 100,
   cy: MAP_PLAN.rooms[id].center.y / MAP_PLAN.canvas.height * 100 }));
@@ -161,6 +161,7 @@ describe("Marauder's Map registry contract", () => {
       'map/013_pet_care.sql',
       'map/014_settings.sql',
       'map/015_together.sql',
+      'map/016_retired_settings.sql',
     ]);
     expect(typeof map.widget).toBe('function');
     expect(typeof map.panel).toBe('function');

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { BurrowModule, Ctx, PanelApiCtx } from '../../module.ts';
+import type { HearthModule, Ctx, PanelApiCtx } from '../../module.ts';
 import type { DB } from '../../db.ts';
 import { actorPerson, actorRef, boundKeeper, getUser, keeperPerson } from '../../actor.ts';
 import { audit } from '../../audit.ts';
@@ -13,33 +13,17 @@ import { validTaskDay } from './rules.ts';
 import { assigned, currentPart, definitionOn, occurrenceDefinition, occurrenceVersion, dueFor, editedTask, eventsFor, family, folded, listFor, objectBody, person, saveTask, streakFor, taskById, taskParts, tasksIn, todayKey, type Part } from './model.ts';
 import { seedTasks } from './seed.ts';
 import { openWall, setPin, wallActor } from './pin.ts';
-import { readAloud } from './prefs.ts';
-import { narrateTask, taskAudio } from './voice.ts';
 import { exportTasks, restoreTasks } from './restore.ts';
-import { koinVia, paidNet, settleKoin } from './koin.ts';
-import { koinRoutes, refuseAgentKoinArchive, refuseAgentKoinEdit, refuseAgentPin } from './koin-routes.ts';
-import { koinBoardOf, koinStory } from './koin-wall.ts';
-import { askForItem, parentAsks, wallShop } from './koin-shop.ts';
-import { earnsKoin } from './koin-pay.ts';
-import { inNets } from '../../lib/nets.ts';
 import { wallCardDefaults } from '../../lib/wall-options.ts';
 import { announce, personName } from '../../house-events.ts';
-import { saveZoneSettings, startZoneClock, zoneAfterMark, zoneBriefly, zoneCaller, zoneControl, zoneGirlOpen, zoneNow, zoneSettings, zoneUnlock, zoneView, type ZoneAction, type ZoneCaller, type ZoneControlResponse, type ZoneGirlOpen } from './zone.ts';
-const ZONE_ACTIONS: readonly ZoneAction[] = ['start', 'stop', 'restart', 'extend'];
 
 function parent(ctx: Ctx): string {
   if (ctx.actor.kind === 'agent' && !ctx.actor.scopes.includes('tasks:keeper'))
     throw forbidden('this needs the tasks:keeper scope');
   const id = keeperPerson(ctx.db, ctx.actor), live = getUser(ctx.db, id);
   if (!live || live.disabled_at || live.role !== 'admin')
-    throw forbidden('that one is for grown-ups');
+    throw forbidden('that one is for Keepers');
   return id;
-}
-/** A parent, or a parent's bound agent carrying tasks:keeper and tasks:write, can work the zone controls. */
-function zoneControllable(ctx: Ctx): boolean {
-  if (ctx.actor.kind === 'agent' && !ctx.actor.scopes.includes('tasks:write'))
-    return false;
-  try { parent(ctx); return true; } catch { return false; }
 }
 function viewer(ctx: Ctx, asked?: unknown): string {
   const id = actorPerson(ctx.actor);
@@ -56,20 +40,12 @@ function publicTask(task: ReturnType<typeof taskById>) {
   const { worth: _private, ...rest } = task;
   return rest;
 }
-/**
- * Her list's read at the wall, behind her PIN, says how many things in the shop she can get now (wall beats F9,
- * the shop door on her card: "4 things you can get"), by the shop's own rule (wallShop's `can`). Only for a girl who
- * earns; the login-free board never carries it.
- */
-function shopCount(db: DB, user: string): { shop_can_get?: number } {
-  return earnsKoin(db, user) ? { shop_can_get: wallShop(db, user).items.filter((item) => item.can).length } : {};
-}
-function todayPayload(db: DB, user: string, at = Date.now()) { const day = dayOf(at); return { day, current_part: currentPart(at), user_id: user, read_aloud: readAloud(db, user), items: listFor(db, user, day, at) }; }
+function todayPayload(db: DB, user: string, at = Date.now()) { const day = dayOf(at); return { day, current_part: currentPart(at), user_id: user, items: listFor(db, user, day, at) }; }
 function keeperPayload(ctx: Ctx) {
   const keeper = parent(ctx);
-  const people = namePeople(ctx.db, family(ctx.db), keeper), user = person(ctx.db, ctx.url.searchParams.get('user') || people.find(p => p.role === 'member')?.id);
+  const people = namePeople(ctx.db, family(ctx.db), keeper), user = person(ctx.db, ctx.url.searchParams.get('user') || (people.find(p => p.role === 'member')?.id ?? keeper));
   const today = todayKey();
-  return { people: people.map(({ id, name, glyph }) => ({ id, name, glyph })), user_id: user, today: todayPayload(ctx.db, user), week: Array.from({ length: 7 }, (_, i) => { const day = shiftDay(today, i); return { day, items: listFor(ctx.db, user, day) }; }), tasks: tasksIn(ctx.db).map(publicTask), read_aloud: readAloud(ctx.db, user), pin_set: !!ctx.db.query('SELECT 1 FROM tasks_pins WHERE user_id=?').get(user) };
+  return { people: people.map(({ id, name, glyph }) => ({ id, name, glyph })), user_id: user, today: todayPayload(ctx.db, user), week: Array.from({ length: 7 }, (_, i) => { const day = shiftDay(today, i); return { day, items: listFor(ctx.db, user, day) }; }), tasks: tasksIn(ctx.db).map(publicTask), pin_set: !!ctx.db.query('SELECT 1 FROM tasks_pins WHERE user_id=?').get(user) };
 }
 function familyPayload(ctx: Ctx) {
   const keeper = parent(ctx);
@@ -97,7 +73,7 @@ function familyPayload(ctx: Ctx) {
       id, name, glyph, done: items.filter(item => item.done).length, total: items.length,
       habits: group(items.filter(item => item.habit)).map(task => {
         const item = items.find(item => item.id === task.id)!;
-        // A habit another module keeps carries where it lives; a parent opens it there, never in the task editor.
+        // A habit another module keeps carries where it lives; a Keeper opens it there, never in the task editor.
         return { ...task, streak: 'streak' in item ? item.streak ?? 0 : 0, href: item.href };
       }),
       zones: group(items.filter(isZone)),
@@ -130,7 +106,7 @@ function recordPayload(ctx: Ctx) {
   return { user_id: user, days, tasks };
 }
 /**
- * A habit another module keeps (the Remembrall task) ticks itself when its work is done: no tap,
+ * A habit another module keeps ticks itself when its work is done: no tap,
  * PIN, agent or voice may tick, untick, step, send back or pardon it (ISC-94, ISC-112).
  */
 function refuseProvided(id: unknown): void {
@@ -148,15 +124,17 @@ function markTarget(ctx: Ctx, b: Record<string, unknown>, allowPast = false) {
   const occurrence=occurrenceVersion(ctx.db,current,user,day,allowPast),task=occurrence?.task,part=b.part??'anytime';
   if (!task)
     throw badRequest('that task is not on their list that day');
-  // A send-back also reaches a part that was paid Burrow Koin under an earlier shape of
-  // the task, so that earn can always be taken back (ISC-149).
-  const paidPart = allowPast && typeof part === 'string' && paidNet(ctx.db, task.id, user, day, part as Part) > 0;
-  if (!(taskParts(task).includes(part as Part) || paidPart) || !dueFor(ctx.db, task, user, day))
+  if (!taskParts(task).includes(part as Part) || !dueFor(ctx.db, task, user, day))
     throw badRequest('that task is not on their list today');
   const by = actorPerson(ctx.actor)!;
   if (b.step_id !== undefined && !task.steps.some(s => s.id === b.step_id))
     throw badRequest('choose a task step');
   return { task, version_seq:occurrence!.seq, user, day, part: part as Part, by };
+}
+/** Where a tick came from: the wall, an agent (Home Assistant, Pat) or a phone. */
+function markVia(ctx: Pick<Ctx, 'actor' | 'req'>): 'wall' | 'agent' | 'phone' {
+  if (ctx.actor.kind === 'agent') return 'agent';
+  return new URL(ctx.req.url).pathname.startsWith('/api/panel/') || ctx.req.headers.has('x-burrow-wall-session') ? 'wall' : 'phone';
 }
 /** A whole task ticked or unticked: `burrow_task_done` / `burrow_task_undone` on the house bus. */
 function announceMark(ctx: Ctx, marked: { user: string; task_id: string }, b: Record<string, unknown>): void {
@@ -167,7 +145,7 @@ function announceMark(ctx: Ctx, marked: { user: string; task_id: string }, b: Re
     by: personName(ctx.db, by),
     day: typeof b.day === 'string' ? b.day : todayKey(),
     part: typeof b.part === 'string' ? b.part : 'anytime',
-    via: koinVia(ctx),
+    via: markVia(ctx),
   });
 }
 function mark(ctx: Ctx, b: Record<string, unknown>, kind: 'mark' | 'step' | 'send_back') {
@@ -180,127 +158,42 @@ function mark(ctx: Ctx, b: Record<string, unknown>, kind: 'mark' | 'step' | 'sen
     throw badRequest('done must be true or false');
   if (b.note !== undefined && (typeof b.note !== 'string' || b.note.length > 240))
     throw badRequest('keep the note under 240 characters');
-  const event = Number(ctx.db.query('INSERT INTO tasks_events(task_id,version_seq,user_id,day,part,kind,step_id,done,note,by_person,actor,at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').run(task.id,version_seq, user, day, part, kind, typeof b.step_id === 'string' ? b.step_id : null, kind === 'send_back' ? 0 : Number(b.done), kind === 'send_back' && typeof b.note === 'string' ? b.note : null, by, actorRef(ctx.actor), now()).lastInsertRowid);
-  // Burrow Koin rides the tick, in the same transaction (ISC-77): earned once, taken back exactly.
-  settleKoin(ctx.db, { task, user, day, part, eventSeq: event, by, actor: actorRef(ctx.actor), via: koinVia(ctx) });
+  ctx.db.query('INSERT INTO tasks_events(task_id,version_seq,user_id,day,part,kind,step_id,done,note,by_person,actor,at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').run(task.id,version_seq, user, day, part, kind, typeof b.step_id === 'string' ? b.step_id : null, kind === 'send_back' ? 0 : Number(b.done), kind === 'send_back' && typeof b.note === 'string' ? b.note : null, by, actorRef(ctx.actor), now());
   return { user, task_id: task.id, ...todayPayload(ctx.db, user) };
 }
-/**
- * A parent's Done beside a girl (C47; the API and the wall behind a parent
- * wall session): every zone of hers still open in the session, ticked in one
- * transaction through the same `mark` a girl's own tick uses, as by that
- * parent, each with its ordinary `tasks.mark` audit row; then the same
- * `zoneAfterMark`, so her finish, the sweep and the lock lifting follow as
- * from her own ticks. Nothing open answers ok with no change. The route
- * handler writes the `tasks.zone.done` row itself (ISC-122).
- */
-function zoneGirlTick(ctx: Ctx, girl: string): ZoneGirlOpen {
-  const result = ctx.db.transaction(() => {
-    parent(ctx);
-    const target = zoneGirlOpen(ctx.db, girl);
-    if (!target.ok) return target;
-    for (const item of target.open) {
-      const marked = mark(ctx, { task_id: item.task_id, user_id: girl, day: target.day, part: item.part, done: true }, 'mark');
-      audit(ctx.db, ctx.actor, 'tasks.mark', marked.task_id, { for: marked.user, day: target.day, part: item.part });
-    }
-    return target;
-  }).immediate();
-  if (result.ok && result.open.length)
-    zoneAfterMark(ctx.db, ctx.actor);
-  return result;
-}
-const zoneDoneMeta = (caller: ZoneCaller, girl: string, result: ZoneGirlOpen) =>
-  ({ via: caller.via, label: caller.label, for: girl, ticked: result.ok ? result.open.length : 0, result: result.ok ? 'ok' : result.result });
-async function zoneDoneAnswer(db: DB, result: ZoneGirlOpen): Promise<ZoneControlResponse> {
-  if (!result.ok)
-    return result;
-  await zoneBriefly(db);
-  return { ok: true, view: zoneView(db, true) };
-}
-const routes: BurrowModule['routes'] = [
+const routes: HearthModule['routes'] = [
   { method: 'GET', path: '/today', scope: 'tasks:read', handler: ctx => todayPayload(ctx.db, viewer(ctx, ctx.url.searchParams.get('user'))) },
   { method: 'GET', path: '/keeper', scope: 'tasks:read', admin: true, handler: keeperPayload },
-  // Her own Burrow Koin page (ISC-87): herself, or a parent asking for her; behind her PIN at the wall the proxy pins it to her list.
-  { method: 'GET', path: '/koin', scope: 'tasks:read', handler: ctx => {
-      const before = ctx.url.searchParams.get('before');
-      if (before !== null && !/^[1-9][0-9]{0,15}$/.test(before)) throw badRequest('before is a row number');
-      return koinStory(ctx.db, viewer(ctx, ctx.url.searchParams.get('user')), before === null ? null : Number(before));
-    } },
   { method: 'GET', path: '/family', scope: 'tasks:read', admin: true, handler: familyPayload },
   { method: 'GET', path: '/record', scope: 'tasks:read', admin: true, handler: recordPayload },
   { method: 'POST', path: '/tasks', scope: 'tasks:write', admin: true, handler: async (ctx) => {
       parent(ctx);
       const b = objectBody(await ctx.body());
-      return ctx.db.transaction(() => { parent(ctx); const task = editedTask(ctx.db, b); refuseAgentKoinEdit(ctx, b, null, task); saveTask(ctx.db, task); audit(ctx.db, ctx.actor, 'tasks.add', task.id, {}); return publicTask(task); }).immediate();
+      return ctx.db.transaction(() => { parent(ctx); const task = editedTask(ctx.db, b); saveTask(ctx.db, task); audit(ctx.db, ctx.actor, 'tasks.add', task.id, {}); return publicTask(task); }).immediate();
     } },
   { method: 'PATCH', path: '/tasks/:id', scope: 'tasks:write', admin: true, handler: async (ctx) => {
       parent(ctx);
       const b = objectBody(await ctx.body());
-      return ctx.db.transaction(() => { parent(ctx); const old = taskById(ctx.db, ctx.params.id!), task = editedTask(ctx.db, b, old); refuseAgentKoinEdit(ctx, b, old, task); saveTask(ctx.db, task); audit(ctx.db, ctx.actor, 'tasks.edit', task.id, {}); return publicTask(task); }).immediate();
+      return ctx.db.transaction(() => { parent(ctx); const old = taskById(ctx.db, ctx.params.id!), task = editedTask(ctx.db, b, old); saveTask(ctx.db, task); audit(ctx.db, ctx.actor, 'tasks.edit', task.id, {}); return publicTask(task); }).immediate();
     } },
   { method: 'POST', path: '/tasks/:id/assign', scope: 'tasks:write', admin: true, handler: async (ctx) => {
       parent(ctx);
       const b = objectBody(await ctx.body());
       if (Object.keys(b).some(k => !['who', 'mode', 'start_person'].includes(k)))
         throw badRequest('choose who does it');
-      return ctx.db.transaction(() => { parent(ctx); const old = taskById(ctx.db, ctx.params.id!), task = editedTask(ctx.db, b, old); refuseAgentKoinEdit(ctx, b, old, task); saveTask(ctx.db, task); audit(ctx.db, ctx.actor, 'tasks.assign', task.id, {}); return publicTask(task); }).immediate();
+      return ctx.db.transaction(() => { parent(ctx); const old = taskById(ctx.db, ctx.params.id!), task = editedTask(ctx.db, b, old); saveTask(ctx.db, task); audit(ctx.db, ctx.actor, 'tasks.assign', task.id, {}); return publicTask(task); }).immediate();
     } },
   { method: 'POST', path: '/tasks/:id/archive', scope: 'tasks:write', admin: true, handler: ctx => {
       parent(ctx);
-      return ctx.db.transaction(() => { parent(ctx); const old = taskById(ctx.db, ctx.params.id!); refuseAgentKoinArchive(ctx, old); const task = { ...old, archived_at: now() }; saveTask(ctx.db, task); audit(ctx.db, ctx.actor, 'tasks.archive', task.id, {}); return { ok: true }; }).immediate();
+      return ctx.db.transaction(() => { parent(ctx); const old = taskById(ctx.db, ctx.params.id!); const task = { ...old, archived_at: now() }; saveTask(ctx.db, task); audit(ctx.db, ctx.actor, 'tasks.archive', task.id, {}); return { ok: true }; }).immediate();
     } },
   ...(['mark', 'step', 'send_back'] as const).map(kind => ({ method: 'POST' as const, path: kind === 'mark' ? '/marks' : kind === 'step' ? '/steps' : '/send-backs', scope: 'tasks:write', ...(kind === 'send_back' ? { admin: true } : {}), handler: async (ctx: Ctx) => {
       const b = objectBody(await ctx.body());
       const marked = ctx.db.transaction(() => { const result = mark(ctx, b, kind); audit(ctx.db, ctx.actor, `tasks.${kind}`, result.task_id, { for: result.user, day: b.day ?? todayKey(), part: b.part ?? 'anytime' }); return result; }).immediate();
-      // A running Zone Mode hears every check: a finish, an un-finish, or the sweep.
-      zoneAfterMark(ctx.db, ctx.actor);
       // Committed: tell Home Assistant, for a phone alert (`server/house-events.ts`). Never awaited.
       if (kind === 'mark') announceMark(ctx, marked, b);
       return marked;
     } })),
-  // ── Zone Mode (Phase 48) ──
-  { method: 'GET', path: '/zone-mode', scope: 'tasks:read', handler: ctx => { viewer(ctx); return zoneView(ctx.db, zoneControllable(ctx)); } },
-  ...ZONE_ACTIONS.map(action => ({ method: 'POST' as const, path: `/zone-mode/${action}`, scope: 'tasks:write', admin: true, handler: async (ctx: Ctx) => {
-      const by = parent(ctx), b = objectBody(await ctx.body({ optional: true }));
-      if (Object.keys(b).some(k => k !== 'via'))
-        throw badRequest('the only zone mode choice is via');
-      const caller = zoneCaller(ctx.actor, by, getUser(ctx.db, by)!.name, b.via);
-      const result = zoneControl(ctx.db, action, caller);
-      audit(ctx.db, ctx.actor, `tasks.zone.${action}`, result.ok ? result.session_id : null, { via: caller.via, label: caller.label, result: result.ok ? 'ok' : result.result });
-      if (!result.ok)
-        return result;
-      await zoneBriefly(ctx.db);
-      return { ok: true, view: zoneView(ctx.db, true) };
-    } })),
-  // The house lock (F6): a parent lifts it, the same parent-only rules and audit as the four controls.
-  { method: 'POST', path: '/zone-mode/unlock', scope: 'tasks:write', admin: true, handler: async (ctx: Ctx) => {
-      const by = parent(ctx), b = objectBody(await ctx.body({ optional: true }));
-      if (Object.keys(b).some(k => k !== 'via'))
-        throw badRequest('the only zone mode choice is via');
-      const caller = zoneCaller(ctx.actor, by, getUser(ctx.db, by)!.name, b.via);
-      const result = zoneUnlock(ctx.db, caller);
-      audit(ctx.db, ctx.actor, 'tasks.zone.unlock', result.ok ? result.session_id : null, { via: caller.via, label: caller.label, result: result.ok ? 'ok' : result.result });
-      if (!result.ok)
-        return result;
-      await zoneBriefly(ctx.db);
-      return { ok: true, view: zoneView(ctx.db, true) };
-    } },
-  // A parent marks a girl done (C47): the same parent-only rules, via and audit as the controls.
-  { method: 'POST', path: '/zone-mode/girls/:user_id/done', scope: 'tasks:write', admin: true, handler: async (ctx: Ctx) => {
-      const by = parent(ctx), b = objectBody(await ctx.body({ optional: true }));
-      if (Object.keys(b).some(k => k !== 'via'))
-        throw badRequest('the only zone mode choice is via');
-      const girl = person(ctx.db, ctx.params.user_id), caller = zoneCaller(ctx.actor, by, getUser(ctx.db, by)!.name, b.via);
-      const result = zoneGirlTick(ctx, girl);
-      audit(ctx.db, ctx.actor, 'tasks.zone.done', result.ok ? result.session_id : null, zoneDoneMeta(caller, girl, result));
-      return zoneDoneAnswer(ctx.db, result);
-    } },
-  { method: 'GET', path: '/zone-mode/settings', scope: 'tasks:read', admin: true, handler: ctx => { parent(ctx); return zoneSettings(ctx.db); } },
-  { method: 'PATCH', path: '/zone-mode/settings', scope: 'tasks:write', admin: true, handler: async (ctx) => {
-      parent(ctx);
-      const b = objectBody(await ctx.body());
-      return ctx.db.transaction(() => { parent(ctx); const saved = saveZoneSettings(ctx.db, b, zoneNow(ctx.db)); audit(ctx.db, ctx.actor, 'tasks.zone.settings', null, { via: ctx.actor.kind === 'agent' ? 'agent' : 'home', fields: Object.keys(b).sort() }); return saved; }).immediate();
-    } },
   { method: 'POST', path: '/pardons', scope: 'tasks:write', admin: true, handler: async (ctx) => {
       const by = parent(ctx), b = objectBody(await ctx.body());
       refuseProvided(b.task_id);
@@ -321,37 +214,15 @@ const routes: BurrowModule['routes'] = [
     } },
   { method: 'POST', path: '/people/:id/pin', scope: 'tasks:write', admin: true, handler: async (ctx) => {
       parent(ctx);
-      // A PIN opens a girl's list and her shop: no agent token sets one (ISC-147). A parent's PIN at the wall still does (ISC-134).
-      refuseAgentPin(ctx);
+      // A PIN opens a person's list: no agent token sets one (ISC-147). A Keeper's PIN at the wall still does (ISC-134).
+      if (ctx.actor.kind === 'agent') throw forbidden('a Keeper sets a PIN themselves, signed in');
       const b = objectBody(await ctx.body());
       await setPin(ctx.db, ctx.params.id!, b.pin, () => parent(ctx));
       audit(ctx.db, ctx.actor, 'tasks.pin.set', ctx.params.id!, {});
       return { ok: true };
     } },
-  { method: 'PATCH', path: '/people/:id', scope: 'tasks:write', admin: true, handler: async (ctx) => {
-      parent(ctx);
-      const user = person(ctx.db, ctx.params.id), b = objectBody(await ctx.body());
-      if (typeof b.read_aloud !== 'boolean' || Object.keys(b).length !== 1)
-        throw badRequest('set read_aloud to true or false');
-      return ctx.db.transaction(() => { parent(ctx); ctx.db.query('INSERT INTO tasks_people(user_id,read_aloud) VALUES (?,?) ON CONFLICT(user_id) DO UPDATE SET read_aloud=excluded.read_aloud').run(user, Number(b.read_aloud)); audit(ctx.db, ctx.actor, 'tasks.preference', user, {}); return { ok: true }; }).immediate();
-    } },
-  { method: 'POST', path: '/tasks/:id/narration', scope: 'tasks:read', handler: async (ctx) => {
-      const user = viewer(ctx, ctx.url.searchParams.get('user')), task = taskById(ctx.db, ctx.params.id!);
-      if (task.archived_at || !readAloud(ctx.db, user) || !dueFor(ctx.db, task, user, todayKey()))
-        throw forbidden('read aloud is not on for this list');
-      const result = await narrateTask(ctx.db, task.id,user);
-      audit(ctx.db, ctx.actor, 'tasks.narration', task.id, {});
-      return result.payload;
-    } },
-  { method: 'GET', path: '/tasks/:id/audio', scope: 'tasks:read', handler: ctx => {
-      const user = viewer(ctx, ctx.url.searchParams.get('user')), task = taskById(ctx.db, ctx.params.id!);
-      if (task.archived_at || !readAloud(ctx.db, user) || !dueFor(ctx.db, task, user, todayKey()))
-        throw forbidden('read aloud is not on for this list');
-      return taskAudio(ctx.db, task.id,user);
-    } },
 ];
-// Each list carries her Burrow Koin for the home board (koin-wall.ts): her balance and her newest row only when it is an earn.
-/** `BURROW_WALL_ADULT_TASKS=on`: grown-ups with something on their list today join the wall's Tasks card. */
+/** Keepers with something on their list today are on the wall's Tasks card, unless `BURROW_WALL_ADULT_TASKS=off`. */
 export function wallAdultTasks(env: Record<string, string | undefined> = process.env, db?: DB): boolean {
   if (db) {
     try {
@@ -362,16 +233,16 @@ export function wallAdultTasks(env: Record<string, string | undefined> = process
   return wallCardDefaults(env).wall_adult_tasks;
 }
 /**
- * The wall's Tasks card: every kid. With `BURROW_WALL_ADULT_TASKS=on`, then
- * each grown-up who has something on their list today (the same rule the
- * parents' family view uses), for a house where the adults share the chores.
+ * The wall's Tasks card: every member, then each Keeper who has something on
+ * their list today (the same rule the family view uses).
+ * `BURROW_WALL_ADULT_TASKS=off` leaves the Keepers out.
  */
 function board(db: DB, at = Date.now()) {
   const day = dayOf(at);
   const all = namePeople(db, family(db), null).map(({ id, name, glyph, role }) => ({ id, name, glyph, role, items: listFor(db, id, day, at, true) }));
   const adults = wallAdultTasks(process.env, db);
   const listed = [...all.filter(p => p.role === 'member'), ...all.filter(p => adults && p.role !== 'member' && p.items.length > 0)];
-  return { day, current_part: currentPart(at), lists: listed.map(({ id, name, glyph, items }) => ({ id, name, glyph, items, koin: koinBoardOf(db, id) })) };
+  return { day, current_part: currentPart(at), lists: listed.map(({ id, name, glyph, items }) => ({ id, name, glyph, items })) };
 }
 async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
   if (ctx.method === 'GET' && ctx.subPath === '/today')
@@ -382,74 +253,12 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
     audit(ctx.db, { kind: 'anon', scopes: [] }, 'tasks.wall.open', String(b.user_id), { state: opened.state });
     return json(opened);
   }
-  // Zone Mode on the wall: anyone at the wall sees the scoreboard; only a
-  // PARENT wall session works the four controls, recorded as via 'wall'.
-  const zone = /^\/zone-mode(?:\/(start|stop|restart|extend|unlock))?$/.exec(ctx.subPath);
-  if (zone && ctx.method === 'GET' && !zone[1]) {
-    let parentHere = false;
-    if (ctx.req.headers.get('x-burrow-wall-session')) {
-      try { parentHere = wallActor(ctx.db, ctx.req).parent; } catch { parentHere = false; }
-    }
-    return json(zoneView(ctx.db, parentHere));
-  }
-  if (zone && ctx.method === 'POST' && zone[1]) {
-    const action = zone[1] as ZoneAction | 'unlock', wall = wallActor(ctx.db, ctx.req);
-    if (!wall.parent || wall.actor.kind !== 'user' || wall.actor.user.role !== 'admin')
-      throw forbidden('a parent opens zone mode on the wall');
-    const caller = zoneCaller(wall.actor, wall.actor.user.id, wall.actor.user.name, undefined, true);
-    const result = action === 'unlock' ? zoneUnlock(ctx.db, caller) : zoneControl(ctx.db, action, caller);
-    audit(ctx.db, wall.actor, `tasks.zone.${action}`, result.ok ? result.session_id : null, { via: 'wall', label: caller.label, result: result.ok ? 'ok' : result.result });
-    if (!result.ok)
-      return json(result);
-    await zoneBriefly(ctx.db);
-    return json({ ok: true, view: zoneView(ctx.db, true) });
-  }
-  // A parent wall session marks a girl done (C47), recorded as via 'wall'.
-  const girlDone = /^\/zone-mode\/girls\/([^/]+)\/done$/.exec(ctx.subPath);
-  if (girlDone && ctx.method === 'POST') {
-    const wall = wallActor(ctx.db, ctx.req);
-    if (!wall.parent || wall.actor.kind !== 'user' || wall.actor.user.role !== 'admin')
-      throw forbidden('a parent opens zone mode on the wall');
-    const b = objectBody(await ctx.body({ optional: true }));
-    if (Object.keys(b).length)
-      throw badRequest('a child is marked done with no other choice');
-    const girl = person(ctx.db, decodeURIComponent(girlDone[1]!));
-    const caller = zoneCaller(wall.actor, wall.actor.user.id, wall.actor.user.name, undefined, true);
-    const wallCtx: Ctx = { db: ctx.db, actor: wall.actor, req: ctx.req, url: new URL(ctx.req.url), ip: ctx.ip, params: { user_id: girl }, body: async <T>() => ({}) as T };
-    const result = zoneGirlTick(wallCtx, girl);
-    audit(ctx.db, wall.actor, 'tasks.zone.done', result.ok ? result.session_id : null, zoneDoneMeta(caller, girl, result));
-    return json(await zoneDoneAnswer(ctx.db, result));
-  }
-  // Burrow Koin's shop behind her PIN (release G4). Asking is the one wall write: it answers only the
-  // wall's own networks (BURROW_WALL_NETS, refused while unset; app.ts has already refused the public
-  // door), and only her own PIN asks, never a parent's PIN opening her list.
-  if (ctx.subPath === '/koin/requests' && ctx.method === 'POST') {
-    if (!inNets(ctx.ip, process.env.BURROW_WALL_NETS)) throw notFound();
-    const wall = wallActor(ctx.db, ctx.req);
-    if (wall.parent || wall.actor.kind !== 'user' || wall.actor.user.id !== wall.user) throw forbidden('they ask with their own PIN');
-    const b = objectBody(await ctx.body());
-    // The ask carries the price she saw, so a price changed under her tap is never held (koin-shop.ts).
-    // It carries the name she saw as well, so a thing renamed under her tap at the same price is never held either.
-    if (Object.keys(b).some(k => k !== 'item_id' && k !== 'request_key' && k !== 'price' && k !== 'name') || typeof b.item_id !== 'string' || typeof b.request_key !== 'string' || !/^[A-Za-z0-9_-]{8,80}$/.test(b.request_key)
-      || typeof b.price !== 'number' || !Number.isInteger(b.price) || b.price < 1 || (b.name !== undefined && typeof b.name !== 'string'))
-      throw badRequest('send the item, the price you saw and a key for this request');
-    const asked = { user: wall.user, item_id: b.item_id, key: b.request_key, price: b.price, name: b.name as string | undefined, actor: actorRef(wall.actor) };
-    return json(ctx.db.transaction(() => {
-      const fresh = wallActor(ctx.db, ctx.req);
-      if (fresh.parent || fresh.user !== wall.user) throw forbidden('they ask with their own PIN');
-      const answer = askForItem(ctx.db, asked);
-      audit(ctx.db, wall.actor, 'tasks.koin.request', wall.user, { for: wall.user, item: asked.item_id, ...('seq' in answer ? { seq: answer.seq } : {}), result: answer.state });
-      return { ...answer, shop: wallShop(ctx.db, wall.user) };
-    }).immediate());
-  }
-  if (ctx.subPath === '/koin/shop' && ctx.method === 'GET')
-    return json(wallShop(ctx.db, wallActor(ctx.db, ctx.req).user));
   const known = ctx.subPath === '/list' || ctx.subPath === '/touch' || ctx.subPath === '/close' || routes.some(r => r.method === ctx.method && matchPath(r.path, ctx.subPath));
   if (!known)
     return null;
   let wall = wallActor(ctx.db, ctx.req);
   if (ctx.method === 'GET' && ctx.subPath === '/list')
-    return json({ ...todayPayload(ctx.db, wall.user), parent: wall.parent, ...shopCount(ctx.db, wall.user) });
+    return json({ ...todayPayload(ctx.db, wall.user), parent: wall.parent });
   if (ctx.method === 'POST' && ctx.subPath === '/touch') {
     // A transient keepalive carries no family decision to audit.
     return json({ expires_in: 60 });
@@ -463,44 +272,30 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
   if (!route)
     throw notFound();
   if (route.admin && !wall.parent)
-    throw forbidden('a parent opens the editing page');
-  const bodyless=route.path==='/tasks/:id/archive'||route.path==='/tasks/:id/narration';
+    throw forbidden('a Keeper opens the editing page');
+  const bodyless=route.path==='/tasks/:id/archive';
   const b = ctx.method === 'GET' ? {} : objectBody(await ctx.body({optional:bodyless}));
   wall = wallActor(ctx.db, ctx.req);
   if (!wall.parent && typeof b.user_id === 'string' && b.user_id !== wall.user)
     throw forbidden('tick your own list');
-  if (!wall.parent && !['/marks', '/steps'].includes(ctx.subPath) && ctx.method !== 'GET' && !ctx.subPath.endsWith('/narration'))
+  if (!wall.parent && !['/marks', '/steps'].includes(ctx.subPath) && ctx.method !== 'GET')
     throw forbidden('open your own list');
   const url = new URL(ctx.req.url);
-  if (!wall.parent || ctx.subPath.endsWith('/narration') || ctx.subPath.endsWith('/audio'))
+  if (!wall.parent)
     url.searchParams.set('user', wall.user);
   // PIN-opened identity is the actor; the handler owns the ordinary audit row.
   const result = await route.handler({ db: ctx.db, actor: wall.actor, req: ctx.req, url, ip: ctx.ip, params: matchPath(route.path, ctx.subPath)!, body: async <T>() => ({ ...b, ...(!wall.parent ? { user_id: wall.user } : {}) }) as T });
   if (result instanceof Response)
     return result;
-  if (ctx.subPath.endsWith('/narration') && result && typeof result === 'object' && 'audio' in result)
-    return json({ ...result, audio: String(result.audio).replace('/api/m/tasks/', '/api/panel/m/tasks/') });
   return json(result);
 }
-export const tasks: BurrowModule = { id: 'tasks', title: 'Tasks', nav: { label: 'Tasks', glyph: '✅', href: '/tasks', order: 72 }, migrations: [{ name: 'tasks/001_schema.sql', sql: readFileSync(join(import.meta.dir, 'schema.sql'), 'utf8'), afterSchema: db=>{
+export const tasks: HearthModule = { id: 'tasks', title: 'Tasks', nav: { label: 'Tasks', glyph: '✅', href: '/tasks', order: 72 }, migrations: [{ name: 'tasks/001_schema.sql', sql: readFileSync(join(import.meta.dir, 'schema.sql'), 'utf8'), afterSchema: db=>{
   // Core 006 owns grants. Legacy rehearsals apply module table SQL before
   // that core migration, so retire its obsolete grants only after the schema.
   db.query("DELETE FROM module_grants WHERE module_id='chores'").run();
   seedTasks(db);
-} }, { name: 'tasks/002_zone_mode.sql', sql: readFileSync(join(import.meta.dir, 'zone-schema.sql'), 'utf8') }, { name: 'tasks/003_zone_lock.sql', sql: readFileSync(join(import.meta.dir, 'zone-lock-schema.sql'), 'utf8') },
-  // Burrow Koin (wall beats F9): the name held for it in server/modules/reserved-migrations.ts.
-  { name: 'tasks/005_koin.sql', sql: readFileSync(join(import.meta.dir, 'koin-schema.sql'), 'utf8') }],
-  // Burrow Koin's phone routes are served beside these but are not in `routes`, the list the wall's
-  // proxy above searches, so none of them answers through /api/panel (koin-routes.ts, lock 1).
-  routes: [...routes, ...koinRoutes], widget: ({ db, userId, today }) => {
-    const base = todayPayload(db, userId, today.getTime());
-    const u = getUser(db, userId);
-    const isParent = !!u && !u.disabled_at && u.role === 'admin';
-    return isParent ? { ...base, koin_asks_waiting: parentAsks(db, today.getTime()).waiting.length } : base;
-  }, panel: ({ db, today }) => board(db, today.getTime()), panelApi, exportContent: exportTasks, restore: restoreTasks,
-  // Zone Mode's clock, rebuilt from the database (C15). Unref'd: it never holds the process open.
-  start: (db: DB) => startZoneClock(db) };
-export type { ZoneModeView, ZoneSettings, ZoneControlResponse } from './zone.ts';
+} }],
+  routes, widget: ({ db, userId, today }) => todayPayload(db, userId, today.getTime()), panel: ({ db, today }) => board(db, today.getTime()), panelApi, exportContent: exportTasks, restore: restoreTasks };
 export type TasksKeeperPayload = ReturnType<typeof keeperPayload>;
 export type TasksFamilyPayload = ReturnType<typeof familyPayload>;
 export type TasksRecordPayload = ReturnType<typeof recordPayload>;

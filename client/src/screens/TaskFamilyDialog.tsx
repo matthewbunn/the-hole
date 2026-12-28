@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { SavedTask, TaskInput, TaskSendBack, TasksKeeperPayload } from '../api.ts';
-import { saveTaskWithPreference, type TaskOccurrence, type TaskPerson, type TaskTransport } from '../tasks-client.ts';
+import { saveTask, type TaskOccurrence, type TaskPerson, type TaskTransport } from '../tasks-client.ts';
 import { TaskEditor } from './TaskEditor.tsx';
 import { TaskOverlay } from './TaskPin.tsx';
 
@@ -32,8 +32,7 @@ export function TaskFamilyDialog({person,taskId,request,onChange,onClose}:{perso
     if(document.activeElement instanceof HTMLButtonElement&&panel.current?.contains(document.activeElement))panel.current.querySelector<HTMLElement>('button')?.focus();
     setBusy(true);setProblem('');
     try {
-      // A task write may succeed before its separate read-aloud preference fails.
-      // Refresh both views even then, while keeping this editor and its draft mounted.
+      // Refresh both views even after a failed write, while keeping this editor and its draft mounted.
       try {await work();} finally {
         const results=await Promise.allSettled([load(),onChange()]);
         const failed=results.find(result=>result.status==='rejected');
@@ -45,7 +44,7 @@ export function TaskFamilyDialog({person,taskId,request,onChange,onClose}:{perso
   const act=(work:()=>Promise<unknown>)=>{void run(work).catch(()=>{});};
   const mark=(item:TaskOccurrence)=>act(()=>request('/marks','POST',{task_id:item.id,user_id:person.id,part:item.part,day:item.day,done:!item.done}));
   const sendBack=(input:TaskSendBack)=>act(()=>request('/send-backs','POST',{...input,user_id:person.id}));
-  const save=(task:TaskInput,read:boolean,onSaved?:(saved:SavedTask)=>void)=>run(()=>saveTaskWithPreference(request,{id:taskId,task,user:person.id,read,previousRead:payload!.read_aloud,onSaved:saved=>{if(mounted.current)onSaved?.(saved);}}),false);
+  const save=(task:TaskInput,onSaved?:(saved:SavedTask)=>void)=>run(()=>saveTask(request,{id:taskId,task,onSaved:saved=>{if(mounted.current)onSaved?.(saved);}}),false);
   const saved=payload?.tasks.find(task=>task.id===taskId);
   const content=<div className="tasks-page tasks-family-modal"><TaskOverlay label={`Change task for ${person.name}`} onClose={onClose}>
     <section className="card tasks-family-dialog" ref={panel}>
@@ -53,7 +52,7 @@ export function TaskFamilyDialog({person,taskId,request,onChange,onClose}:{perso
       <div className="tasks-family-dialog-body">
         {problem?<p className="tasks-message" role="alert">{problem}</p>:null}
         {!payload?problem?<button type="button" className="btn btn-quiet" onClick={()=>{setProblem('');void load().catch(error=>{if(mounted.current)setProblem(error instanceof Error?error.message:'The task could not be opened.');});}}>Try again</button>:<p role="status">Opening the task…</p>:!saved||saved.archived_at?<p className="tasks-meta">This task is no longer available.</p>:<TaskEditor
-          person={person} people={payload.people} saved={saved} readAloud={payload.read_aloud} busy={busy}
+          person={person} people={payload.people} saved={saved} busy={busy}
           todayItems={payload.today.items.filter(item=>item.id===taskId)} onMark={mark} onSendBack={sendBack}
           onSave={save} onBack={onClose} onArchive={()=>{void run(()=>request(`/tasks/${encodeURIComponent(taskId)}/archive`,'POST')).then(()=>{if(mounted.current)onClose();}).catch(()=>{});}}
         />}

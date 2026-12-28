@@ -37,7 +37,7 @@ test('real Music API callers replace raw server text, non-JSON failures, and net
 test('Music keeps actionable JSON refusal messages for 4xx and 503 responses', async () => {
   const previous = globalThis.fetch;
   try {
-    for (const [status, message] of [[400, 'This group contains another speaker. Separate it in the house first.'], [401, 'Sign in to use Music.'], [403, 'Music is for the family.'], [409, 'A command in these rooms is still being checked.'], [429, 'Give the music library a moment.'], [503, 'The speakers could not be paired. Ask a parent to check the house connection.']] as const) {
+    for (const [status, message] of [[400, 'This group contains another speaker. Separate it in the house first.'], [401, 'Sign in to use Music.'], [403, 'Music is for the family.'], [409, 'A command in these rooms is still being checked.'], [429, 'Give the music library a moment.'], [503, 'The speakers could not be paired. Ask a Keeper to check the house connection.']] as const) {
       globalThis.fetch = (async () => Response.json({ message }, { status })) as unknown as typeof fetch;
       await expect(api.musicRooms()).rejects.toThrow(message);
     }

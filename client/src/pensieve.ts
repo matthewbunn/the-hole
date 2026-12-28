@@ -1,7 +1,7 @@
 import type { PensieveItem, PensieveLibrary, PensieveStatus, PensieveWidget } from './api.ts';
 
 /**
- * PENSIEVE — the words the three surfaces share (run ISA burrow-pensieve, F5).
+ * PENSIEVE — the words the three surfaces share (run ISA pensieve, F5).
  *
  * Pure functions only, so the home row, the kitchen wall and the page say the
  * same thing in the same words, and a test can read every one of them without
@@ -38,7 +38,7 @@ export function whoAndWhere(people: readonly string[], place: string | null): st
 }
 
 /**
- * Images load from the contract's Burrow URLs and nowhere else. A URL that is
+ * Images load from the contract's Hearth URLs and nowhere else. A URL that is
  * not a Pensieve route on this origin is dropped rather than drawn, so a bad
  * payload can never point a family screen at another host.
  */
@@ -168,7 +168,7 @@ export type PensieveHomeRowModel =
 /**
  * Home mockup A: one line naming the memory, a strip of three photos (one per
  * year) and a "+N more" tile, then how many years. The strip leads with the
- * years whose photo has a named person in it, newest first — the ones a girl
+ * years whose photo has a named person in it, newest first — the ones a person
  * stops for — and only then the rest (C44). The year count and span are every
  * year of today's set, the same count the page gives, not only the years that
  * had a photo for the strip.

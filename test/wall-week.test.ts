@@ -146,10 +146,10 @@ function row(app: App, id: string, title: string, day: string, hour: number, loc
   app.db.query(`INSERT INTO calendar_events (id, feed_id, title, location, all_day, start_at, end_at, start_date, end_date, updated_at) VALUES (?, 'family', ?, ?, 0, ?, ?, NULL, NULL, ?)`)
     .run(`family:${id}`, title, location, start, start + 3_600_000, new Date(NOW).toISOString());
 }
-const get = (app: App, query = '', headers: Record<string, string> = {}) => app.fetch(new Request(`http://burrow.local/api/panel/m/calendar/week${query}`, { headers }), '192.0.2.42');
+const get = (app: App, query = '', headers: Record<string, string> = {}) => app.fetch(new Request(`http://hearth.local/api/panel/m/calendar/week${query}`, { headers }), '192.0.2.42');
 
 beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-wall-week-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-wall-week-'));
   for (const name of [...ENV, 'BURROW_TZ']) saved.set(name, process.env[name]);
   for (const name of ENV) delete process.env[name];
   process.env.BURROW_TZ = ZONE;
@@ -176,7 +176,7 @@ describe('route: the wall reads a week, on the LAN only', () => {
     expect(body.events.map((e) => [e.title, e.location])).toEqual([['Piano at the music school', 'Music school'], ['Saturday swim', 'The pool']]);
     expect(Object.keys(body).sort()).toEqual(['events', 'feeds', 'from', 'kept', 'now', 'stale', 'synced_at', 'to', 'today', 'tz', 'work_label']);
     // The Today block carries the same event field for field, place included.
-    const panel = (await (await app.fetch(new Request('http://burrow.local/api/panel'), '192.0.2.42')).json()) as { blocks: { calendar: { events: Record<string, unknown>[]; feeds: unknown } } };
+    const panel = (await (await app.fetch(new Request('http://hearth.local/api/panel'), '192.0.2.42')).json()) as { blocks: { calendar: { events: Record<string, unknown>[]; feeds: unknown } } };
     const today = panel.blocks.calendar.events.find((e) => e.title === 'Piano at the music school')!;
     expect(today).toBeDefined();
     const twin = body.events.find((e) => e.title === 'Piano at the music school') as unknown as Record<string, unknown>;
@@ -203,7 +203,7 @@ describe('route: the wall reads a week, on the LAN only', () => {
     expect((await get(app, '?from=next-week')).status).toBe(400);
     expect((await get(app, '?from=9999-12-26')).status).toBe(400);
     expect((await get(app, '?from=9999-12-25')).status).toBe(200);
-    expect((await app.fetch(new Request('http://burrow.local/api/panel/m/calendar/week', { method: 'POST' }), '192.0.2.42')).status).toBe(404);
+    expect((await app.fetch(new Request('http://hearth.local/api/panel/m/calendar/week', { method: 'POST' }), '192.0.2.42')).status).toBe(404);
     expect(serverWeek.sundayOf('2026-11-24')).toBe('2026-11-22');
     app.db.close();
   });

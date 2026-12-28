@@ -1,6 +1,6 @@
 /**
- * The parents' wall settings page (run ISA wall-kit, build
- * plan A-R2; approved mockup beats-9-parents.html): the hub lists the
+ * The Keeper's wall settings page (run ISA wall-kit, build
+ * plan A-R2; approved mockup beats-9-keeper.html): the hub lists the
  * sections that are on, and a section's address draws that section alone.
  * App.tsx routes here only while wallSettingsPage says the address is a page.
  */

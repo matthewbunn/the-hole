@@ -58,8 +58,8 @@ const FAMILY: CalendarFeed = {
 
 const WORK: CalendarFeed = {
   id: 'work',
-  label: 'Dad · work',
-  person: { id: 'usr_alex', name: 'Dad' },
+  label: 'Alex · work',
+  person: { id: 'usr_alex', name: 'Alex' },
   state: 'connected',
   account_email: 'alex@example.com',
   last_synced_at: '2026-11-05T14:56:00.000Z',
@@ -105,7 +105,7 @@ const EVENTS: CalendarEvent[] = [
     id: 'family:grandma',
     feed: 'family',
     title: 'Grandma stays',
-    location: 'The Burrow',
+    location: 'The Hearth',
     all_day: true,
     start: null,
     end: null,
@@ -274,13 +274,13 @@ describe('The Calendar — the month page', () => {
     expect(html).toContain('data-feed="work"');
     expect(dst).toContain('data-feed="work"');
     expect(dst).toContain('>2:00 PM</span>');
-    expect(dst).toContain('>Dad · work · </span>');
-    expect(cellFor(html, '2026-11-02')).not.toContain('Dad · work');
+    expect(dst).toContain('>Alex · work · </span>');
+    expect(cellFor(html, '2026-11-02')).not.toContain('Alex · work');
     // The legend sits under the masthead, one row per feed, on the ground.
     expect(html).toContain('class="cal-legend"');
     expect(html).toContain('class="cal-legend-row" data-feed="family"');
     expect(html).toContain('class="cal-legend-row" data-feed="work"');
-    expect(html).toContain('>Dad · work</span>');
+    expect(html).toContain('>Alex · work</span>');
   });
 
   test('a work title is printed exactly as it arrived — no filter, no redaction', () => {
@@ -323,7 +323,7 @@ describe('The Calendar — the month page', () => {
 
     const work = monthHtml(RANGE, { selected: '2026-11-01' });
     expect(work).toContain('class="cal-detail-time">2:00 PM – 3:00 PM<');
-    expect(work).toContain('class="cal-detail-feed">Dad · work · <');
+    expect(work).toContain('class="cal-detail-feed">Alex · work · <');
     expect(monthHtml(RANGE, { selected: '2026-11-02' }))
       .toContain('class="cal-detail-time">All day<');
     expect(eventTimeLabel(EVENTS[1]!)).toBe('All day');
@@ -493,8 +493,8 @@ describe("The Calendar — the Keeper's desk", () => {
     expect(html).toContain('>The Calendar<');
     expect(html).toContain('data-feed="family"');
     expect(html).toContain('data-feed="work"');
-    expect(html).toContain('>Dad · work</h3>');
-    expect(html).toContain('>Dad</dd>');
+    expect(html).toContain('>Alex · work</h3>');
+    expect(html).toContain('>Alex</dd>');
     expect(html).toContain('>the house</dd>');
     expect(html).toContain('>family@example.com</dd>');
     expect(html).toContain('>alex@example.com</dd>');
@@ -552,15 +552,14 @@ describe("The Calendar — the Keeper's desk", () => {
   });
 });
 
-describe('The Calendar leaves the rest of the Burrow alone', () => {
-  test('the five phone bar slots are the approved ones, and the Calendar is not among them', () => {
+describe('The Calendar leaves the rest of the Hearth alone', () => {
+  test('the five phone bar slots are the approved ones, and the Calendar is one of them', () => {
     expect(MOBILE_PINNED_HREFS).toEqual([
       '/',
-      '/remembrall',
+      '/calendar',
       '/tasks',
       '/owlery',
     ]);
-    expect(MOBILE_PINNED_HREFS).not.toContain('/calendar');
   });
 
   test('every machine-readable name the client owns is `calendar`', () => {

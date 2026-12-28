@@ -1,5 +1,5 @@
 /**
- * The wall's memories viewer, as plain values (run ISA burrow-wall-memories).
+ * The wall's memories viewer, as plain values (run ISA wall-memories).
  *
  * Pure functions, no React and no DOM: which photos the viewer holds, where a
  * tap opens it, what next and previous mean, which thumbnails and which years

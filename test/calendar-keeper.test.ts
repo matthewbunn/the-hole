@@ -41,7 +41,7 @@ function configureBoth(): void {
   process.env.BURROW_CAL_FAMILY_REFRESH_TOKEN = 'family-refresh';
   process.env.BURROW_CAL_FAMILY_CALENDAR_ID = 'family@group.calendar.google.com';
   process.env.BURROW_CAL_WORK_REFRESH_TOKEN = 'work-refresh';
-  process.env.BURROW_CAL_WORK_LABEL = 'Dad';
+  process.env.BURROW_CAL_WORK_LABEL = 'Alex';
 }
 
 const meeting = {
@@ -96,15 +96,15 @@ function sessionFor(app: App, name: string): string {
 /** `host` is load-bearing: the same-origin gate compares it to `origin`. */
 function post(app: App, path: string, cookie: string): Promise<Response> {
   return app.fetch(
-    new Request(`http://burrow.local${path}`, {
+    new Request(`http://hearth.local${path}`, {
       method: 'POST',
-      headers: { cookie, origin: 'http://burrow.local', host: 'burrow.local' },
+      headers: { cookie, origin: 'http://hearth.local', host: 'hearth.local' },
     }),
   );
 }
 
 function get(app: App, path: string, cookie: string): Promise<Response> {
-  return app.fetch(new Request(`http://burrow.local${path}`, { headers: { cookie } }));
+  return app.fetch(new Request(`http://hearth.local${path}`, { headers: { cookie } }));
 }
 
 function auditRows(app: App): Array<{ actor: string; action: string; target: string | null }> {
@@ -116,7 +116,7 @@ function auditRows(app: App): Array<{ actor: string; action: string; target: str
 }
 
 beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-calendar-keeper-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-calendar-keeper-'));
 });
 
 beforeEach(() => {
@@ -144,7 +144,7 @@ describe("the Keeper's three switches", () => {
     const feed = await res.json();
     expect(feed).toMatchObject({
       id: 'work',
-      label: 'Dad · work',
+      label: 'Alex · work',
       state: 'connected',
       account_email: 'alex@example.com',
       last_error: null,
@@ -235,7 +235,7 @@ describe("the Keeper's three switches", () => {
     const app = freshApp();
     const cookie = sessionFor(app, 'Alex');
     for (const path of [
-      '/api/m/calendar/feeds/school/sync',
+      '/api/m/calendar/feeds/garden/sync',
       '/api/m/calendar/feeds/FAMILY/pause',
       '/api/m/calendar/feeds/../pause',
     ]) {

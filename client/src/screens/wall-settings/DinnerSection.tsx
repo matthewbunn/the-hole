@@ -1,9 +1,9 @@
 /**
- * The parents' wall settings, dinner, one line a day for today and the next 7 days (run ISA wall-kit, ISC-91):
- * lane D10's file, one section of /wall-settings (WallSettings.tsx). A parent
+ * The Keeper's wall settings, dinner, one line a day for today and the next 7 days (run ISA wall-kit, ISC-91):
+ * lane D10's file, one section of /wall-settings (WallSettings.tsx). A Keeper
  * signed in on a phone sets it here; nothing in it is reachable from the wall.
  *
- * The approved mockup (beats-9-parents.html, "11 · Dinner"): one row per day,
+ * The approved mockup (beats-9-keeper.html, "11 · Dinner"): one row per day,
  * tonight's marked TONIGHT in words; a row with no dinner reads "Nothing
  * yet"; a line said to Pat says so. Tapping a row opens it: type the line, or
  * tap a dish had before, then Done. A set row also offers Clear.
@@ -77,7 +77,7 @@ export type DinnerSectionViewProps = {
   onBack: () => void;
 };
 
-/** The page as drawn from its state; DinnerSection below holds the state and talks to the Burrow. */
+/** The page as drawn from its state; DinnerSection below holds the state and talks to the Hearth. */
 export function DinnerSectionView(props: DinnerSectionViewProps) {
   const { page, problem, editing, draft, busy } = props;
   return (

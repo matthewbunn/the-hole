@@ -389,12 +389,12 @@ function request(
   init: { method?: string; body?: unknown; cookie?: string } = {},
 ): Promise<Response> {
   const headers: Record<string, string> = {
-    origin: 'http://burrow.local',
-    host: 'burrow.local',
+    origin: 'http://hearth.local',
+    host: 'hearth.local',
   };
   if (init.body !== undefined) headers['content-type'] = 'application/json';
   if (init.cookie) headers.cookie = init.cookie;
-  return app.fetch(new Request(`http://burrow.local${path}`, {
+  return app.fetch(new Request(`http://hearth.local${path}`, {
     method: init.method ?? 'GET',
     headers,
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
@@ -420,7 +420,7 @@ describe("Marauder's Map remote server contract", () => {
       "ALTER TABLE map_entities ADD COLUMN drive_by TEXT NOT NULL DEFAULT 'adults' CHECK (drive_by IN ('adults','all'));",
     );
 
-    const tmp = mkdtempSync(join(tmpdir(), 'burrow-map-remote-restore-'));
+    const tmp = mkdtempSync(join(tmpdir(), 'hearth-map-remote-restore-'));
     const app = remoteApp();
     try {
       app.db.query(
@@ -597,7 +597,7 @@ describe("Marauder's Map remote server contract", () => {
     }
   });
 
-  test('grown-up gate, Keeper edit, command dispatch, validation, panel closure, and audit all hold', async () => {
+  test('Keeper gate, Keeper edit, command dispatch, validation, panel closure, and audit all hold', async () => {
     const fixture = fixtureClient([MEDIA_STATE, REMOTE_STATE]);
     await fixture.client.start();
     configureMapHomeAssistant(fixture.client);
@@ -612,7 +612,7 @@ describe("Marauder's Map remote server contract", () => {
         body: { entity_id: MEDIA_ENTITY, command: 'up' },
       });
       expect(denied.status).toBe(403);
-      expect((await denied.json()).message).toBe('that remote is for grown-ups');
+      expect((await denied.json()).message).toBe('that remote is for Keepers');
       expect(postRequests(fixture.requests)).toHaveLength(0);
 
       const invalidAudience = await mapRequest(app, '/mapping', {
@@ -710,9 +710,9 @@ describe("Marauder's Map remote server contract", () => {
       }
       expect(postRequests(fixture.requests)).toHaveLength(2);
 
-      // The login-free panel drives the remote since 2026-11-24, at kid level only (Alex: TV control on the
-      // wall's Map like the phone's; run ISA burrow-wall-map ISC-24, test/wall-map-remote.test.ts). It was
-      // closed (404) while the remote was phone-only. What stays closed: a screen kept for grown-ups is refused
+      // The login-free panel drives the remote since 2026-11-24, at everyone's level only (Alex: TV control on the
+      // wall's Map like the phone's; run ISA wall-map ISC-24, test/wall-map-remote.test.ts). It was
+      // closed (404) while the remote was phone-only. What stays closed: a screen kept for Keepers is refused
       // from the wall and the house hears nothing.
       const driveBy = app.db.query<{ drive_by: string }, [string]>(
         'SELECT drive_by FROM map_entities WHERE entity_id = ?',

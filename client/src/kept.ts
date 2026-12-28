@@ -65,21 +65,11 @@ const NEVER_KEPT: readonly AddressRule[] = [
   { path: '/api/session' }, { prefix: '/api/session/' },                       // the session read (ISC-86)
   { path: '/api/perch' }, { prefix: '/api/perch/' },                           // the Perch (ISC-86)
   { path: '/api/panel' }, { prefix: '/api/panel/' },                           // every /panel read, wherever made (Family.tsx:250)
-  { path: '/api/m/scriptorium/queue' }, { prefix: '/api/m/scriptorium/guided/' },   // the review session and its queue
-  { prefix: '/api/m/scriptorium/study/decks/', suffix: '/next' },              // the new Remembrall's study card
-  { path: '/api/m/telly/state' }, { path: '/api/m/telly/keeper' },             // Telly time left
-  { path: '/api/m/tasks/zone-mode' },                                          // the Zone clock (NOT /zone-mode/settings)
-  { path: '/api/m/prayer/session/today' }, { prefix: '/api/m/prayer/session/today/' },  // the prayer card deck
-  { prefix: '/api/m/prayer/session/pray-for/' },                               // a read sent as POST that deals cards
-  { prefix: '/api/m/prayer/folders/', suffix: '/deck' },                       // a prayer folder's own deck (#151): it deals on read
-  { path: '/api/m/prayer/gc' }, { prefix: '/api/m/prayer/gc/' },               // the parents' GC list
   { path: '/api/m/map/state' }, { path: '/api/m/map/outside' }, { path: '/api/m/map/controls' }, { prefix: '/api/m/map/music/' },  // live devices, catalogue
   { path: '/api/m/map/together' }, { prefix: '/api/m/map/together/' },         // the two adults' pages: whereabouts, letters
   { prefix: '/api/m/map/snapshot/' }, { prefix: '/api/m/map/stream/' },        // camera frames
   { path: '/api/m/music/rooms' },                                              // the speakers' play state
-  { path: '/api/m/school/draft' },                                             // a School draft (its rev)
-  { prefix: '/api/m/videos/uploads/' }, { path: '/api/media' }, { prefix: '/api/media/' },   // upload offsets, media
-  { prefix: '/api/m/tasks/tasks/', suffix: '/audio' }, { prefix: '/api/m/school/narrations/', suffix: '/audio' },
+  { path: '/api/media' }, { prefix: '/api/media/' },                           // media
   { prefix: '/assets/' },
   { path: '/api/m/calendar/today' },                                           // the day view: the free or busy line (ruling iii)
 ];
@@ -91,7 +81,7 @@ const NEVER_KEPT: readonly AddressRule[] = [
 export function routedPath(address: string): string {
   let pathname: string;
   try {
-    pathname = new URL(address, 'http://burrow.invalid/').pathname;
+    pathname = new URL(address, 'http://hearth.invalid/').pathname;
   } catch {
     const cut = address.search(/[?#]/);
     pathname = cut < 0 ? address : address.slice(0, cut);
@@ -124,8 +114,8 @@ export function keepable(address: string): boolean {
 }
 
 /** Fields deleted from a stored answer before it is kept, by routed path. Only '/api/home' has any. */
-export const WITHHELD: { readonly '/api/home': readonly ['widgets.telly', 'widgets.calendar', 'widgets.music'] } =
-  Object.freeze({ '/api/home': Object.freeze(['widgets.telly', 'widgets.calendar', 'widgets.music'] as const) });
+export const WITHHELD: { readonly '/api/home': readonly ['widgets.calendar', 'widgets.music'] } =
+  Object.freeze({ '/api/home': Object.freeze(['widgets.calendar', 'widgets.music'] as const) });
 
 const dayFormats = new Map<string, Intl.DateTimeFormat>();
 
@@ -592,7 +582,7 @@ function parsed(entry: Entry): { readonly ok: true; readonly value: unknown } | 
 
 /** The kept copy of the ONE GET that `read` would send, parsed fresh for this caller, or undefined.
  *  `read` is exactly `() => api.<member>(args)` or `() => christmasApi.<member>(args)` for a DIRECT GET member (its
- *  body returns `call`/`musicCall`/`guidedCall`/`tasksRequest` unchanged; §7.4 rule S4), so the stored answer IS the
+ *  body returns `call`/`musicCall`/`tasksRequest` unchanged; §7.4 rule S4), so the stored answer IS the
  *  value `read` resolves to. Any selection or second read happens outside kept() (§7.7). Runs `read` in capture
  *  mode: `call` records its address and sends nothing. Undefined when: the store is closed; the address is not
  *  keepable; no copy; the copy was dropped by a write; the copy is from another house day.
@@ -632,8 +622,8 @@ export function recordFootprint(id: string, el: Element | null): void {
 }
 
 /** Forgets the height recorded under id. A region calls it when it has its answer and draws nothing, so the next held
- *  visit keeps no empty box where nothing was (the Zone slot once Zone Mode has ended, the Keepers block once nothing
- *  needs a parent). Without it the last height stayed for the life of the document. */
+ *  visit keeps no empty box where nothing was (the Keepers block once nothing
+ *  needs a Keeper). Without it the last height stayed for the life of the document. */
 export function forgetFootprint(id: string): void {
   footprints.delete(id);
 }
@@ -876,15 +866,13 @@ function pruneMarks(): void {
 
 /** Every write marks these (§4.1 rule 2): the pages that change behind any action. */
 const AGGREGATES: readonly string[] = [
-  '/api/home', '/api/me/', '/api/admin/audit', '/api/admin/stats/', '/api/m/christmas/spots/', '/api/m/christmas/book',
+  '/api/home', '/api/me/', '/api/admin/audit', '/api/admin/stats/',
 ];
 
 /** §4.1 rule 3, by module word. A row is added only with a write-effect matrix row or an inventory pair as proof. */
 const ALSO: Readonly<Record<string, readonly string[]>> = {
-  margins: ['/api/m/devotions/'],
   map: ['/api/m/music/', '/api/m/grocery/'],       // Together's meals set tonight's dinner and fill the shopping list
   music: ['/api/m/map/'],
-  scriptorium: ['/api/admin/illuminator'],
 };
 
 /** The module word of `/api/m/<mod>/…` or `/api/panel/m/<mod>/…`, read from the routed path at run time. */
@@ -898,7 +886,6 @@ export function marksFor(path: string, method: string, extra?: { readonly also?:
   const p = routedPath(path);
   const m = method.toUpperCase();
   if (extra?.none) return [];                                                         // rule 6
-  if (m === 'POST' && p === '/api/m/scriptorium/preview') return [];                  // rule 5: a read sent as POST
   if (underPrefix(p, '/api/admin/') || underPrefix(p, '/api/session/')) return 'all'; // rule 4
   const marks = new Set<string>(AGGREGATES);                                          // rule 2
   const mod = m === 'POST' && p === '/api/perch/seen' ? null : moduleOf(p);           // rule 5: aggregates only
@@ -1047,10 +1034,10 @@ function onScreen(t: Ticket, at: number): void {
   if (record) showing(record, t.address, at);
 }
 
-/** The shell's and the stickers' own reads, and QUIET_PENDING, never make a visit cold or hold it. */
+/** The shell's own reads, and QUIET_PENDING, never make a visit cold or hold it. */
 function counts(address: string, visitPath: string): boolean {
   const path = routedPath(address);
-  if (path === '/api/session' || path.startsWith('/api/perch') || path.startsWith('/api/m/christmas/spots/')) return false;
+  if (path === '/api/session' || path.startsWith('/api/perch')) return false;
   return !QUIET_PENDING.some((q) => q.address === path && (q.onPaths === undefined || q.onPaths.includes(visitPath)));
 }
 
@@ -1093,14 +1080,12 @@ export function currentVisit(): VisitId {
  *  visit cold nor extend a hold. `onPaths`: only on visits to these pathnames. Frozen; only the orchestrator adds one. */
 export type QuietRead = { readonly address: string; readonly onPaths?: readonly string[] };
 export const QUIET_PENDING: readonly QuietRead[] = Object.freeze([
-  { address: '/api/m/tasks/zone-mode' },                   // ZoneHome on Today: a footprint box (§7.6)
-  { address: '/api/panel' },                               // Family's Quill row: a footprint box (§3.3)
   { address: '/api/m/music/rooms', onPaths: ['/'] },       // Today's music card: it mounts only from a FRESH /api/home
                                                            // answer and draws from it before its first poll (Music.tsx:244-246);
                                                            // on /music the same poll is the door's content and stays counted
 ]);
 
-/** The visit's counted GETs so far (origin 'page', not the shell's or the stickers' reads), split by the gate. */
+/** The visit's counted GETs so far (origin 'page', not the shell's reads), split by the gate. */
 export type VisitReads = {
   readonly keepable: ReadonlySet<string>;      // K: keepable addresses sent
   readonly handed: ReadonlySet<string>;        // H: addresses kept()/keptPage() handed a copy for in this visit
@@ -1139,8 +1124,7 @@ function elapsedSince(from: number): number {
 }
 
 /** Resolves when no counted GET of K or N is outstanding (at once if none), or `capMs` after `from`.
- *  Counted: origin 'page', address not '/api/session', '/api/perch*', '/api/m/christmas/spots/*' (the shell's and the
- *  stickers' own reads) and not in QUIET_PENDING. Abandoned GETs count as settled. */
+ *  Counted: origin 'page', address not '/api/session' or '/api/perch*' (the shell's own reads) and not in QUIET_PENDING. Abandoned GETs count as settled. */
 export function visitSettled(v: VisitId, capMs: number, from: number): Promise<'settled' | 'cap'> {
   const record = visits.get(v);
   if (!record || record.open.size === 0) return Promise.resolve('settled');
@@ -1233,7 +1217,7 @@ function disarmSlow(record: VisitRecord, address: string): void {
 
 // ── probes and tests ──────────────────────────────────────────────────────────
 
-/** Numbers only, no data: what the run's tools read through window.__burrowKept (set by navigation.install).
+/** Numbers only, no data: what the run's tools read through window.__hearthKept (set by navigation.install).
  *  highWater: the most entries held at once since the document opened. `document`: never opened, open or retired;
  *  `doubt`: the identity is in doubt since a return (S6), so no copy is handed out. */
 export type KeptStats = {

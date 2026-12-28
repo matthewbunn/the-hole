@@ -1,6 +1,6 @@
 """The Home Assistant integration, tested against the real Hearth of this repository.
 
-One throwaway Hearth with the demo family runs for all tests, so what they say
+One throwaway Hearth with the tests' family runs for all tests, so what they say
 about its answers stays true. Each test changes something else in it.
 
 How to run them: docs/HOME-ASSISTANT.md.
@@ -37,6 +37,7 @@ def house(tmp_path_factory: pytest.TempPathFactory) -> Generator[House]:
         "BURROW_HOST": "127.0.0.1",
         "BURROW_PORT": "0",
         "BURROW_DEMO_MODE": "on",
+        "BURROW_FAMILY_CONFIG": str(REPO / "test/fixtures/family.json"),
         "BURROW_HOUSE_NAME": "Hearth",
         "BURROW_PETS_CONFIG": str(pets),
         "BURROW_TZ": "America/New_York",

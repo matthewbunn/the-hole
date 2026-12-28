@@ -1,6 +1,6 @@
 /**
  * When the wall may pick up a new build by reloading itself (run ISA
- * burrow-wall-command-center, ISC-96, ISC-124, ISC-141). The fresh-reload
+ * wall-command-center, ISC-96, ISC-124, ISC-141). The fresh-reload
  * watch (home/fresh.ts) also waits for a minute with nobody touching the wall;
  * this is the rest of the rule, asked at the moment of the reload:
  *

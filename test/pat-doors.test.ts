@@ -3,11 +3,10 @@
  * the lead's call of 2026-11-22 15:24): `patDoor` in server/lib/pat.ts.
  *
  * Every door is walked through the same cases: Pat's named token passes; another
- * guest's token, a parent's keeper token and a girl's token are refused; the
+ * guest's token, a Keeper's keeper token and a member's token are refused; the
  * public door is refused; an address outside the wall's own networks is refused;
  * each unset setting closes the door; a token with one scope too many (or too
- * few) is refused. Pat's Zone Mode token is a different token bound to a parent,
- * and the Zone Mode routes answer it as before.
+ * few) is refused.
  *
  * Every name, dish, trip and network here is made up.
  */
@@ -19,7 +18,6 @@ import { PAT_HOUSE_SCOPES, patDoor, refusePatHouseToken } from '../server/lib/pa
 import { ensureFeeds } from '../server/modules/calendar/feeds.ts';
 import { MODULES } from '../server/modules/index.ts';
 import { seedUsers, userId } from '../server/seed.ts';
-import { cleanupZone, zoneHouse } from './fixtures/zone.ts';
 
 const SETTINGS = ['BURROW_PAT_TOKEN_ID', 'BURROW_PAT_USERNAME', 'BURROW_WALL_NETS', 'BURROW_TZ'] as const;
 const saved = Object.fromEntries(SETTINGS.map((key) => [key, process.env[key]]));
@@ -73,10 +71,10 @@ function house() {
     return `${COOKIE}=${raw}`;
   };
   async function knock(path: string, body: unknown, auth: { bearer?: string; cookie?: string }, ip = HOUSE_IP, headers: Record<string, string> = {}) {
-    const res = await app.fetch(new Request(`http://burrow.local${path}`, {
+    const res = await app.fetch(new Request(`http://hearth.local${path}`, {
       method: 'POST',
       headers: {
-        host: 'burrow.local', origin: 'http://burrow.local', 'content-type': 'application/json',
+        host: 'hearth.local', origin: 'http://hearth.local', 'content-type': 'application/json',
         ...(auth.bearer ? { authorization: `Bearer ${auth.bearer}` } : {}),
         ...(auth.cookie ? { cookie: auth.cookie } : {}),
         ...headers,
@@ -165,11 +163,11 @@ describe("Pat's house token is refused outside her three voice doors", () => {
       for (const route of routes) {
         const key = `${route.method} ${route.path}`;
         const body = bodyFor(route.method, route.path);
-        const res = await h.app.fetch(new Request(`http://burrow.local${substitute(route.path)}`, {
+        const res = await h.app.fetch(new Request(`http://hearth.local${substitute(route.path)}`, {
           method: route.method,
           headers: {
-            host: 'burrow.local',
-            origin: 'http://burrow.local',
+            host: 'hearth.local',
+            origin: 'http://hearth.local',
             authorization: `Bearer ${h.patToken.token}`,
             ...(body === undefined ? {} : { 'content-type': 'application/json' }),
           },
@@ -207,16 +205,16 @@ for (const door of DOORS) {
       expect(h.count(door.rows)).toBe(1);
     });
 
-    test("another guest's token, a parent's keeper token, a parent signed in and a girl's token are refused", async () => {
+    test("another guest's token, a Keeper's keeper token, a Keeper signed in and a member's token are refused", async () => {
       const h = house();
       const visitor = mintToken(h.app.db, 'Visitor helper', [...PAT_HOUSE_SCOPES], h.visitor).token;
       const keeper = mintToken(h.app.db, 'Alex keeper', ['calendar:read', 'calendar:write', 'calendar:keeper', 'grocery:read', 'grocery:write', 'grocery:keeper'], userId('Alex')).token;
-      const girl = mintToken(h.app.db, 'Nora helper', [...PAT_HOUSE_SCOPES], userId('Nora')).token;
+      const member = mintToken(h.app.db, 'Nora helper', [...PAT_HOUSE_SCOPES], userId('Nora')).token;
       for (const [who, auth] of [
         ['another guest', { bearer: visitor }],
-        ["a parent's keeper token", { bearer: keeper }],
-        ['a parent signed in', { cookie: h.cookie(userId('Sam')) }],
-        ["a girl's token", { bearer: girl }],
+        ["a Keeper's keeper token", { bearer: keeper }],
+        ['a Keeper signed in', { cookie: h.cookie(userId('Sam')) }],
+        ["a member's token", { bearer: member }],
       ] as const) {
         expect(await h.knock(door.path, door.body, auth), who).toBe(403);
       }
@@ -273,26 +271,3 @@ for (const door of DOORS) {
     });
   });
 }
-
-describe("Pat's Zone Mode token is untouched by the gate", () => {
-  afterEach(cleanupZone);
-
-  test('with the gate switched on, the parent-bound Zone Mode token works Zone Mode as before and opens no voice door', async () => {
-    const h = zoneHouse();
-    const house = createUser(h.app.db, { name: 'Pat House __fixture__', username: PAT_USERNAME, role: 'guest', auth_kind: 'password', glyph: 'P' });
-    setGrants(h.app.db, house.id, ['calendar', 'grocery']);
-    const patHouse = mintToken(h.app.db, 'Pat house', [...PAT_HOUSE_SCOPES], house.id);
-    Object.assign(process.env, { BURROW_PAT_TOKEN_ID: patHouse.id, BURROW_PAT_USERNAME: PAT_USERNAME, BURROW_WALL_NETS: '127.0.0.1' });
-    const zone = h.token('Pat', ['tasks:read', 'tasks:write', 'tasks:keeper'], 'Sam');
-    for (const action of ['start', 'extend', 'restart', 'stop'] as const) {
-      const res = await h.bearer(zone, `/api/m/tasks/zone-mode/${action}`, 'POST');
-      expect(res.status, action).toBe(200);
-      expect((await res.json() as { ok: boolean }).ok, action).toBe(true);
-    }
-    expect((await (await h.bearer(zone, '/api/m/tasks/zone-mode')).json() as { can_control: boolean }).can_control).toBe(true);
-    // The Zone Mode token is not Pat's house token, so no voice door opens to it.
-    for (const door of DOORS) expect((await h.bearer(zone, door.path, 'POST', door.body)).status, door.path).toBe(403);
-    // And Pat's house token reaches no Zone Mode control: Tasks is family-only.
-    expect((await h.bearer(patHouse.token, '/api/m/tasks/zone-mode/start', 'POST')).status).toBe(403);
-  });
-});

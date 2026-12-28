@@ -10,7 +10,7 @@ import { pairedMusicPlayers, roomState } from './state.ts';
 import { ROOM_NAMES, roomId, type MusicItem } from './store.ts';
 
 /**
- * MUSIC ON THE KITCHEN WALL (run ISA burrow-wall-command-center F5, pass 2).
+ * MUSIC ON THE KITCHEN WALL (run ISA wall-command-center F5, pass 2).
  *
  * Login-free routes under `/api/panel/m/music/`, the same LAN-only door as
  * every wall route (`server/app.ts` refuses a panel request through the

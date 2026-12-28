@@ -230,7 +230,7 @@ export type WeekModel = {
   cover: { title: string; body: string; since: string | null } | null;
   /** The newest read failed or a feed is not fresh: the columns say "not read". */
   unread: boolean;
-  /** 'Dad': whose work the work mark stands for. */
+  /** 'Alex': whose work the work mark stands for. */
   work: string;
   workPerson: string | null;
   /** Every event this page holds, by id, for opening one. */
@@ -542,7 +542,7 @@ export function layoutDay({ items, y, bottom, wordsHeight, moreHeight }: DayLayo
 export type EventFacts = {
   /** 'Wednesday 25 November' */
   day: string;
-  /** "Dad's work" or 'Family calendar'. */
+  /** "Alex's work" or 'Family calendar'. */
   calendar: string;
   title: string;
   /** 'Tomorrow, 3:30 PM to 4:30 PM' */
@@ -656,7 +656,7 @@ export function weekDayCard(day: string, model: WeekModel, data: WallCalendarWee
   return { day, title, today: isToday, sub, rows, none, workPerson: model.workPerson };
 }
 
-/** The work mark on a block or a row: 'DAD'. */
+/** The work mark on a block or a row: 'ALEX'. */
 export function weekWorkMark(model: WeekModel): string {
   return workMark(model.work);
 }

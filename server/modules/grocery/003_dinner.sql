@@ -4,7 +4,7 @@
 -- The line is the family's and durable: past days stay as the record of what
 -- the house ate, and every row exports to grocery/dinner.md and comes back
 -- through the grocery module's own restore. `via` says whether it was typed on
--- a parent's phone or said to Pat; `set_by` is the person (or the person Pat's
+-- a Keeper's phone or said to Pat; `set_by` is the person (or the person Pat's
 -- token is bound to) who set it. A day with no row has no dinner.
 
 CREATE TABLE grocery_dinners (

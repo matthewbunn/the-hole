@@ -449,7 +449,7 @@ export class HomeAssistantClient {
   }
 
   /**
-   * Fire one Burrow event on the house bus (`POST /api/events/burrow_<name>`),
+   * Fire one Hearth event on the house bus (`POST /api/events/burrow_<name>`),
    * for Home Assistant automations to act on, such as a phone alert. Only
    * `burrow_`-prefixed lowercase names, with a flat JSON object of plain
    * values: nothing here can call a service or touch an entity.
@@ -523,43 +523,6 @@ export class HomeAssistantClient {
   }
 
   /** Shared ledger: one deliberate multi-step music operation consumes one actor slot. */
-  /**
-   * Run one house script with a small set of text variables (Zone Mode's cue lane).
-   *
-   * A separate, narrower door than `callService`: only `script.turn_on`, only a
-   * `script.<slug>` entity, only flat string variables with slug names. The
-   * generic validator above stays closed to `variables`, so no Map spell or
-   * control can reach a script's inputs through it. Momentary: the script runs
-   * in the house; the Burrow does not wait for it to finish.
-   *
-   * It does not take the per-entity cooldown of `reserveCommands`: its only
-   * caller is Zone Mode's server-side clock, which sends one cue at a time
-   * (serialised, each bounded) and only for moments a parent or the clock
-   * created, and two real moments can fall inside 250 ms of each other (two
-   * girls checking their last zone together); a refused cue would be a silent
-   * house, not a protected one.
-   */
-  async runScript(entityId: string, variables: Record<string, string>, signal?: AbortSignal): Promise<HACommandResult> {
-    const names = Object.keys(variables);
-    if (!/^script\.[a-z0-9_]+$/.test(entityId)
-      || Object.getPrototypeOf(variables) !== Object.prototype
-      || names.length === 0 || names.length > 8
-      || names.some(name => !/^[a-z_]{1,20}$/.test(name) || typeof variables[name] !== 'string' || variables[name]!.length > 2_000)) {
-      return { ok: false, reason: 'not_allowed', message: 'That command is not available.' };
-    }
-    // A caller that has already given up (Zone Mode's bound, or a stop that
-    // superseded this cue) never sends the request at all.
-    signal?.throwIfAborted();
-    const response = await this.request('/api/services/script/turn_on', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ entity_id: entityId, variables }),
-      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(5_000)]) : AbortSignal.timeout(5_000),
-    });
-    if (!response.ok) throw new Error(`Home Assistant script call failed (${response.status})`);
-    return { ok: true };
-  }
-
   reserveCommands(actor: string, entityIds: string[], momentary = false): HACommandRefusal | undefined {
     const now = this.now();
     const entityCooldownMs = momentary

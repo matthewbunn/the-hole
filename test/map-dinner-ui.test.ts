@@ -30,7 +30,7 @@ const BASE: MapState = { floors: [], devices: [], roomArt: {}, spells: [], spell
   dogs: { room: 'living', at: null, mode: 'den' } };
 const html = (state: MapState) => renderToStaticMarkup(createElement(MapView, { state, problem: '' }));
 
-test('B1016-ISC-11 the parent Map renders a dinner button; member and guest Maps contain no dinner control', () => {
+test('B1016-ISC-11 the Keeper Map renders a dinner button; member and guest Maps contain no dinner control', () => {
   const parent = html({ ...BASE, dinner: { ready: true } });
   expect(parent).toContain('aria-label="Dinner call"');
   expect(parent).toContain('Call dinner</button>');
@@ -38,7 +38,7 @@ test('B1016-ISC-11 the parent Map renders a dinner button; member and guest Maps
   for (const _role of ['member', 'guest']) expect(html(BASE)).not.toMatch(/Dinner call|Call dinner|map-dinner/);
 });
 
-test('B1016-ISC-7 the parent Map keeps a dormant dinner button disabled with honest words', () => {
+test('B1016-ISC-7 the Keeper Map keeps a dormant dinner button disabled with honest words', () => {
   const markup = html({ ...BASE, dinner: { ready: false } });
   expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>Call dinner<\/button>/);
   expect(markup).toContain('Not set up');

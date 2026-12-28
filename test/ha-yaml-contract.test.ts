@@ -6,12 +6,12 @@ import { createApp } from '../server/app.ts';
 import { createUser, mintToken, setGrants } from '../server/auth.ts';
 import { PAT_HOUSE_SCOPES } from '../server/lib/pat.ts';
 import { dayOf, shiftDay, tz } from '../server/modules/calendar/time.ts';
-import { seed, userId } from '../server/seed.ts';
+import { seed } from '../server/seed.ts';
 
 const YAML_PATH = join(
   import.meta.dir,
   '..',
-  'examples/video-577-pi-and-ha/home-assistant/pat-and-zone-mode.yaml',
+  'examples/video-577-pi-and-ha/home-assistant/pat-voice.yaml',
 );
 
 type ParsedHaConfig = {
@@ -93,7 +93,7 @@ const ENV_KEYS = [
 let savedEnv: [string, string | undefined][];
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-ha-yaml-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-ha-yaml-'));
   savedEnv = ENV_KEYS.map((k) => [k, process.env[k]]);
   for (const k of ENV_KEYS) delete process.env[k];
   process.env.BURROW_DEMO_MODE = 'on';
@@ -107,22 +107,20 @@ afterEach(() => {
   rmSync(tmp, { recursive: true, force: true });
 });
 
-describe('ISC-45, ISC-54 Home Assistant pat-and-zone-mode.yaml rest_command contract', () => {
-  test('pat-and-zone-mode.yaml parses cleanly via Bun.YAML.parse and all 4 rest_command entries plus quoted speech return HTTP 200', async () => {
+describe('ISC-45, ISC-54 Home Assistant pat-voice.yaml rest_command contract', () => {
+  test('pat-voice.yaml parses cleanly via Bun.YAML.parse and all 3 rest_command entries plus quoted speech return HTTP 200', async () => {
     const yamlText = readFileSync(YAML_PATH, 'utf8');
     const parsed = Bun.YAML.parse(yamlText) as ParsedHaConfig;
     expect(parsed.rest_command).toBeDefined();
-    expect(parsed.script).toBeDefined();
-    expect(parsed.script?.zone_mode).toBeDefined();
+    expect(parsed.script).toBeUndefined();
     expect(Array.isArray(parsed.automation)).toBe(true);
-    expect(parsed.automation?.length).toBe(4);
+    expect(parsed.automation?.length).toBe(3);
 
     const restCommands = parsed.rest_command!;
     expect(Object.keys(restCommands)).toEqual([
       'burrow_dinner_voice',
       'burrow_countdown_voice',
       'burrow_calendar_event_voice',
-      'burrow_zone_mode',
     ]);
 
     const app = createApp(join(tmp, 'ha.sqlite'));
@@ -137,12 +135,6 @@ describe('ISC-45, ISC-54 Home Assistant pat-and-zone-mode.yaml rest_command cont
       });
       setGrants(app.db, patUser.id, ['calendar', 'grocery']);
       const patToken = mintToken(app.db, 'Pat HA Voice', [...PAT_HOUSE_SCOPES], patUser.id);
-      const zoneToken = mintToken(
-        app.db,
-        'Pat Zone Mode',
-        ['tasks:read', 'tasks:write', 'tasks:keeper'],
-        userId('Alex'),
-      );
       process.env.BURROW_PAT_USERNAME = 'pat';
       process.env.BURROW_PAT_TOKEN_ID = patToken.id;
 
@@ -163,13 +155,13 @@ describe('ISC-45, ISC-54 Home Assistant pat-and-zone-mode.yaml rest_command cont
         expect(typeof parsedJson).toBe('object');
 
         const pathname = new URL(cmd.url).pathname;
-        const token = name === 'burrow_zone_mode' ? zoneToken.token : patToken.token;
+        const token = patToken.token;
         const res = await app.fetch(
-          new Request(`http://burrow.local${pathname}`, {
+          new Request(`http://hearth.local${pathname}`, {
             method: cmd.method ?? 'POST',
             headers: {
-              host: 'burrow.local',
-              origin: 'http://burrow.local',
+              host: 'hearth.local',
+              origin: 'http://hearth.local',
               authorization: `Bearer ${token}`,
               'content-type': 'application/json',
             },
@@ -186,11 +178,11 @@ describe('ISC-45, ISC-54 Home Assistant pat-and-zone-mode.yaml rest_command cont
       const dinnerPayload = renderJinjaPayload(dinnerCmd.payload, { dish: quotedDish }, today);
       expect(() => JSON.parse(dinnerPayload)).not.toThrow();
       const dinnerRes = await app.fetch(
-        new Request(`http://burrow.local${new URL(dinnerCmd.url).pathname}`, {
+        new Request(`http://hearth.local${new URL(dinnerCmd.url).pathname}`, {
           method: dinnerCmd.method ?? 'POST',
           headers: {
-            host: 'burrow.local',
-            origin: 'http://burrow.local',
+            host: 'hearth.local',
+            origin: 'http://hearth.local',
             authorization: `Bearer ${patToken.token}`,
             'content-type': 'application/json',
           },
@@ -204,16 +196,16 @@ describe('ISC-45, ISC-54 Home Assistant pat-and-zone-mode.yaml rest_command cont
         .get(today);
       expect(storedDish?.dish).toBe(quotedDish);
 
-      const quotedTitle = 'Dad\'s "Big" BBQ';
+      const quotedTitle = 'Alex\'s "Big" BBQ';
       const eventCmd = restCommands.burrow_calendar_event_voice!;
       const eventPayload = renderJinjaPayload(eventCmd.payload, { title: quotedTitle }, today);
       expect(() => JSON.parse(eventPayload)).not.toThrow();
       const eventRes = await app.fetch(
-        new Request(`http://burrow.local${new URL(eventCmd.url).pathname}`, {
+        new Request(`http://hearth.local${new URL(eventCmd.url).pathname}`, {
           method: eventCmd.method ?? 'POST',
           headers: {
-            host: 'burrow.local',
-            origin: 'http://burrow.local',
+            host: 'hearth.local',
+            origin: 'http://hearth.local',
             authorization: `Bearer ${patToken.token}`,
             'content-type': 'application/json',
           },

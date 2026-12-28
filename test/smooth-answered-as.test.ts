@@ -8,16 +8,16 @@ import { createApp } from '../server/app.ts';
 import { COOKIE, createUser, getUser, getUserByUsername, mintToken, setDisabled, setGrants, setSecret, stampOf, updateUser } from '../server/auth.ts';
 import { rid, sha256 } from '../server/lib/ids.ts';
 import { MODULES } from '../server/modules/index.ts';
-import type { BurrowModule } from '../server/module.ts';
+import type { HearthModule } from '../server/module.ts';
 import { seedUsers, userId } from '../server/seed.ts';
 import { ADMIN_ROUTES, CORE_ROUTES, moduleRoutes, type RouteProbe } from '../tools/agent-reach.ts';
 import {
   ANSWERED_AS_HEADER, ANSWERED_AS_NOBODY, ANSWERED_AS_STAMP, ANSWERED_AS_UNRESOLVED,
 } from '../shared/answered-as.ts';
 
-const HOST = 'burrow.local';
+const HOST = 'hearth.local';
 const realFetch = globalThis.fetch;
-const savedEnv = Object.entries(process.env).filter(([key]) => key.startsWith('BURROW_'));
+const savedEnv = Object.entries(process.env).filter(([key]) => key.startsWith('BURROW_') && key !== 'BURROW_FAMILY_CONFIG');
 const dirs: string[] = [];
 
 beforeAll(() => {
@@ -27,7 +27,7 @@ beforeAll(() => {
 });
 afterAll(() => {
   globalThis.fetch = realFetch;
-  for (const key of Object.keys(process.env)) if (key.startsWith('BURROW_')) delete process.env[key];
+  for (const key of Object.keys(process.env)) if (key.startsWith('BURROW_') && key !== 'BURROW_FAMILY_CONFIG') delete process.env[key];
   for (const [key, value] of savedEnv) process.env[key] = value;
 });
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
@@ -90,13 +90,13 @@ describe('the stamp on every answer (A1)', () => {
       child: h.session(userId('Nora')).headers,
       parent: h.session(userId('Alex')).headers,
       guest: h.session(h.guest.id).headers,
-      'parent viewing as a child': viewing.headers,
+      'Keeper viewing as a member': viewing.headers,
       'agent token': { authorization: `Bearer ${minted.token}` },
     };
     // A handler that throws something the router does not know: the answer is a 500 and still names its caller.
     const grocery = MODULES.find((m) => m.id === 'grocery')!;
     const thrower = { method: 'GET' as const, path: '/synthetic-thrower', scope: 'core:read', handler: () => { throw new Error('synthetic crash'); } };
-    grocery.routes.push(thrower as unknown as BurrowModule['routes'][number]);
+    grocery.routes.push(thrower as unknown as HearthModule['routes'][number]);
     const quiet = spyOn(console, 'error').mockImplementation(() => undefined);   // the router logs the synthetic crash
     try {
       const routes = [...CORE_ROUTES, ...ADMIN_ROUTES, ...moduleRoutes()];
@@ -118,7 +118,7 @@ describe('the stamp on every answer (A1)', () => {
         }
       }
       // Each kind of answer was really met: success, refusal, not-found and a thrown handler, by every caller who
-      // can reach them (nobody is refused before any handler; a parent is refused nothing).
+      // can reach them (nobody is refused before any handler; a Keeper is refused nothing).
       for (const who of Object.keys(callers)) {
         const want: Outcome[] = who === 'nobody' ? ['success', 'refusal']
           : who === 'parent' ? ['success', 'not-found', 'thrown'] : ['success', 'refusal', 'not-found', 'thrown'];
@@ -130,7 +130,7 @@ describe('the stamp on every answer (A1)', () => {
       for (const who of Object.keys(callers).filter((w) => w !== 'nobody')) expect([...seen[who]!][0], who).toMatch(ANSWERED_AS_STAMP);
     } finally {
       quiet.mockRestore();
-      grocery.routes.splice(grocery.routes.indexOf(thrower as unknown as BurrowModule['routes'][number]), 1);
+      grocery.routes.splice(grocery.routes.indexOf(thrower as unknown as HearthModule['routes'][number]), 1);
     }
   }, 120_000);
 
@@ -164,7 +164,7 @@ describe('the stamp on every answer (A1)', () => {
     expect(right.status).toBe(200);
     expect(stamp(right)).toBe(ANSWERED_AS_UNRESOLVED);
     // a host the house is not allowed to answer for
-    process.env.BURROW_ALLOWED_HOSTS = 'burrow.example';
+    process.env.BURROW_ALLOWED_HOSTS = 'hearth.example';
     try {
       const misdirected = await h.call('/api/home', parent);
       expect(misdirected.status).toBe(421);
@@ -180,12 +180,12 @@ describe('the stamp on every answer (A1)', () => {
     const parentStamp = await stampFor(h, parent.headers);
     const start = await h.call(`/api/admin/impersonate/${userId('Nora')}`, parent.headers, 'POST');
     expect(start.status).toBe(200);
-    expect(stamp(start)).toBe(parentStamp);                                 // answered as the parent who started it
+    expect(stamp(start)).toBe(parentStamp);                                 // answered as the Keeper who started it
     const viewingStamp = await stampFor(h, parent.headers);
     expect(viewingStamp).not.toBe(parentStamp);
     const end = await h.call('/api/admin/impersonate', parent.headers, 'DELETE');
     expect(end.status).toBe(200);
-    expect(stamp(end)).toBe(viewingStamp);                                  // answered as the child being viewed
+    expect(stamp(end)).toBe(viewingStamp);                                  // answered as the member being viewed
     expect(await stampFor(h, parent.headers)).toBe(parentStamp);
     const out = await h.call('/api/session', parent.headers, 'DELETE');
     expect(out.status).toBe(200);
@@ -202,7 +202,7 @@ describe('the stamp on every answer (A1)', () => {
 
 describe('what the stamp holds (A2)', () => {
   test('one actor, one stamp: on every route and across a restart', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'burrow-answered-as-'));
+    const dir = mkdtempSync(join(tmpdir(), 'hearth-answered-as-'));
     dirs.push(dir);
     const path = join(dir, 'restart.sqlite');
     const first = house(path);
@@ -253,14 +253,14 @@ describe('what the stamp holds (A2)', () => {
     expect(next).toBe(await stampFor(h, h.session(userId('Alex')).headers));
   });
 
-  test('adding a module to the registry does not change a member\'s or a parent\'s stamp', async () => {
+  test('adding a module to the registry does not change a member\'s or a Keeper\'s stamp', async () => {
     const h = house();
     const member = h.session(userId('Maya')).headers;
     const parent = h.session(userId('Sam')).headers;
     const guest = h.session(h.guest.id).headers;
     setGrants(h.app.db, h.guest.id, ['grocery']);
     const before = [await stampFor(h, member), await stampFor(h, parent), await stampFor(h, guest)];
-    const extra = { ...MODULES.find((m) => m.id === 'grocery')!, id: 'synthetic-new-room', routes: [], migrations: [] } as BurrowModule;
+    const extra = { ...MODULES.find((m) => m.id === 'grocery')!, id: 'synthetic-new-room', routes: [], migrations: [] } as HearthModule;
     MODULES.push(extra);
     try {
       expect([await stampFor(h, member), await stampFor(h, parent), await stampFor(h, guest)]).toEqual(before);

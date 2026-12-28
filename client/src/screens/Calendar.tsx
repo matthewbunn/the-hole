@@ -392,7 +392,7 @@ export function DayDetail({
 }) {
   // On phone widths the detail is a fixed bottom sheet over the month. Without
   // this lock, a finger dragging the sheet scrolls the month BEHIND it (met on
-  // real glass 2026-08-30) — the same trap the More sheet and Training already
+  // real glass 2026-08-30) — the same trap the More sheet already
   // guard with the shared helper. The desk side column scrolls with the page,
   // so the lock applies only where the sheet does.
   useEffect(() => {

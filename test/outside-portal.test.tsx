@@ -183,7 +183,7 @@ describe('which of the two is open', () => {
 
   /** The house's place in the portal at an address; `answers` holds what the server says to each read. */
   const open = async (at: string, answers: Record<string, () => Response | Promise<Response>>) => {
-    const location = { pathname: '/map', search: '', hash: '', origin: 'http://burrow.local', href: '' };
+    const location = { pathname: '/map', search: '', hash: '', origin: 'http://hearth.local', href: '' };
     const goTo = (url: string) => { const { pathname, search, href } = new URL(url, location.origin); Object.assign(location, { pathname, search, href }); };
     goTo(at);
     class Watches { observe() {} unobserve() {} disconnect() {} }

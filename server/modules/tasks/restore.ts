@@ -5,13 +5,11 @@ import { exactKeys, jsonRows, validIso } from '../../lib/restore.ts';
 import { validateRule, validTaskDay, ruleWords } from '../../../shared/tasks-words.ts';
 import { tasksIn, type Task } from './model.ts';
 import { seedTasks } from './seed.ts';
-import { exportZone, restoreZone, ZONE_EXPORT_PATH } from './zone.ts';
-import { anyKoin, exportKoin, KOIN_EXPORT_PATH, restoreKoin } from './koin-restore.ts';
 const TASK_KEYS = ['id', 'name', 'picture', 'parts', 'rule', 'anchor', 'mode', 'who', 'steps', 'habit', 'worth', 'turn_anchor', 'turn_offset', 'archived_at', 'created_at'];
-const FILES = ['tasks/tasks.json', 'tasks/versions.json', 'tasks/ledger.json', 'tasks/pardons.json', 'tasks/people.json', 'tasks/state.json', 'tasks/list.md'];
+const FILES = ['tasks/tasks.json', 'tasks/versions.json', 'tasks/ledger.json', 'tasks/pardons.json', 'tasks/state.json', 'tasks/list.md'];
 /**
  * Every Tasks file is read inside one read transaction, so the nightly export (a separate
- * process) never writes a Burrow Koin row that names a tick its own history file lacks.
+ * process) never writes a tick that names a version its own file lacks.
  */
 export function exportTasks(db: DB, text = new TextNormalization()): ExportFile[] {
   return db.transaction(() => exportTasksAtOnce(db, text))();
@@ -43,22 +41,11 @@ function exportTasksAtOnce(db: DB, text: TextNormalization): ExportFile[] {
   ]>('SELECT * FROM tasks_events ORDER BY seq').all().map(r => ({ ...r, user_id: name(String(r.user_id)), by_person: name(String(r.by_person)), actor: String(r.actor).startsWith('user:') ? `person:${name(String(r.actor).slice(5))}` : r.actor })));
   json('pardons', db.query<Record<string, unknown>, [
   ]>('SELECT * FROM tasks_pardons ORDER BY task_id,user_id,day').all().map(r => ({ ...r, user_id: name(String(r.user_id)), by_person: name(String(r.by_person)) })).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))));
-  json('people', db.query<{
-    user_id: string;
-    read_aloud: number;
-  }, [
-  ]>('SELECT * FROM tasks_people').all().map(r => ({ ...r, user_id: name(r.user_id) })).sort((a, b) => a.user_id.localeCompare(b.user_id)));
   json('state', db.query<{
     key: string;
     value: string;
   }, [
   ]>('SELECT * FROM tasks_meta ORDER BY key').all());
-  // Zone Mode's sessions, roll calls, moments and settings (Phase 48): present once used.
-  const zone = exportZone(db, name);
-  if (zone) files.push(zone);
-  // Burrow Koin (wall beats F9): present once anything Koin exists. No balance is written in list.md.
-  const koin = exportKoin(db, name);
-  if (koin) files.push(koin);
   files.push({ path: 'tasks/list.md', content: '# Tasks\n\nThe JSON files hold the complete dated record, including corrections. PINs and wall logins are deliberately absent.\n\n' + rows.map(t => `- ${text.line(t.name, `tasks:${t.id}:name`)} · ${ruleWords(t.rule)} · ${t.who.map(id=>people.get(id)??`Former family member (${id})`).join(', ') || 'unassigned'}${t.archived_at ? ' · archived' : ''}\n`).join('') });
   return files;
 }
@@ -67,19 +54,9 @@ export function restoreTasks(db: DB, files: readonly ExportFile[], people: Resto
     seedTasks(db);
     return;
   }
-  // The Zone Mode file is optional: exports from before Phase 48, or from a house that never ran it, have none.
-  const zoneFile = files.find(f => f.path === ZONE_EXPORT_PATH);
-  if (zoneFile && typeof zoneFile.content !== 'string')
-    throw new Error(`${ZONE_EXPORT_PATH}: not a plain file`);
-  // Burrow Koin's file is optional too: exports from before it, or from a house that never used it, have none.
-  const koinFile = files.find(f => f.path === KOIN_EXPORT_PATH);
-  if (koinFile && typeof koinFile.content !== 'string')
-    throw new Error(`${KOIN_EXPORT_PATH}: not a plain file`);
-  if (files.length !== FILES.length + (zoneFile ? 1 : 0) + (koinFile ? 1 : 0) || FILES.some(p => !files.some(f => f.path === p && typeof f.content === 'string')) || new Set(files.map(f => f.path)).size !== files.length)
-    throw new Error('tasks/: incomplete or unknown export files');
-  // A Burrow Koin row is never deleted, so a restore starts from a Burrow that holds none.
-  if (anyKoin(db))
-    throw new Error('tasks/: this Burrow already holds Burrow Koin rows, which are kept forever; restore into an empty Burrow');
+  // An export from an older Hearth may hold more files than these, for parts that are gone: they are left alone.
+  if (FILES.some(p => !files.some(f => f.path === p && typeof f.content === 'string')) || new Set(files.map(f => f.path)).size !== files.length)
+    throw new Error('tasks/: incomplete export files');
   const read = (path: string) => jsonRows(files.find(f => f.path === `tasks/${path}.json`)!.content!, `tasks/${path}.json must hold rows`);
   const fail = (path: string): never => { throw new Error(`tasks/${path}.json: malformed row`); };
   const user = (value: unknown, path: string): string => { const id = people.byName(value); if (!id)
@@ -108,10 +85,8 @@ export function restoreTasks(db: DB, files: readonly ExportFile[], people: Resto
     return { ...row, who, steps } as Task;
   }
   db.transaction(() => {
-    db.exec(`DELETE FROM tasks_zone_moments; DELETE FROM tasks_zone_girls;
-    DELETE FROM tasks_zone_sessions; DELETE FROM tasks_zone_settings;
-    DELETE FROM tasks_events; DELETE FROM tasks_pardons;
-    DELETE FROM tasks_versions; DELETE FROM tasks_tasks; DELETE FROM tasks_people;
+    db.exec(`DELETE FROM tasks_events; DELETE FROM tasks_pardons;
+    DELETE FROM tasks_versions; DELETE FROM tasks_tasks;
     DELETE FROM tasks_meta; DELETE FROM tasks_wall_sessions;
     DELETE FROM tasks_pin_attempts; DELETE FROM tasks_pins;`);
     const tasks = read('tasks').map(r => decodeTask(r, 'tasks'));
@@ -150,11 +125,6 @@ export function restoreTasks(db: DB, files: readonly ExportFile[], people: Resto
         fail('pardons');
       db.query('INSERT INTO tasks_pardons(task_id,user_id,day,by_person,at) VALUES (?,?,?,?,?)').run(String(r.task_id), user(r.user_id, 'pardons'), String(r.day), user(r.by_person, 'pardons'), String(r.at));
     }
-    for (const r of read('people')) {
-      if (!exactKeys(r, ['user_id', 'read_aloud']) || !(r.read_aloud === 0 || r.read_aloud === 1))
-        fail('people');
-      db.query('INSERT INTO tasks_people(user_id,read_aloud) VALUES (?,?)').run(user(r.user_id, 'people'), Number(r.read_aloud));
-    }
     const state=read('state');
     if(tasks.length&&state.length!==1)fail('state');
     for (const r of state) {
@@ -162,10 +132,5 @@ export function restoreTasks(db: DB, files: readonly ExportFile[], people: Resto
         fail('state');
       db.query('INSERT INTO tasks_meta(key,value) VALUES (?,?)').run(String(r.key), String(r.value));
     }
-    if (zoneFile)
-      restoreZone(db, zoneFile.content!, value => people.byName(value), id => people.hasId(id));
-    // After the task history, so each ledger row's tick exists and the ledger's checks judge it again.
-    if (koinFile)
-      restoreKoin(db, koinFile.content!, value => people.byName(value) ?? null);
   }).immediate();
 }

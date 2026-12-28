@@ -97,12 +97,12 @@ function mapRequest(
   path: string,
   init: { method?: string; body?: unknown } = {},
 ): Promise<Response> {
-  return app.fetch(new Request(`http://burrow.local/api/m/map${path}`, {
+  return app.fetch(new Request(`http://hearth.local/api/m/map${path}`, {
     method: init.method ?? 'GET',
     headers: {
       cookie,
-      host: 'burrow.local',
-      origin: 'http://burrow.local',
+      host: 'hearth.local',
+      origin: 'http://hearth.local',
       ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
     },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
@@ -138,11 +138,11 @@ function panelRequest(
   path: string,
   body?: unknown,
 ): Promise<Response> {
-  return app.fetch(new Request(`http://burrow.local/api/panel/m/map${path}`, {
+  return app.fetch(new Request(`http://hearth.local/api/panel/m/map${path}`, {
     method: body === undefined ? 'GET' : 'POST',
     headers: {
-      host: 'burrow.local',
-      origin: 'http://burrow.local',
+      host: 'hearth.local',
+      origin: 'http://hearth.local',
       ...(body === undefined ? {} : { 'content-type': 'application/json' }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -168,7 +168,7 @@ afterEach(() => configureMapHomeAssistant(null));
 
 describe("Marauder's Map spells registry", () => {
   test('migration 004 upgrades a 003 database to an empty constrained registry', () => {
-    const tmp = mkdtempSync(join(tmpdir(), 'burrow-map-spells-migration-'));
+    const tmp = mkdtempSync(join(tmpdir(), 'hearth-map-spells-migration-'));
     const path = join(tmp, 'slice.sqlite');
     const all = allMigrations();
     const spellMigrationIndex = all.findIndex(({ name }) => name === SPELL_MIGRATION);
@@ -502,8 +502,8 @@ describe("Marauder's Map spells registry", () => {
       const panelState = await (await panelRequest(app, '/state')).json();
       expect(panelState.spells).toEqual(memberState.spells);
       const panelBlock = (await (await app.fetch(new Request(
-        'http://burrow.local/api/panel',
-        { headers: { host: 'burrow.local' } },
+        'http://hearth.local/api/panel',
+        { headers: { host: 'hearth.local' } },
       ))).json()).blocks.map;
       expect(panelBlock.spells).toEqual(memberState.spells);
 
@@ -732,7 +732,7 @@ describe("Marauder's Map spells registry", () => {
   });
 
   test('migration 006 adds a nullable zone and older spell rows survive it', () => {
-    const tmp = mkdtempSync(join(tmpdir(), 'burrow-map-zones-migration-'));
+    const tmp = mkdtempSync(join(tmpdir(), 'hearth-map-zones-migration-'));
     const path = join(tmp, 'slice.sqlite');
     const all = allMigrations();
     const zoneIndex = all.findIndex(({ name }) => name === 'map/006_zones.sql');

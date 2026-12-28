@@ -1162,7 +1162,7 @@ function ComposeView({
       stream?.getTracks().forEach((track) => track.stop());
       if (mountedRef.current) {
         setRecording(false);
-        setNotice('your microphone did not open — please ask a grown-up to check it');
+        setNotice('your microphone did not open — please ask a Keeper to check it');
       }
     } finally {
       startingRecordingRef.current = false;
@@ -1357,7 +1357,7 @@ function ComposeView({
       // Capture is an optimisation, not a requirement: touch pointers are
       // captured implicitly, and a mouse stroke merely pauses at the pad's
       // edge without it. WebKit throws on SVG capture — a throw must never
-      // cost the child her stroke. (This throw uncaught is also what set the
+      // cost the writer their stroke. (This throw uncaught is also what set the
       // ghost pointerRef above.)
     }
     setStrokes(gesture.strokes);
@@ -1976,7 +1976,7 @@ function ComposeView({
           ) : null}
 
           <p className="ow-disclosure">
-            <b>Mommy and Daddy can read the post.</b>{' '}
+            <b>A Keeper can read the post.</b>{' '}
             That is the house rule, said out loud — the owls keep everything else to themselves.
           </p>
           {notice ? <p className="ow-error" aria-live="polite">{notice}</p> : null}
@@ -1987,7 +1987,7 @@ function ComposeView({
           </button>
         </form>
         <p className="ow-quiet">
-          {mailbox.owl.name} takes somewhere between two and ten minutes. She has her ways.
+          {mailbox.owl.name} takes somewhere between two and ten minutes. She has ways.
         </p>
       </div>
     </main>
@@ -2172,7 +2172,6 @@ function ChestView({
   const filters = [
     { value: '', label: 'All' },
     ...senders.map((person) => ({ value: person.id, label: `From ${person.name}` })),
-    { value: 'grownups', label: 'From Mommy & Daddy' },
     { value: 'sent', label: 'You sent' },
   ];
   const total = allLetters?.length ?? 0;
@@ -2254,7 +2253,7 @@ function OutboxView({
     if (letter.status === 'flying') {
       return letter.audience === 'everyone'
         ? 'Flying to everyone…'
-        : `Flying to ${owleryAudienceName(letter.audience, roster)} — ${owleryCarrierName(letter.carried_by)} has her ways`;
+        : `Flying to ${owleryAudienceName(letter.audience, roster)} — ${owleryCarrierName(letter.carried_by)} has ways`;
     }
     if (letter.status === 'landed') return `Landed ${letter.landed} — still sealed`;
     if (letter.status === 'opened') return `Opened ${letter.opened_day}`;
@@ -2706,7 +2705,7 @@ export function Owlery({ me }: { me: Person }) {
               </div>
             </fieldset>
 
-            <label className="label ow-name-label" htmlFor="owl-name">And her name?</label>
+            <label className="label ow-name-label" htmlFor="owl-name">And a name?</label>
             <input
               id="owl-name"
               className="field"
@@ -2718,13 +2717,13 @@ export function Owlery({ me }: { me: Person }) {
                 setNotice(null);
               }}
             />
-            <p className="ow-hint">She will carry every letter you ever send. Choose well.</p>
+            <p className="ow-hint">This owl will carry every letter you ever send. Choose well.</p>
             {notice ? <p className="ow-error" aria-live="polite">{notice}</p> : null}
             <button className="cta ow-claim-button" type="submit" disabled={!owlName.trim() || pending}>
               She's mine ❧
             </button>
           </form>
-          <p className="ow-quiet">You can visit her whenever you like. She likes that.</p>
+          <p className="ow-quiet">You can visit whenever you like. Owls like that.</p>
         </div>
       </main>
     );
@@ -2832,7 +2831,7 @@ export function Owlery({ me }: { me: Person }) {
                     ) : null}
                   </ul>
                 ) : (
-                  <p className="ow-care-first">Her first trinket comes at 5 letters.</p>
+                  <p className="ow-care-first">The first trinket comes at 5 letters.</p>
                 )}
               </div>
               <p className="ow-care-flights">

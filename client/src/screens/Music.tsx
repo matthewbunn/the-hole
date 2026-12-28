@@ -20,7 +20,7 @@ const labels = { track: 'Song', album: 'Album', artist: 'Artist', playlist: 'Pla
 const PLAY = '▶︎';
 const PREVIOUS = '▮◀︎';
 const NEXT = '▶︎▮';
-/** The round Play disc draws an icon, never a text glyph (Prayer phase 48, ISC-34). The aria-label says which. */
+/** The round Play disc draws an icon, never a text glyph. The aria-label says which. */
 function PlayIcon({ pending, playing }: { pending: boolean; playing: boolean }) {
   return <Icon name={pending ? 'dots' : playing ? 'pause' : 'play'} />;
 }

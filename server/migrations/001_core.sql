@@ -1,4 +1,4 @@
--- The Burrow — core platform tables.
+-- The Hearth — core platform tables.
 -- Modules bring their own migrations; nothing module-specific belongs in here.
 
 CREATE TABLE IF NOT EXISTS users (

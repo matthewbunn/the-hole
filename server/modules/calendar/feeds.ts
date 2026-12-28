@@ -49,7 +49,7 @@ export type FeedConfig = {
   client: OAuthClient | null;
   /** Work only: the username the feed is bound to. */
   username: string | null;
-  /** Work only: the label the family uses for that person, e.g. 'Dad'. */
+  /** Work only: the label the family uses for that person, e.g. 'Alex'. */
   labelOverride: string | null;
 };
 
@@ -306,7 +306,7 @@ export function feedRows(db: DB): FeedRow[] {
 }
 
 /**
- * The label the FAMILY uses for the work feed's person — 'Dad', not a username.
+ * The label the FAMILY uses for the work feed's person — 'Alex', not a username.
  *
  * `BURROW_CAL_WORK_LABEL` wins when set deliberately; the bound
  * person's own name is the honest fallback. A username is never shown:
@@ -408,7 +408,7 @@ export function viewFeeds(db: DB, at: number): CalendarFeed[] {
  *                      which takes NO LOGIN at all: anyone on house WiFi could
  *                      read them off the kitchen wall.
  *   `person.id`      — the bound person's internal user id, on every surface, to
- *                      say a thing the NAME already says. The name is what "Dad
+ *                      say a thing the NAME already says. The name is what "Alex
  *                      is busy" is built from, so the name stays and the
  *                      identifier goes.
  *
@@ -418,8 +418,7 @@ export function viewFeeds(db: DB, at: number): CalendarFeed[] {
  * empty id is both inside the contract and unusable as a handle.
  */
 export function forFamily(db: DB, feeds: CalendarFeed[], viewerId: string | null = null): CalendarFeed[] {
-  // A label derived from the person's name follows the one name seam (a girl
-  // reads "Daddy · work"); a label the environment sets is left as written.
+  // A label derived from the person's name follows the one name seam ; a label the environment sets is left as written.
   const derived = !feedConfig('work').labelOverride;
   return feeds.map((feed) => {
     const name = feed.person ? maskGuest(db, feed.person, viewerId, 'Work').name : null;

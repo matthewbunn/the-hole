@@ -1,0 +1,116 @@
+{
+  "houseName": "The Hearth",
+  "dailyTitle": "The Daily Hearth",
+  "members": [
+    {
+      "name": "Alex",
+      "username": "alex",
+      "role": "admin",
+      "glyph": "🧭",
+      "birthday": "1991-04-12",
+      "blurb": "Keeper",
+      "sort": 1
+    },
+    {
+      "name": "Sam",
+      "username": "sam",
+      "role": "admin",
+      "glyph": "🌿",
+      "birthday": "1992-08-20",
+      "blurb": "Keeper",
+      "sort": 2
+    },
+    {
+      "name": "Maya",
+      "username": "maya",
+      "role": "member",
+      "glyph": "🦊",
+      "birthday": "1994-05-10",
+      "blurb": "Explorer",
+      "sort": 10,
+      "pin": "1111"
+    },
+    {
+      "name": "Leo",
+      "username": "leo",
+      "role": "member",
+      "glyph": "🦡",
+      "birthday": "1996-10-03",
+      "blurb": "Builder",
+      "sort": 20,
+      "pin": "2222"
+    },
+    {
+      "name": "Nora",
+      "username": "nora",
+      "role": "member",
+      "glyph": "🐈",
+      "birthday": "1998-01-19",
+      "blurb": "Artist",
+      "sort": 30,
+      "pin": "3333"
+    },
+    {
+      "name": "Eli",
+      "username": "eli",
+      "role": "member",
+      "glyph": "🐝",
+      "birthday": "1995-06-15",
+      "blurb": "Baker",
+      "sort": 40,
+      "pin": "4444"
+    }
+  ],
+  "zones": [
+    [
+      "Kitchen",
+      [
+        "Maya"
+      ]
+    ],
+    [
+      "Living Room",
+      [
+        "Leo"
+      ]
+    ],
+    [
+      "Dining Room",
+      [
+        "Nora"
+      ]
+    ],
+    [
+      "Den",
+      [
+        "Eli"
+      ]
+    ],
+    [
+      "Entry & Porch",
+      [
+        "Maya"
+      ]
+    ],
+    [
+      "Study",
+      [
+        "Leo"
+      ]
+    ]
+  ],
+  "habits": [
+    [
+      "Make your bed",
+      1
+    ],
+    [
+      "Brush your teeth",
+      2
+    ],
+    [
+      "Read 20 minutes",
+      1
+    ]
+  ]
+}

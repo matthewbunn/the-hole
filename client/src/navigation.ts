@@ -16,7 +16,7 @@ import { afterCommit } from './page-region.tsx';
 /** The only history state the app writes. No id of anything private, no API answer (ISC-89). */
 export type OpenedKind = `${string}:${string}`;              // a word pair such as 'owlery:letter'; never an id
 export type EntryState = {
-  readonly burrow: 1;
+  readonly hearth: 1;
   readonly entry: string;                 // crypto-random token minted here (fallback Math.random); no data in it
   readonly index: number;                 // position per tab: direction = target.index < current.index ? back : forward
   readonly opened?: readonly OpenedKind[];// the stack of opened kinds at this entry, parent first
@@ -54,8 +54,7 @@ export function identityKey(value: OpenedIdentity | null): string | null {
  *  holding it is forgotten as an opened level, so Forward into it moves on and no Back lands on it. */
 export type Reopen<T extends OpenedIdentity> = (identity: T | null) => boolean | void;
 
-/** Paths whose entries remember no scroll spot: Back lands at the top. Empty since Alex's answer (ISA Decisions
- *  2026-11-13 07:50: /prayer "should act like any other one"); every spot lives in this module's memory only. */
+/** Paths whose entries remember no scroll spot: Back lands at the top. Empty: every spot lives in this module's memory only. */
 export const FORGET_SCROLL: readonly string[] = Object.freeze([]);
 
 // ── memory (this tab, this page load; nothing on the device) ─────────────────────────────────────────────────────
@@ -115,7 +114,7 @@ type Return = {
   timer: ReturnType<typeof setTimeout> | null;
 };
 let returning: Return | null = null;
-/** A skip's traversal waiting to land; cleared by any pop (it landed) or a page leaving the Burrow. */
+/** A skip's traversal waiting to land; cleared by any pop (it landed) or a page leaving the Hearth. */
 let skipWait: { readonly timer: ReturnType<typeof setTimeout>; readonly leave: () => void } | null = null;
 /** A push made before that traversal landed, run when it lands (or after RETURN_WAIT_MS). */
 let afterReturn: { readonly run: () => void; readonly timer: ReturnType<typeof setTimeout> } | null = null;
@@ -144,7 +143,7 @@ function usableHistory(): History | null {
 function isStamp(state: unknown): state is EntryState {
   if (!state || typeof state !== 'object') return false;
   const s = state as Partial<EntryState>;
-  return s.burrow === 1 && typeof s.entry === 'string' && s.entry.length > 0 && Number.isInteger(s.index);
+  return s.hearth === 1 && typeof s.entry === 'string' && s.entry.length > 0 && Number.isInteger(s.index);
 }
 
 function mintToken(): string {
@@ -183,7 +182,7 @@ function truncateAbove(index: number): void {
 }
 
 function stamp(token: string, index: number, opened?: readonly OpenedKind[]): EntryState {
-  return opened && opened.length > 0 ? { burrow: 1, entry: token, index, opened: [...opened] } : { burrow: 1, entry: token, index };
+  return opened && opened.length > 0 ? { hearth: 1, entry: token, index, opened: [...opened] } : { hearth: 1, entry: token, index };
 }
 
 function liveHeld(token: string): Held[] {
@@ -273,7 +272,7 @@ function startVisit(render: () => void, direction: Direction, scrollTo: number, 
 /** App effect, once. Sets history.scrollRestoration = 'manual'; stamps the current entry (replaceState, same URL);
  *  strips an `opened` stack it has no memory for (a reload, ISC-47); begins the first visit; installs the BUBBLE-
  *  phase plain-link interceptor on document (§8.4), one passive document touchstart listener (WebKit :active), and
- *  window.__burrowKept = { stats: keptStats }. Returns the uninstall. */
+ *  window.__hearthKept = { stats: keptStats }. Returns the uninstall. */
 export function install(app: { readonly go: (href: string) => void }): () => void {
   const h = usableHistory();
   if (!h || typeof document === 'undefined') return () => undefined;
@@ -304,7 +303,7 @@ export function install(app: { readonly go: (href: string) => void }): () => voi
   const onTouch = () => undefined;
   document.addEventListener('click', onClick);
   document.addEventListener('touchstart', onTouch, { passive: true });
-  (window as unknown as { __burrowKept?: { stats: typeof keptStats } }).__burrowKept = { stats: keptStats };
+  (window as unknown as { __hearthKept?: { stats: typeof keptStats } }).__hearthKept = { stats: keptStats };
 
   const done = () => {
     if (typeof document !== 'undefined') {
@@ -561,7 +560,7 @@ function endRun(): void {
 
 /** One skip of a run: the traversal, and a wait for it to land. A skip that never lands asked for an entry that does
  *  not exist: a Back run has reached the start of the tab's history with nothing different behind it, so it recovers
- *  (recoverBack); a Forward run has reached the end and stops where it is. A page leaving the Burrow (the entry
+ *  (recoverBack); a Forward run has reached the end and stops where it is. A page leaving the Hearth (the entry
  *  behind belongs to another document) is a Back that changed the screen, and cancels the wait. */
 function skip(h: History, direction: Direction, render: () => void): void {
   clearSkipWait();
@@ -789,7 +788,7 @@ export function ownReturn(): boolean {
   return true;
 }
 
-/** replaceState that keeps the current stamp (Owlery clearing ?to=, Prayer's ?view= switch). Where the shell's
+/** replaceState that keeps the current stamp (Owlery clearing ?to=). Where the shell's
  *  history is unusable but replaceState exists, a plain replace. */
 export function replaceAddress(url: string): void {
   const h = usableHistory();

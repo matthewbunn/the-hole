@@ -30,8 +30,6 @@ function actor(id: string, role: 'admin' | 'member' = 'member'): Actor {
       blurb: null,
       sort: 0,
       disabled_at: null,
-      pronoun: 'her',
-      called: null,
     },
   };
 }
@@ -43,8 +41,8 @@ async function state(db: ReturnType<typeof openDb>, viewer: Actor) {
   return route.handler({
     db,
     actor: viewer,
-    req: new Request('http://burrow.local/api/m/grocery/state'),
-    url: new URL('http://burrow.local/api/m/grocery/state'),
+    req: new Request('http://hearth.local/api/m/grocery/state'),
+    url: new URL('http://hearth.local/api/m/grocery/state'),
     ip: '127.0.0.1',
     params: {},
     body: async <T>() => ({}) as T,
@@ -110,7 +108,7 @@ describe('grocery module skeleton', () => {
       { method: 'POST', path: '/items/:id/open', scope: 'grocery:write', admin: undefined },
       { method: 'PATCH', path: '/items/:id', scope: 'grocery:write', admin: undefined },
       { method: 'DELETE', path: '/items/:id', scope: 'grocery:write', admin: undefined },
-      // Dinner, one line a day (wall beats Skylight F10): the phone's read, a parent's set and clear, and Pat's door.
+      // Dinner, one line a day (wall beats Skylight F10): the phone's read, a Keeper's set and clear, and Pat's door.
       { method: 'GET', path: '/dinner', scope: 'grocery:read', admin: undefined },
       { method: 'PUT', path: '/dinner/:day', scope: 'grocery:write', admin: true },
       { method: 'DELETE', path: '/dinner/:day', scope: 'grocery:write', admin: true },
@@ -158,7 +156,7 @@ describe('grocery module skeleton', () => {
     });
     const panelState = await grocery.panelApi!({
       db,
-      req: new Request('http://burrow.local/api/panel/m/grocery/state'),
+      req: new Request('http://hearth.local/api/panel/m/grocery/state'),
       ip: '127.0.0.1',
       method: 'GET',
       subPath: '/state',

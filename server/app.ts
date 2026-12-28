@@ -1,8 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { downServers } from './health.ts';
 import { readSettings, settingsPin } from './modules/map/settings.ts';
-import { ankiMark } from './modules/scriptorium/anki-state.ts';
-import { studySwitched } from './modules/scriptorium/study/state.ts';
 import { join } from 'node:path';
 import { readRequestBody, type JsonBodyOptions } from './lib/request-body.ts';
 import type { DB } from './db.ts';
@@ -35,7 +33,6 @@ import { now } from './lib/ids.ts';
 import { getMedia, storeMedia } from './media.ts';
 import { markSeen, perchFor } from './perch.ts';
 import { mayHearVoice } from './modules/owlery/index.ts';
-import { maySeeCardMedia } from './modules/scriptorium/index.ts';
 import { readBranding } from './seed.ts';
 import { hasUntrustedProxyHeader, inNets } from './lib/nets.ts';
 import { houseTimeZone } from './modules/calendar/time.ts';
@@ -53,19 +50,18 @@ import { isDemoMode, isMapDemo, withRequestDemoMode } from './demo/index.ts';
  *
  * `null` means "I do not reference this id"; a module abstains rather than
  * voting to allow. Where several modules claim one hash the STRICTEST verdict
- * wins, so a deck's open card art can never unlock a child's private recording
- * that happens to share its bytes.
+ * wins, so an open picture can never unlock a private recording that happens
+ * to share its bytes.
  */
 export const MEDIA_GATES: {
   module: string;
   may: (db: DB, actor: Actor, mediaId: string) => boolean | null;
 }[] = [
   { module: 'owlery', may: mayHearVoice },
-  { module: 'scriptorium', may: maySeeCardMedia },
 ];
 import { namePeople } from './lib/guests.ts';
 import { encodeStatic } from './lib/static-encoding.ts';
-import type { BurrowModule, Ctx, SeasonCtx } from './module.ts';
+import type { HearthModule, Ctx, SeasonCtx } from './module.ts';
 
 /** What every surface paints: the season's name and the `data-theme` word. */
 export type HouseSeason = { name: string; theme: string };
@@ -85,14 +81,14 @@ const THEME_WORD = /^[a-z][a-z0-9-]{0,39}$/;
 export function houseSeason(
   db: DB,
   viewer: Omit<SeasonCtx, 'db'>,
-  mods: readonly BurrowModule[] = MODULES,
+  mods: readonly HearthModule[] = MODULES,
 ): HouseSeason {
   for (const m of mods) {
     const answer = m.season?.({ db, ...viewer });
     if (!answer) continue;
     const theme = answer.look ?? answer.name;
     if (typeof answer.name !== 'string' || !THEME_WORD.test(answer.name) || typeof theme !== 'string' || !THEME_WORD.test(theme)) {
-      console.error(`[burrow] module ${m.id} answered a season that is not a theme word`, answer);
+      console.error(`[hearth] module ${m.id} answered a season that is not a theme word`, answer);
       return EVERYDAY;
     }
     return { name: answer.name, theme };
@@ -345,12 +341,7 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
     if (actor.kind !== 'user') return json({ user: null });
     const { id, name, glyph, role, slug } = actor.user;
     return json({
-      user: {
-        id, name, glyph, role, slug,
-        ...(studySwitched(db)
-          ? (role === 'guest' ? {} : { remembrall: 'decks' as const })
-          : ankiMark(db, id) === 'off' ? {} : { anki: ankiMark(db, id) }),
-      },
+      user: { id, name, glyph, role, slug },
       nav: navigation(MODULES, {
         admin: isAdmin(actor),
         family: role !== 'guest',
@@ -480,7 +471,7 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
     const seenAs = actor.kind === 'user' && actor.via !== undefined;
     const widgets: Record<string, unknown> = {};
     for (const m of MODULES) {
-      if (m.parentsOnly && !isAdmin(actor) && !keeperByProxy(db, actor, m.id)) continue;
+      if (m.keepersOnly && !isAdmin(actor) && !keeperByProxy(db, actor, m.id)) continue;
       if (hasScope(actor, `${m.id}:read`)) {
         widgets[m.id] = await m.widget(seenAs ? { db, userId, today, seenAs } : { db, userId, today });
       }
@@ -550,16 +541,14 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
 
   if (path === '/api/people' && req.method === 'GET') {
     requireScope(actor, 'core:read');
-    // The family roster in the viewer's words: through the one name seam, so a
-    // child's roster names Dad and Mom (Phase 48). The called word and the
-    // pronoun stay server-side; the roster's shape is unchanged.
+    // The family roster, through the one name seam.
     return json(
       namePeople(db, listUsers(db).filter((user) => user.role !== 'guest'), actorPerson(actor))
-        .map(({ secret_hash: _drop, pronoun: _pronoun, called: _called, ...rest }) => rest),
+        .map(({ secret_hash: _drop, ...rest }) => rest),
     );
   }
 
-  // ── media: pictures and sound for cards ──
+  // ── media: pictures and sound ──
   if (path === '/api/media' && req.method === 'POST') {
     requireScope(actor, 'core:write');
     const form = await readRequestBody(req, { format: 'multipart' });
@@ -578,8 +567,8 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
     const { row, bytes } = getMedia(db, path.slice('/api/media/'.length));
     // Private-media precedent, now KEPT rather than merely promised (ISC-533):
     // a global content-addressed URL inherits the strictest visibility of every
-    // module reference to the shared hash. This door used to enforce the
-    // School's ownership and nothing else, so an Owlery VOICE LETTER — a media
+    // module reference to the shared hash. This door used to check
+    // no module at all, so an Owlery VOICE LETTER — a media
     // id like any other — was served to every actor holding `core:read`,
     // guests included, without ever touching the Owlery's routes.
     //
@@ -609,14 +598,14 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
 
   if (path === '/api/audit' && req.method === 'GET') {
     requireScope(actor, 'core:read');
-    if (!isAdmin(actor)) throw forbidden('the log is for grown-ups');
+    if (!isAdmin(actor)) throw forbidden('the log is for a Keeper');
     return json(recentAudit(db, Number(url.searchParams.get('limit') ?? 100)));
   }
 
-  // ── core administration, before modules and behind one grown-up gate ──
+  // ── core administration, before modules and behind one Keeper gate ──
   if (path.startsWith('/api/admin/')) {
     requireScope(actor, 'core:read');
-    if (!isAdmin(actor)) throw forbidden("the keeper's desk is for grown-ups");
+    if (!isAdmin(actor)) throw forbidden("the keeper's desk is for a Keeper");
     return json(await handleAdmin(db, actor, req, url, body));
   }
 
@@ -628,7 +617,7 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
     if (!mod) throw notFound('no such module');
     // Private modules must not name their scope in a denied response. Keep
     // the route's scope/admin checks and its live handler check below as well.
-    if (mod.parentsOnly && !isAdmin(actor) && !keeperByProxy(db, actor, mod.id)) {
+    if (mod.keepersOnly && !isAdmin(actor) && !keeperByProxy(db, actor, mod.id)) {
       throw notFound('no such module');
     }
     const sub = '/' + rest.slice(modId.length).replace(/^\//, '');
@@ -640,14 +629,14 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
       requireScope(actor, route.scope);
       const ctx: Ctx = { db, actor: actor as Actor, req, url, ip, params, body };
       route.preflight?.(ctx);
-      // The grown-up gate, with ONE named exception. `keeperByProxy` lets an
+      // The Keeper gate, with ONE named exception. `keeperByProxy` lets an
       // agent through THIS module's gate when its token carries this module's
       // hand-enumerated keeper scope AND is bound to a person who is an enabled
       // admin at this instant. Everything else about the route is unchanged —
       // its own `scope` was already required above, and its handler still owns
       // its audit row, which names the AGENT, never the Keeper.
       if (route.admin && !isAdmin(actor) && !keeperByProxy(db, actor, mod.id)) {
-        throw forbidden('that one is for grown-ups');
+        throw forbidden('that one is for a Keeper');
       }
       return ((result: unknown) => result instanceof Response ? result : json(result))(await route.handler(ctx));
     }
@@ -701,7 +690,7 @@ export function placeDocument(html: string, base: string): string {
 export function staticFile(path: string, clientRoot = CLIENT_DIST, theme: () => string = () => EVERYDAY.theme, base = ''): Response {
   if (!existsSync(clientRoot)) {
     return new Response(
-      'The Burrow client is not built yet.\n\n  cd ~/code/burrow && bun run build\n',
+      'The Hearth client is not built yet.\n\n  bun run build\n',
       { status: 503, headers: { 'content-type': 'text/plain; charset=utf-8' } },
     );
   }

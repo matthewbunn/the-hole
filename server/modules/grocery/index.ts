@@ -12,7 +12,7 @@ import { encodeMarker } from '../../lib/marker.ts';
 import { refusePatHouseToken } from '../../lib/pat.ts';
 import { completeFolder, exactKeys, fileText, folderEntries, markerRowsByLine, nonBlank, nonBlankTextOrNull, nullable, remapUser, validIso } from '../../lib/restore.ts';
 import type {
-  BurrowModule,
+  HearthModule,
   Ctx,
   ExportFile,
   PanelApiCtx,
@@ -49,7 +49,7 @@ function activeNamed(db: DB, normName: string): string | null {
   ).get(normName)?.id ?? null;
 }
 
-/** Shared parent/member intake. The caller's audit participates in the same transaction. */
+/** Shared Keeper/member intake. The caller's audit participates in the same transaction. */
 export function addGroceryItem(db: DB, userId: string, input: { name: unknown; qty_note?: unknown },
   recordAudit: (action: string, id: string, meta: { user: string }) => void) {
   const name = itemName(input.name), normName = norm(name), note = qtyNote(input.qty_note), createdAt = now();
@@ -421,7 +421,7 @@ function restoreGrocery(db: DB, files: readonly ExportFile[], people: RestorePeo
   }).immediate();
 }
 
-export const grocery: BurrowModule = {
+export const grocery: HearthModule = {
   id: 'grocery',
   title: 'Groceries',
   nav: { label: 'Groceries', glyph: '🧺', href: '/grocery', order: 74 },
@@ -560,7 +560,7 @@ export const grocery: BurrowModule = {
         }).immediate();
       },
     },
-    // Dinner, one line a day (dinner.ts): read, set and clear on a parent's phone, and Pat's door.
+    // Dinner, one line a day (dinner.ts): read, set and clear on a Keeper's phone, and Pat's door.
     ...dinnerRoutes,
   ],
   widget,

@@ -15,16 +15,12 @@ import type { DB } from './db.ts';
 import type { ExportFile } from './module.ts';
 import { familyGrants, listGrants, listUsers } from './auth.ts';
 import { TextNormalization } from './lib/text.ts';
-import { PERSON_WORDS_MARKER } from './lib/person-words.ts';
 import { mediaPath, referencedMedia, type MediaRow } from './media.ts';
-import { assertNoAnkiRuntime } from '../tools/lib/anki-export-safety.ts';
-import { carriedAnkiManifest, publishAnkiManifest } from './lib/anki-manifest.ts';
-import { sidecarExportPath } from './lib/export-differences.ts';
 
 const EXPORT_DIR = process.env.BURROW_EXPORT ?? join(import.meta.dir, '..', 'export');
 
 /**
- * Everything a human would want to still have if The Burrow stopped running.
+ * Everything a human would want to still have if The Hearth stopped running.
  *
  * Plain markdown for the content, JSON only for things that are genuinely
  * machine state (scheduling). Secrets never leave the database — no password
@@ -43,11 +39,6 @@ export function collectExport(db: DB, mods = MODULES, priorDir?: string): Export
         // keep rollback restores unchanged; escaping brackets keeps glyph text inside one comment.
         `<!-- auth_kind: ${u.auth_kind} -->\n` +
         `<!-- glyph: ${commentJson(u.glyph)} -->\n` +
-        // Phase 48: the house prayer's pronoun and the girls' word for this
-        // person, each its own field, written only when set. The name heading
-        // above is always the real name; the called word never replaces it.
-        (u.pronoun === 'him' ? `<!-- pronoun: him -->\n` : '') +
-        (u.called !== null ? `<!-- called: ${commentJson(u.called)} -->\n` : '') +
         (u.role === 'guest'
           ? `- standing: guest\n- access: ${familyGrants(listGrants(db, u.id)).join(', ') || '—'}\n`
           : '') +
@@ -59,9 +50,7 @@ export function collectExport(db: DB, mods = MODULES, priorDir?: string): Export
     .join('\n');
   files.push({
     path: 'people.md',
-    // people-fields:1 stays exactly as older readers expect it (rollback);
-    // person-words:1 says pronoun and called lines are authoritative here.
-    content: `# The Burrow\n\nEveryone with a place in The Burrow.\n\n<!-- people-fields:1 -->\n${PERSON_WORDS_MARKER}\n\n${people}`,
+    content: `# The Hearth\n\nEveryone with a place in The Hearth.\n\n<!-- people-fields:1 -->\n\n${people}`,
   });
 
   for (const m of mods) files.push(...m.exportContent(db, text));
@@ -99,13 +88,6 @@ export function collectExport(db: DB, mods = MODULES, priorDir?: string): Export
     mediaFiles.push(rel);
   }
 
-  const anki = carriedAnkiManifest(priorDir);
-  if (anki !== undefined) files.push({ path: 'anki/manifest.txt', content: anki });
-  for (const file of files) {
-    assertNoAnkiRuntime('export/' + file.path,
-      file.bytes ?? Buffer.from(file.content ?? '', 'utf8'));
-  }
-
   files.push({
     path: 'manifest.json',
     content:
@@ -114,9 +96,7 @@ export function collectExport(db: DB, mods = MODULES, priorDir?: string): Export
           exported_at: new Date().toISOString(),
           modules: mods.map((m) => m.id),
           media: mediaFiles,
-          // Sidecar evidence accompanies the export; it is not database-owned
-          // content and must not change the ordinary export's inventory.
-          files: files.filter(f => !sidecarExportPath(f.path)).map((f) => f.path),
+          files: files.map((f) => f.path),
           note: 'Content is markdown on purpose. If the app is gone, read the markdown.',
         },
         null,
@@ -140,23 +120,17 @@ export function writeExport(db: DB, dir = EXPORT_DIR): string[] {
   const prune = existsSync(join(dir, 'manifest.json'));
 
   const files = collectExport(db, MODULES, dir);
-  const anki = files.find(f => f.path === 'anki/manifest.txt');
-  if (anki && !publishAnkiManifest(dir, anki.content!)) {
-    files.splice(files.indexOf(anki), 1);
-  }
   const written: string[] = [];
   for (const f of files) {
     const target = join(dir, f.path);
-    if (f.path === 'anki/manifest.txt') { written.push(target); continue; }
     mkdirSync(dirname(target), { recursive: true });
     if (f.bytes) writeFileSync(target, f.bytes);
     else writeFileSync(target, f.content ?? '', 'utf8');
     written.push(target);
   }
 
-  // The export owns database content, excluding the sidecar pass-through paths.
-  // A file this database no longer knows —
-  // media whose note was deleted, or anything left by an export of a DIFFERENT
+  // The export owns this folder. A file this database no longer knows —
+  // media whose letter was deleted, or anything left by an export of a DIFFERENT
   // database (a dev checkout pulls the VM's nightly export via git) — would
   // survive forever and be faithfully re-ingested by a restore, so the drill's
   // "live equals restored" claim would fail on rows the live side never had.
@@ -166,22 +140,15 @@ export function writeExport(db: DB, dir = EXPORT_DIR): string[] {
     // never the family files or arbitrary host files reached through an alias.
     const entries = ownedEntries(dir);
     for (const rel of entries) {
-      try {
-        if (keep.has(rel) || lstatSync(join(dir, rel)).isDirectory()) continue;
-        rmSync(join(dir, rel));
-      }
-      catch (error) { if (!sidecarExportPath(rel + '/')) throw error; }
+      if (keep.has(rel) || lstatSync(join(dir, rel)).isDirectory()) continue;
+      rmSync(join(dir, rel));
     }
     // Deepest first, so an emptied tree collapses from the leaves.
     const dirs = entries
-      .filter((rel) => {
-        try { return existsSync(join(dir, rel)) && lstatSync(join(dir, rel)).isDirectory(); }
-        catch (error) { if (sidecarExportPath(rel + '/')) return false; throw error; }
-      })
+      .filter((rel) => existsSync(join(dir, rel)) && lstatSync(join(dir, rel)).isDirectory())
       .sort((a, b) => b.split('/').length - a.split('/').length);
     for (const rel of dirs) {
-      try { if (readdirSync(join(dir, rel)).length === 0) rmdirSync(join(dir, rel)); }
-      catch (error) { if (!sidecarExportPath(rel + '/')) throw error; }
+      if (readdirSync(join(dir, rel)).length === 0) rmdirSync(join(dir, rel));
     }
   }
 
@@ -189,15 +156,10 @@ export function writeExport(db: DB, dir = EXPORT_DIR): string[] {
 }
 
 function ownedEntries(root: string, prefix = ''): string[] {
-  let children;
-  try { children = readdirSync(join(root, prefix), { withFileTypes: true }); }
-  catch (error) { if (sidecarExportPath(prefix + '/')) return []; throw error; }
+  const children = readdirSync(join(root, prefix), { withFileTypes: true });
   const entries: string[] = [];
   for (const child of children) {
     const path = prefix ? `${prefix}/${child.name}` : child.name;
-    // The sidecar owns these entries. Do not inspect or descend into them:
-    // an absent optional source must leave the committed evidence on disk.
-    if (sidecarExportPath(path + '/')) continue;
     entries.push(path);
     if (child.isDirectory() && !child.isSymbolicLink()) entries.push(...ownedEntries(root, path));
   }

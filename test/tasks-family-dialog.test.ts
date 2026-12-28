@@ -26,7 +26,7 @@ test('family rows are individual buttons beside a separate parent-page link, and
   const family: TasksFamilyPayload = await (await call('Sam', '/api/m/tasks/family')).json();
   const before = JSON.stringify(family);
   const html = render(createElement(TasksFamilyView, { family, go: () => {}, onEdit: () => {} }));
-  const expected = family.lists.reduce((n, girl) => n + girl.habits.length + girl.zones.length + girl.open.length, 0);
+  const expected = family.lists.reduce((n, member) => n + member.habits.length + member.zones.length + member.open.length, 0);
   expect(expected).toBeGreaterThan(15);
   expect(html.match(/class="tasks-family-row/g)).toHaveLength(expected);
   expect(html.match(/<article class="card tasks-family-card"/g)).toHaveLength(4);
@@ -40,12 +40,12 @@ test('family rows are individual buttons beside a separate parent-page link, and
 
 test('the family pop-up uses the existing accessible overlay and has an always-visible close control', () => {
   const html = render(createElement(TaskFamilyDialog, {
-    person: { id: 'girl-fixture', name: 'Fixture child', glyph: '🧪' },
+    person: { id: 'member-fixture', name: 'Fixture member', glyph: '🧪' },
     taskId: 'task-fixture', request: async <T>() => ({} as T), onChange: async () => {}, onClose: () => {},
   }));
   expect(html).toContain('role="dialog"');
   expect(html).toContain('aria-modal="true"');
-  expect(html).toContain('Change task for Fixture child');
+  expect(html).toContain('Change task for Fixture member');
   expect(html).toContain('Close');
   expect(html).toContain('role="status"');
 });

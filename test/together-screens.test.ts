@@ -424,11 +424,10 @@ describe('the kitchen wall only looks', () => {
     expect(small).toEqual(['.tg-brow']);                           // the portal's own line; the wall's bar says where this is
   });
 
-  test('FAMILY offers the page only while the two of them allow it, and never over Zone Mode', () => {
-    expect(familyPages('tasks', false, false).pages.map((one) => one.id)).toEqual(['tasks', 'more']);
-    expect(familyPages('together', true, false)).toMatchObject({ shown: 'together', pages: [{ id: 'tasks' }, { id: 'more' }, { id: 'together' }] });
-    expect(familyPages('together', false, false).shown).toBe('tasks');
-    expect(familyPages('together', true, true).shown).toBe('tasks');
+  test('FAMILY offers the page only while the two of them allow it', () => {
+    expect(familyPages('tasks', false).pages.map((one) => one.id)).toEqual(['tasks']);
+    expect(familyPages('together', true)).toMatchObject({ shown: 'together', pages: [{ id: 'tasks' }, { id: 'together' }] });
+    expect(familyPages('together', false).shown).toBe('tasks');
     const bar = (map: unknown) => renderToStaticMarkup(createElement(WallFamily, {
       panel: { today: '2026-12-22T16:00:00.000Z', season: { name: 'base' }, blocks: { map } } as unknown as WallPanel, reload: async () => {}, onHome: () => {}, focusPerson: null,
     }));

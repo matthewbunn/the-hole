@@ -14,8 +14,7 @@
  *   health_checks     the servers the health pill watches
  *   sonarr_url        New tonight's Sonarr address   (the API key stays in .env)
  *   radarr_url        New tonight's Radarr address   (the API key stays in .env)
- *   wall_adult_tasks  grown-ups with a task today on the wall's Tasks card
- *   wall_verse        the verse card instead of the pet / New tonight card
+ *   wall_adult_tasks  false leaves the Keepers off the wall's Tasks card
  *   holiday_looks     false turns the holiday palettes off
  *   outside_page      the Outside page behind THE HOUSE door (docs/LIVE-HOUSE.md)
  *   outside_board     its sky behind the home board
@@ -54,7 +53,6 @@ export type HouseSettings = {
   sonarr_url?: string;
   radarr_url?: string;
   wall_adult_tasks?: boolean;
-  wall_verse?: boolean;
   /** Unset follows BURROW_HOLIDAY_LOOKS. */
   holiday_looks?: boolean;
   /** The three places the living picture shows; unset follows BURROW_OUTSIDE. */
@@ -64,8 +62,10 @@ export type HouseSettings = {
   outside_motion?: boolean;
   outside_quality?: 'auto' | 'low' | 'medium';
 };
-export const SETTING_KEYS = ['house_name', 'pets', 'health_checks', 'sonarr_url', 'radarr_url', 'wall_adult_tasks', 'wall_verse', 'holiday_looks', 'outside_page', 'outside_board', 'outside_rest', 'outside_motion', 'outside_quality'] as const;
+export const SETTING_KEYS = ['house_name', 'pets', 'health_checks', 'sonarr_url', 'radarr_url', 'wall_adult_tasks', 'holiday_looks', 'outside_page', 'outside_board', 'outside_rest', 'outside_motion', 'outside_quality'] as const;
 type Key = (typeof SETTING_KEYS)[number];
+/** A key an older Hearth saved for a card that is gone: an export that holds one still restores, without it. */
+const RETIRED_KEYS: readonly string[] = ['wall_verse'];
 
 const PANEL_ACTOR = { kind: 'agent', id: 'panel', name: 'Kitchen panel (settings)', scopes: [] } as const satisfies Actor;
 
@@ -106,7 +106,6 @@ export function checkSetting(key: Key, value: unknown): HouseSettings[Key] | nul
     case 'radarr_url':
       return url(value) ?? undefined;
     case 'wall_adult_tasks':
-    case 'wall_verse':
     case 'holiday_looks':
     case 'outside_page':
     case 'outside_board':
@@ -270,6 +269,7 @@ export function restoreSettings(db: DB, files: readonly ExportFile[]): void {
   const insert = db.query('INSERT INTO map_settings (key, value, updated_at) VALUES (?, ?, ?)');
   for (const [i, value] of jsonArray(content, SETTINGS_EXPORT_PATH).entries()) {
     const row = value as Record<string, unknown>;
+    if (RETIRED_KEYS.includes(String(row?.key))) continue;
     if (!row || typeof row !== 'object' || !exactKeys(row, ['key', 'updated_at', 'value'])
       || typeof row.key !== 'string' || !(SETTING_KEYS as readonly string[]).includes(row.key)
       || !validIso(row.updated_at)

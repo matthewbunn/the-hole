@@ -38,7 +38,7 @@ describe('dormant: no wall key, the switch off', () => {
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ state: 'not_saved' });
     expect(h.google.calls).toEqual([]);
-    const panel = await (await h.app.fetch(new Request('http://burrow.local/api/panel'), '192.0.2.42')).json();
+    const panel = await (await h.app.fetch(new Request('http://hearth.local/api/panel'), '192.0.2.42')).json();
     expect(Object.keys(panel.blocks.calendar)).not.toContain('adds');
     expect(rows(h)).toEqual([]);
   });
@@ -48,7 +48,7 @@ describe('dormant: no wall key, the switch off', () => {
     configureWall();
     const res = await h.add(picnic(), { session: h.pin('Nora') });
     expect(res.status).toBe(409);
-    expect((await res.json()).words).toContain('A parent has not turned on adding');
+    expect((await res.json()).words).toContain('A Keeper has not turned on adding');
     expect(h.google.calls).toEqual([]);
     expect(h.audits().map((a) => JSON.parse(a.meta!))).toEqual([{ via: 'wall', outcome: 'switched_off' }]);
   });
@@ -88,7 +88,7 @@ describe('a saved add (ISC-62)', () => {
     await h.add(picnic(1, { day: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date()), start: '23:00', end: '23:30' }), { session: h.pin('Alex') });
     h.app.db.query(`INSERT INTO calendar_events (id, feed_id, title, location, all_day, start_at, end_at, start_date, end_date, updated_at)
       VALUES ('family:phoneevent123', 'family', 'Library day', NULL, 0, ?, ?, NULL, NULL, ?)`).run(Date.now(), Date.now() + 1, new Date().toISOString());
-    const month = await (await h.app.fetch(new Request('http://burrow.local/api/panel/m/calendar/month'), '192.0.2.42')).json();
+    const month = await (await h.app.fetch(new Request('http://hearth.local/api/panel/m/calendar/month'), '192.0.2.42')).json();
     const mine = month.events.find((e: { title: string }) => e.title === 'Pancake picnic');
     const theirs = month.events.find((e: { title: string }) => e.title === 'Library day');
     expect(mine.added_by).toEqual({ name: 'Alex' });
@@ -155,7 +155,7 @@ describe('nothing settled by a guess (ISC-68, ISC-117, ISC-141)', () => {
     const id = wallIdFor(keyOf(1));
     h.google.events.set(id, { id, summary: 'Pancake picnic', status: 'confirmed', updated: new Date().toISOString(),
       start: { dateTime: `${picnic().day}T09:00:00-06:00` }, end: { dateTime: `${picnic().day}T10:30:00-06:00` },
-      source: { title: 'The Burrow wall', url: `https://burrow.invalid/wall/${id}` }, creator: { email: WALL_ACCOUNT } });
+      source: { title: 'The Hearth wall', url: `https://burrow.invalid/wall/${id}` }, creator: { email: WALL_ACCOUNT } });
     const again = await (await h.add(picnic(), { session: h.pin('Nora') })).json();
     expect(again).toMatchObject({ state: 'saved', event: { title: 'Pancake picnic' } });
     expect(h.google.inserts()).toHaveLength(1);
@@ -274,20 +274,20 @@ describe('the hourly cap counts every unsure and confirmed add (ISC-126)', () =>
     // Nine age past the hour; one is put back to unsure, as a lost answer leaves it, still inside its hour.
     h.app.db.query('UPDATE calendar_wall_writes SET answered_at = answered_at - 3600001, started_at = started_at - 3600001 WHERE google_id <> ?').run(wallIdFor(keyOf(1)));
     h.app.db.query("UPDATE calendar_wall_events SET state = 'pending' WHERE google_id = ?").run(wallIdFor(keyOf(1)));
-    const panel = await (await h.app.fetch(new Request('http://burrow.local/api/panel'), '192.0.2.42')).json();
+    const panel = await (await h.app.fetch(new Request('http://hearth.local/api/panel'), '192.0.2.42')).json();
     expect(panel.blocks.calendar.adds).toMatchObject({ left_this_hour: ADDS_PER_HOUR - 1, not_sure: 1, allowed: true });
     // Past its first hour it no longer counts, though it is still not sure.
     h.app.db.query('UPDATE calendar_wall_writes SET started_at = started_at - 3600001 WHERE google_id = ?').run(wallIdFor(keyOf(1)));
-    const later = await (await h.app.fetch(new Request('http://burrow.local/api/panel'), '192.0.2.42')).json();
+    const later = await (await h.app.fetch(new Request('http://hearth.local/api/panel'), '192.0.2.42')).json();
     expect(later.blocks.calendar.adds).toMatchObject({ left_this_hour: ADDS_PER_HOUR, not_sure: 1 });
   });
 });
 
-describe('the parents\' switch and the writer\'s state (ISC-144)', () => {
-  test('a parent turns adding on and off, audited; the state names no address and no key', async () => {
+describe('the Keepers\' switch and the writer\'s state (ISC-144)', () => {
+  test('a Keeper turns adding on and off, audited; the state names no address and no key', async () => {
     const h = wallHouse();
     configureWall();
-    const call = (who: string, path: string, method = 'GET', body?: unknown) => h.app.fetch(new Request(`http://burrow.local/api/m/calendar${path}`, {
+    const call = (who: string, path: string, method = 'GET', body?: unknown) => h.app.fetch(new Request(`http://hearth.local/api/m/calendar${path}`, {
       method, headers: { cookie: h.cookie(who), 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body),
     }));
     expect((await call('Nora', '/wall/switch', 'POST', { on: true })).status).toBe(403);
@@ -303,17 +303,17 @@ describe('the parents\' switch and the writer\'s state (ISC-144)', () => {
     ]);
   });
 
-  test('a parent\'s bound agent with calendar:keeper passes; one bound to a girl, or without the scope, is refused', async () => {
+  test('a Keeper\'s bound agent with calendar:keeper passes; one bound to a member, or without the scope, is refused', async () => {
     const h = wallHouse();
-    const ask = (token: string) => h.app.fetch(new Request('http://burrow.local/api/m/calendar/wall', { headers: { authorization: `Bearer ${token}` } }));
+    const ask = (token: string) => h.app.fetch(new Request('http://hearth.local/api/m/calendar/wall', { headers: { authorization: `Bearer ${token}` } }));
     const keeper = mintToken(h.app.db, 'parent agent', ['calendar:read', 'calendar:keeper'], userId('Alex')).token;
-    // A keeper token cannot be minted for a girl, so one minted for a parent is rebound to her, as a later edit could.
-    const girlMint = mintToken(h.app.db, 'girl agent', ['calendar:read', 'calendar:keeper'], userId('Sam'));
-    h.app.db.query('UPDATE agent_tokens SET user_id = ? WHERE id = ?').run(userId('Nora'), girlMint.id);
-    const girl = girlMint.token;
+    // A keeper token cannot be minted for a member, so one minted for a Keeper is rebound to her, as a later edit could.
+    const memberMint = mintToken(h.app.db, 'member agent', ['calendar:read', 'calendar:keeper'], userId('Sam'));
+    h.app.db.query('UPDATE agent_tokens SET user_id = ? WHERE id = ?').run(userId('Nora'), memberMint.id);
+    const member = memberMint.token;
     const plain = mintToken(h.app.db, 'plain agent', ['calendar:read'], userId('Alex')).token;
     expect((await ask(keeper)).status).toBe(200);
-    expect((await ask(girl)).status).toBe(403);
+    expect((await ask(member)).status).toBe(403);
     expect((await ask(plain)).status).toBe(403);
   });
 });
@@ -339,7 +339,7 @@ describe('settling a save whose answer was lost (ISC-141)', () => {
     h.google.events.set(id, { id, summary: 'Pancake picnic', status: 'confirmed', updated: new Date().toISOString(),
       // The next real day (an all-day end is exclusive), on every day of the year: never "-32" on the 31st.
       start: { date: picnic().day }, end: { date: new Date(Date.parse(`${picnic().day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10) },
-      source: { title: 'The Burrow wall', url: `https://burrow.invalid/wall/${id}` } });
+      source: { title: 'The Hearth wall', url: `https://burrow.invalid/wall/${id}` } });
     await settleDue(h.app.db, Date.now());
     expect(rows(h)[0]!.state).toBe('saved');
     expect(audited(h)).toEqual(['{"via":"clock","outcome":"abandoned"}', '{"via":"clock","outcome":"recovered"}']);
@@ -369,7 +369,7 @@ describe('settling a save whose answer was lost (ISC-141)', () => {
     const h = ready();
     const id = await lostAdd(h);
     h.google.events.set(id, { id, summary: 'Pancake picnic', status: 'confirmed', start: { date: '2030-01-01' }, end: { date: '2030-01-02' },
-      source: { title: 'The Burrow wall', url: `https://burrow.invalid/wall/${id}` } });
+      source: { title: 'The Hearth wall', url: `https://burrow.invalid/wall/${id}` } });
     await Promise.all([settleOne(h.app.db, id), settleOne(h.app.db, id), settleOne(h.app.db, id)]);
     expect(audited(h)).toEqual(['{"via":"clock","outcome":"saved"}']);
     expect(rows(h)[0]!.state).toBe('saved');
@@ -488,7 +488,7 @@ describe('the independent review of H1 (calendar-h1-review.md)', () => {
     h.google.events.set(id, {
       id, summary: 'Pancake picnic', status: 'confirmed', updated: new Date().toISOString(),
       start: { dateTime: '2026-11-25T23:00:00-06:00' }, end: { dateTime: '2026-11-25T23:30:00-06:00' },
-      source: { title: 'The Burrow wall', url: `https://burrow.invalid/wall/${id}` }, creator: { email: WALL_ACCOUNT },
+      source: { title: 'The Hearth wall', url: `https://burrow.invalid/wall/${id}` }, creator: { email: WALL_ACCOUNT },
     });
     setSystemTime(new Date(beforeMidnight + 120_000)); // 00:01 on 2026-11-26
     const retry = await h.add(latePicnic, { session: h.pin('Nora') });
@@ -513,7 +513,7 @@ describe('the independent review of H1 (calendar-h1-review.md)', () => {
     h.google.events.set(eleventh, {
       id: eleventh, summary: 'Eleventh picnic', status: 'confirmed', updated: new Date().toISOString(),
       start: { dateTime: `${picnic().day}T09:00:00-06:00` }, end: { dateTime: `${picnic().day}T10:30:00-06:00` },
-      source: { title: 'The Burrow wall', url: `https://burrow.invalid/wall/${eleventh}` }, creator: { email: WALL_ACCOUNT },
+      source: { title: 'The Hearth wall', url: `https://burrow.invalid/wall/${eleventh}` }, creator: { email: WALL_ACCOUNT },
     });
 
     await settleDue(h.app.db, Date.now());

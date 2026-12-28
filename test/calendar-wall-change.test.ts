@@ -59,8 +59,8 @@ describe('the wall changes and removes only what it added (ISC-65)', () => {
   });
 });
 
-describe('behind the adder\'s PIN or a parent\'s (ISC-64)', () => {
-  test('another girl is refused; the adder and a parent may change it, with If-Match and only summary, start and end', async () => {
+describe('behind the adder\'s PIN or a Keeper\'s (ISC-64)', () => {
+  test('another member is refused; the adder and a Keeper may change it, with If-Match and only summary, start and end', async () => {
     const h = await added();
     expect((await h.wall('PATCH', path(), { session: h.pin('Leo'), body: change })).status).toBe(403);
     expect(writes(h)).toEqual([]);

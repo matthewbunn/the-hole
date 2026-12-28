@@ -2,8 +2,7 @@
  * The note board and the wall's own clock (run ISA wall-kit
  * F6, ISC-116 as the lead worded it at 14:01, and ISC-115): the idle return
  * never leaves the board while a finger is down or within 90 seconds of the
- * last line, and leaves after that; Zone Mode, started by a person, still takes
- * the wall at once; and the board's busy hold, which lapses four minutes after
+ * last line, and leaves after that; and the board's busy hold, which lapses four minutes after
  * its last touch, is renewed while someone writes, so a long sitting never
  * lapses in the middle of a line. Every clock here is a fake one moved by hand.
  * Made-up states only.
@@ -11,7 +10,6 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ZoneModeView } from '../client/src/api.ts';
 import type { WallView } from '../client/src/wall/contract.ts';
 import { createWallHold, WALL_HOLD_MS } from '../client/src/wall/hold.ts';
 import { createNoteUse, NOTE_RENEW_MS } from '../client/src/wall/note/use.ts';
@@ -45,27 +43,14 @@ function fakeClock(start = Date.parse('2026-11-22T16:00:00.000Z')) {
 }
 const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
 
-const IDLE = { active: false, session: null, last: null, can_control: false } as unknown as ZoneModeView;
-const runningAt = (now: number): ZoneModeView => ({
-  active: true,
-  can_control: false,
-  last: null,
-  session: {
-    id: 'zone_1', part: 'morning', minutes: 30, via: 'home', started_by_name: 'Made-up parent',
-    started_at: new Date(now).toISOString(), ends_at: new Date(now + 30 * 60_000).toISOString(), now: new Date(now).toISOString(),
-    girls: [], house: {},
-  },
-} as unknown as ZoneModeView);
-
 /** The wall's idle return on the note board, wired as WallViewHost wires it: the note's own in-use is asked. */
-function noteOpen(zone: () => ZoneModeView = () => IDLE) {
+function noteOpen() {
   const clock = fakeClock();
   const use = createNoteUse(clock);
   let view: WallView = 'note';
   const went: WallView[] = [];
   const auto = createWallAutoView({
-    now: clock.now, schedule: clock.schedule, cancel: clock.cancel,
-    loadZone: async () => zone(),
+    schedule: clock.schedule, cancel: clock.cancel,
     go: (next) => { went.push(next); view = next; auto.update({ view, patActive: false }); },
     stay: (shown) => (shown === 'note' ? use.stayFor() : 0),
   });
@@ -128,19 +113,6 @@ describe('the idle return leaves the note board only once it is no longer writte
     expect(use.stayFor()).toBe(0);
   });
 
-  test('Zone Mode, started by a person, takes the wall at once, even with a finger down on the note', async () => {
-    let running: ZoneModeView | null = null;
-    const t = noteOpen(() => running ?? IDLE);
-    t.land();
-    await t.clock.advance(10_000);
-    expect(t.went).toEqual([]);
-    running = runningAt(t.clock.now());
-    // The next Zone Mode read (every 2.5 s) takes the wall to FAMILY; the board's closing finishes the line (ISC-115).
-    await t.clock.advance(2_500);
-    expect(t.went).toEqual(['family']);
-    t.auto.stop();
-  });
-
   test('the shell asks the note\'s own in-use, for the note view only, and the board tells it of every line', () => {
     const host = source('client/src/wall/views/WallViewHost.tsx');
     expect(host).toContain("stay: (shown) => (shown === 'note' ? wallNoteUse().stayFor() : 0),");
@@ -148,11 +120,6 @@ describe('the idle return leaves the note board only once it is no longer writte
     expect(board).toContain('use.down();');
     expect(board).toContain('use.lifted();');
     expect(board).toContain('useEffect(() => () => { use.end(); }, [use]);');
-    // Zone Mode's takeover asks nothing of the note.
-    const auto = source('client/src/wall/views/auto-view.ts');
-    const applyZone = /const applyZone = \(\) => \{[\s\S]*?\n  \};/.exec(auto)?.[0];
-    expect(applyZone, 'applyZone is found').toBeDefined();
-    expect(applyZone).not.toContain('stay');
   });
 });
 

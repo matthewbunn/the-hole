@@ -1,5 +1,5 @@
 /**
- * One floor of the wall's new Map (run ISA burrow-wall-map, lane F:
+ * One floor of the wall's new Map (run ISA wall-map, lane F:
  * client/src/wall/map/WallMapFloor.tsx, marks.ts, glyphs.tsx, plan-ink.ts, wall-map-floor.css).
  *
  * - "devices" (ISC-3): every light, switch, speaker and camera the panel block shows has exactly
@@ -630,7 +630,7 @@ describe('footprints (ISC-7): only where someone is, never a name', () => {
     const withPrints = renderToStaticMarkup(WallMapFloor(props(state, 1)));
     const text = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
     expect(text(withPrints)).toBe(text(without));
-    for (const name of ['Maya', 'Leo', 'Nora', 'Eli', 'Maya', 'Eli', 'Sam', 'Alex', 'Daddy', 'Mommy', 'someone']) {
+    for (const name of ['Maya', 'Leo', 'Nora', 'Eli', 'Maya', 'Eli', 'Sam', 'Alex', 'Alex', 'Sam', 'someone']) {
       expect(withPrints.split(name).length, name).toBe(without.split(name).length);
     }
   });

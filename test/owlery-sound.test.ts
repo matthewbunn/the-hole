@@ -28,13 +28,13 @@ function req(
   init: { method?: string; body?: unknown; cookie?: string; bearer?: string } = {},
 ): Request {
   const headers: Record<string, string> = {
-    origin: 'http://burrow.local',
-    host: 'burrow.local',
+    origin: 'http://hearth.local',
+    host: 'hearth.local',
   };
   if (init.body !== undefined) headers['content-type'] = 'application/json';
   if (init.cookie) headers.cookie = init.cookie;
   if (init.bearer) headers.authorization = `Bearer ${init.bearer}`;
-  return new Request(`http://burrow.local${path}`, {
+  return new Request(`http://hearth.local${path}`, {
     method: init.method ?? 'GET',
     headers,
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
@@ -129,7 +129,7 @@ async function withOwlSoundScript<T>(
 }
 
 beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-owlery-sound-test-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-owlery-sound-test-'));
 });
 
 afterEach(() => {

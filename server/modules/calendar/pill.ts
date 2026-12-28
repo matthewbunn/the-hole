@@ -1,5 +1,5 @@
 /**
- * "Is Dad busy?" — one sentence, and it is allowed to say it doesn't know.
+ * "Is Alex busy?" — one sentence, and it is allowed to say it doesn't know.
  *
  * This is the whole reason the work feed exists, and it is a pure function of
  * (feed, events, now) so it can be argued with in a unit test rather than
@@ -7,11 +7,11 @@
  *
  * Two rules that are easy to get wrong and matter every day:
  *
- *   • An ALL-DAY work event never makes Dad busy. 'Q3 planning week' is a
- *     banner on the day, not a reason to tell a seven-year-old her father is
+ *   • An ALL-DAY work event never makes Alex busy. 'Q3 planning week' is a
+ *     banner on the day, not a reason to tell anybody that Alex is
  *     unavailable from Monday to Friday.
  *   • A feed that is merely OLD says `unknown`, not `free`. A mirror that
- *     stopped syncing at 9:40 and cheerfully reports 'Dad is free' at 3pm is
+ *     stopped syncing at 9:40 and cheerfully reports 'Alex is free' at 3pm is
  *     worse than no pill at all, because it is confidently wrong.
  */
 
@@ -22,7 +22,7 @@ import type { CalendarEvent, CalendarFeed, CalendarPill } from './types.ts';
 export { STALE_AFTER_MS } from './feeds.ts';
 
 export type PillInput = {
-  /** The family's word for the person, e.g. 'Dad'. */
+  /** The family's word for the person, e.g. 'Alex'. */
   label: string;
   /** The work feed. The family feed never drives the pill. */
   feed: CalendarFeed | null;

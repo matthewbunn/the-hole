@@ -1,5 +1,5 @@
 /**
- * Pat's presence on the kitchen wall (run ISA burrow-wall-command-center, F4).
+ * Pat's presence on the kitchen wall (run ISA wall-command-center, F4).
  *
  * PatProvider holds her state from the Pi's own feed; usePat hands the shell
  * the contract's PatApi; PatButton is the dock's third door; PatLayer is the

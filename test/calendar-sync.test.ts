@@ -66,7 +66,7 @@ function configureBoth(): void {
   process.env.BURROW_CAL_FAMILY_CALENDAR_ID = 'family@group.calendar.google.com';
   process.env.BURROW_CAL_WORK_REFRESH_TOKEN = 'work-refresh';
   process.env.BURROW_CAL_WORK_CALENDAR_ID = 'primary';
-  process.env.BURROW_CAL_WORK_LABEL = 'Dad';
+  process.env.BURROW_CAL_WORK_LABEL = 'Alex';
 }
 
 // ── fixtures, in Google's documented `events.list` shape ─────────────────────
@@ -88,7 +88,7 @@ const camp: Item = {
   kind: 'calendar#event',
   id: 'evt_camp',
   status: 'confirmed',
-  summary: 'Church camp',
+  summary: 'Lake weekend',
   updated: '2026-08-01T09:00:00.000Z',
   start: { date: '2026-08-29' },
   end: { date: '2026-09-01' }, // EXCLUSIVE: the 29th, 30th and 31st
@@ -201,7 +201,7 @@ function freshDb(label: string): DB {
 }
 
 beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-calendar-sync-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-calendar-sync-'));
 });
 
 beforeEach(() => {
@@ -282,7 +282,7 @@ describe('a sync replaces one feed\'s window, atomically', () => {
 
     const today = eventsBetween(db, TODAY, TODAY);
     expect(today.map(({ id, title }) => [id, title])).toEqual([
-      ['family:evt_camp', 'Church camp'], // all-day banners first
+      ['family:evt_camp', 'Lake weekend'], // all-day banners first
       ['family:evt_soccer', 'Soccer practice'], // 1:00 PM
       ['work:evt_standup', 'Morning standup'], // 1:30 PM
     ]);
@@ -420,7 +420,7 @@ describe('a sync replaces one feed\'s window, atomically', () => {
 
     const rows = eventsBetween(db, TODAY, TODAY);
     expect(rows.map(({ id, title }) => [id, title])).toEqual([
-      ['family:evt_camp', 'Church camp'],
+      ['family:evt_camp', 'Lake weekend'],
       // One row, carrying the LAST thing Google said about that instance.
       ['family:evt_soccer', 'Soccer practice (moved)'],
     ]);
@@ -850,7 +850,7 @@ describe('the tick, over its whole life, touches nothing else', () => {
       // nothing, forever.
       expect(tables.length).toBeGreaterThan(15);
       expect(tables).toContain('users');
-      expect(tables).toContain('review_state');
+      expect(tables).toContain('grocery_items');
       const rows = db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM users').get()!.n;
       expect(rows).toBe(6);
       return JSON.stringify(
@@ -869,7 +869,7 @@ describe('the tick, over its whole life, touches nothing else', () => {
     let at = NOW;
     expect((await tick(db, at)).map(({ result }) => result)).toEqual(['synced', 'synced']);
     expect(dumpOthers()).toBe(baseline);
-    expect(dayView(db, TODAY, at).pill).toMatchObject({ kind: 'busy', label: 'Dad' });
+    expect(dayView(db, TODAY, at).pill).toMatchObject({ kind: 'busy', label: 'Alex' });
 
     // 2. the grant is revoked
     setCalendarFetch(async (input) =>
@@ -903,7 +903,7 @@ describe('the tick, over its whole life, touches nothing else', () => {
     db.close();
   });
 
-  test('a dormant Burrow reaches the network zero times', async () => {
+  test('a dormant Hearth reaches the network zero times', async () => {
     clearEnv();
     const db = freshDb('sync-dormant');
     let calls = 0;

@@ -41,10 +41,10 @@ async function call(who: string, path = '', body?: unknown, status = 200, ip = '
   const raw = rid('session');
   if (who && who !== 'panel') app.db.query('INSERT INTO sessions(id,user_id,created_at,expires_at) VALUES(?,?,?,?)')
     .run(sha256(raw), userId(who), new Date().toISOString(), '2099-01-01T00:00:00Z');
-  const uri = 'http://burrow.local/api/' + (who === 'panel' ? 'panel/' : '') + 'm/map/together' + path;
+  const uri = 'http://hearth.local/api/' + (who === 'panel' ? 'panel/' : '') + 'm/map/together' + path;
   const response = await app.fetch(new Request(uri, {
     method: body ? 'POST' : 'GET',
-    headers: { host: 'burrow.local', origin: 'http://burrow.local', cookie: COOKIE + '=' + raw, 'content-type':'application/json', ...extra },
+    headers: { host: 'hearth.local', origin: 'http://hearth.local', cookie: COOKIE + '=' + raw, 'content-type':'application/json', ...extra },
     body: body ? JSON.stringify(body) : undefined,
   }), ip);
   const result = await response.json() as any;

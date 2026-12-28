@@ -83,7 +83,7 @@ for (const advance of [false, true]) test(`an album-add confirmation survives th
   } finally { app.db.close(); f.client.stop(); }
 });
 
-test('Music refusal wording gives a child a next step without registry or payload jargon', async () => {
+test('Music refusal wording gives a person a next step without registry or payload jargon', async () => {
   const f = houseFixture(); await f.client.start(); configureHomeAssistant(f.client); const { app, call } = musicApp();
   try {
     expect((await call('/favorites', { item, saved: 'yes' }, 'nora', 400)).message).toBe('Choose Save or Unsave for this favorite.');
@@ -91,7 +91,7 @@ test('Music refusal wording gives a child a next step without registry or payloa
     await f.client.musicPlayers(); f.refuseRegistries();
     for (let i = 0; i < 31; i++) f.tick();
     for (const [path, body] of [['/rooms', undefined], ['/play', { room: f.sonos[0], item }], ['/group', { room: f.sonos[0], rooms: [f.sonos[0], f.sonos[4]] }], ['/control', { room: f.sonos[0], action: 'pause' }]] as const) {
-      expect((await call(path, body, 'nora', 503)).message).toBe('The speakers could not be paired. Ask a parent to check the house connection.');
+      expect((await call(path, body, 'nora', 503)).message).toBe('The speakers could not be paired. Ask a Keeper to check the house connection.');
     }
     expect(f.calls).toHaveLength(0);
   } finally { app.db.close(); f.client.stop(); }
@@ -104,13 +104,13 @@ for (const enqueue of ['next', 'add'] as const) test(`${enqueue} asks for anothe
     expect((await call('/play', { room, item }, 'leo')).outcome).toBe('confirmed');
     for (const type of ['track', 'album', 'artist', 'playlist']) {
       f.tick(); expect((await call('/play', { room, item }, 'leo')).outcome).toBe('confirmed');
-      const collection = { ...item, type, id: `spotify:${type}:1234567890123456789012`, title: type === 'track' ? 'Fixture song' : 'Jesus Loves' };
+      const collection = { ...item, type, id: `spotify:${type}:1234567890123456789012`, title: type === 'track' ? 'Fixture song' : 'Morning Light' };
       f.tick(); const count = f.calls.filter(c => c.path.endsWith('/play_media')).length;
       const request = { room, item: collection, enqueue };
       const result = await call('/play', request, 'nora');
       if (type === 'track') expect(result.outcome).toBe('confirmed');
       else {
-        expect(result).toMatchObject({ outcome: 'takeover', question: { action: 'add', requested: 'Jesus Loves', rooms: ['Kitchen'], people: [{ name: 'Leo', title: 'Fixture song' }] } });
+        expect(result).toMatchObject({ outcome: 'takeover', question: { action: 'add', requested: 'Morning Light', rooms: ['Kitchen'], people: [{ name: 'Leo', title: 'Fixture song' }] } });
         expect(f.calls.filter(c => c.path.endsWith('/play_media'))).toHaveLength(count);
         expect((await call('/play', { ...request, confirmation: result.confirmation }, 'nora')).outcome).toBe('confirmed');
       }
@@ -131,9 +131,9 @@ for (const enqueue of ['next', 'add'] as const) test(`grouped ${enqueue} collect
   await f.client.start(); configureHomeAssistant(f.client); const { app, call } = musicApp();
   try {
     expect((await call('/play', { room: rooms[0], item }, 'leo')).outcome).toBe('confirmed'); f.tick();
-    const request = { room: rooms[0], item: { ...item, type: 'album', id: 'spotify:album:1234567890123456789012', title: 'Jesus Loves' }, enqueue };
+    const request = { room: rooms[0], item: { ...item, type: 'album', id: 'spotify:album:1234567890123456789012', title: 'Morning Light' }, enqueue };
     const prompt = await call('/play', request, 'nora');
-    expect(prompt.question).toMatchObject({ action: 'add', rooms: ['Kitchen', 'Playroom'], people: [{ room: 'Kitchen', name: 'Leo' }, { room: 'Playroom', name: 'Leo' }] });
+    expect(prompt.question).toMatchObject({ action: 'add', rooms: ['Kitchen', 'Den'], people: [{ room: 'Kitchen', name: 'Leo' }, { room: 'Den', name: 'Leo' }] });
     expect(prompt.question.grouped_message).toContain('added'); expect(prompt.question.grouped_message).not.toContain('switch');
     expect((await call('/play', { ...request, confirmation: prompt.confirmation }, 'nora')).outcome).toBe('confirmed');
     expect((await call('/play', { room: rooms[0], item }, 'nora')).question.people.map((p: any) => p.name)).toEqual(['Leo', 'Leo']);
@@ -182,7 +182,7 @@ for (const change of ['replace', 'regroup', 'outside', 'person', 'item', 'consum
     const prompt = await call('/play', body, 'nora');
     if (change === 'replace') {
       expect((await call('/play', body, 'leo')).outcome).toBe('confirmed'); f.tick();
-      // A fresh Burrow queue advanced beyond the old next anchor still replaced the old queue.
+      // A fresh Hearth queue advanced beyond the old next anchor still replaced the old queue.
       f.queue.current_index = 3; f.queue.current_item.queue_item_id = 'replacement-advanced';
     }
     if (change === 'regroup') f.states.get(room)!.attributes.group_members = [room, f.sonos[4]!];

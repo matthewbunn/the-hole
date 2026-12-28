@@ -1,4 +1,4 @@
-/* The page notice (smooth pass). The words Tasks, Groceries, the Margins and Prayer show when a tick does
+/* The page notice (smooth pass). The words Tasks and Groceries show when a tick does
    not save, or when the page's own read or action fails: one small card of the app's own, the same on all four pages.
    It floats in view wherever the page is scrolled, never in the flow, so it never slices a row or a card:
    - the foot of the window, just above the phone bar (71 px plus the bottom inset), centred on the page column at
@@ -9,7 +9,7 @@
      land, under the owl's row on the phone (the inset plus the owl's 44 px) so the owl stays clear too.
    It paints its own cream ground, so it takes the --ink scale (CLAUDE.md, "Two ink scales"). It never takes a tap:
    the rows under it, the bar, the More sheet and the owl stay live. Nothing on it animates. Inside .shell (z-index 2)
-   its rank sits above the pages' own sticky parts and under the prayer sheets (20). */
+   its rank sits above the pages' own sticky parts and under the sheets (20). */
 .page-notice {
   position: fixed;
   z-index: 15;

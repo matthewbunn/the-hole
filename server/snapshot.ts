@@ -6,7 +6,7 @@ import { defaultDbPath } from './db.ts';
 import { hashFile } from './lib/file-hash.ts';
 
 /**
- * A consistent copy of The Burrow, taken while it is running.
+ * A consistent copy of The Hearth, taken while it is running.
  *
  * `VACUUM INTO` is the only correct way to do this. Copying the file with `cp`
  * while the server holds it in WAL mode gives you a database missing every
@@ -19,7 +19,7 @@ import { hashFile } from './lib/file-hash.ts';
  * A backup that checks a hardcoded list of tables passes, in full green, on the
  * day a new module's table is missing from it — the same shape as the restore
  * drill that was blind to a new table until it was told about it. Ask the
- * database what it contains and a Prayer module is covered the day it lands,
+ * database what it contains and a new module is covered the day it lands,
  * with no edit here.
  */
 

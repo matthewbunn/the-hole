@@ -1,5 +1,5 @@
 /**
- * PENSIEVE — the seam between the two build lanes (run ISA burrow-pensieve,
+ * PENSIEVE — the seam between the two build lanes (run ISA pensieve,
  * § API contract). The server and the client were built in parallel to the
  * same contract and could not see each other's code. This file joins them:
  * the server's REAL payloads, against a fake house Immich, go through the
@@ -79,7 +79,7 @@ function _typesAgree(db: Parameters<typeof todayView>[0]) {
 void _typesAgree;
 
 async function house() {
-  const saved = Object.entries(process.env).filter(([key]) => key.startsWith('BURROW_'));
+  const saved = Object.entries(process.env).filter(([key]) => key.startsWith('BURROW_') && key !== 'BURROW_FAMILY_CONFIG');
   const today = localToday();
   const lib = library(today);
   const fake = fakeImmich({
@@ -93,7 +93,7 @@ async function house() {
   for (const [key] of saved) delete process.env[key];
   Object.assign(process.env, { BURROW_TZ: ZONE, BURROW_PENSIEVE_CACHE: cache, BURROW_IMMICH_URL: fake.url, BURROW_IMMICH_KEY: KEY });
   cleanups.push(() => {
-    for (const key of Object.keys(process.env)) if (key.startsWith('BURROW_')) delete process.env[key];
+    for (const key of Object.keys(process.env)) if (key.startsWith('BURROW_') && key !== 'BURROW_FAMILY_CONFIG') delete process.env[key];
     for (const [key, value] of saved) process.env[key] = value;
   });
   const app = createApp(':memory:');
@@ -107,8 +107,8 @@ async function house() {
   const cookie = `${COOKIE}=${raw}`;
   expect((await syncPensieve(app.db)).result).toBe('synced');
   const call = (path: string, member = true, headers: Record<string, string> = {}) =>
-    app.fetch(new Request(`http://burrow.local${path}`, {
-      headers: { host: 'burrow.local', origin: 'http://burrow.local', ...(member ? { cookie } : {}), ...headers },
+    app.fetch(new Request(`http://hearth.local${path}`, {
+      headers: { host: 'hearth.local', origin: 'http://hearth.local', ...(member ? { cookie } : {}), ...headers },
     }));
   const json = async <T>(path: string, member = true): Promise<T> => {
     const response = await call(path, member);

@@ -1,57 +1,50 @@
 import { spawnSync } from 'node:child_process';
-import { closeSync, mkdtempSync, openSync, readFileSync, readSync, rmSync, statSync } from 'node:fs';
+import { closeSync, mkdtempSync, openSync, readSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { assertAnkiManifest, assertNoAnkiRuntime } from './lib/anki-export-safety.ts';
 
-/** Inspect bounded chunks from a staged blob. Packages and credentials may be large. */
+/** Refuses a file by its name: a database folder, an .env, a secret. */
+export function assertNotPrivate(path: string): void {
+  const normalized = path.replaceAll('\\', '/').toLowerCase();
+  const filename = normalized.split('/').at(-1)!;
+  if (normalized.startsWith('var/') || normalized.split('/').includes('backups') || normalized.startsWith('uploads/')
+    || /\.secret(?:$|[.-])/.test(filename) || /secret.*\.json$/.test(filename)
+    || filename === '.env' || (filename.startsWith('.env.') && filename !== '.env.example')) {
+    throw new Error('refusing private runtime or credential file: ' + path);
+  }
+}
+
+/** Inspect bounded chunks from a staged blob, which may be large: no database, and no password hash in an export or a config. */
 function inspect(path: string, file: string): void {
   const normalized = path.replaceAll('\\', '/').toLowerCase();
-  if (normalized === 'export/anki/manifest.txt' && statSync(file).size <= 1024 * 1024) {
-    try { assertAnkiManifest(readFileSync(file, 'utf8')); return; }
-    catch { /* Malformed credential-bearing files still fail the byte sweep. */ }
-  }
+  const mayHoldHashes = normalized.startsWith('export/') || /\.(?:json|txt|conf)$/.test(normalized);
   const fd = openSync(file, 'r');
   const buffer = Buffer.alloc(64 * 1024);
-  let first = true, zip = false, tail = '', awaitingColon = false;
+  let first = true, tail = '';
   try {
     for (;;) {
       const n = readSync(fd, buffer, 0, buffer.length, null);
       if (!n) break;
-      const chunk = buffer.subarray(0, n);
-      if (first) { assertNoAnkiRuntime(path, chunk); zip = chunk.subarray(0, 2).toString() === 'PK'; first = false; }
-      const raw = chunk.toString('latin1');
+      const raw = buffer.subarray(0, n).toString('latin1');
       const text = tail + raw;
-      let credential = /"hkey"\s*:|\$(?:argon2(?:id|i|d)?|pbkdf2-sha256)\$/.test(text);
-      // Only whitespace BETWEEN the exact key and colon is optional. Removing
-      // whitespace inside tokens would falsely turn "h key" into a credential.
-      if (awaitingColon) {
-        const whitespace = raw.match(/^\s*/)![0].length;
-        if (whitespace < raw.length) {
-          credential ||= raw[whitespace] === ':';
-          awaitingColon = false;
-        }
+      if ((first && raw.startsWith('SQLite format 3\x00')) || (mayHoldHashes && /\$(?:argon2(?:id|i|d)?|pbkdf2-sha256)\$/.test(text))) {
+        throw new Error('refusing private database or credential bytes: ' + path);
       }
-      awaitingColon ||= /"hkey"\s*$/.test(text);
-      if ((zip && /collection\.anki(?:2|21b?)/i.test(text)) ||
-          ((normalized.startsWith('export/') || /\.(?:json|txt|conf)$/.test(normalized)) &&
-           credential)) {
-        throw new Error('refusing private database, Anki package or credential bytes: ' + path);
-      }
+      first = false;
       tail = text.slice(-64);
     }
   } finally { closeSync(fd); }
 }
 
-export function checkStaged(options: { cwd?: string; env?: NodeJS.ProcessEnv; paths?: string[]; warn?: (message: string) => void } = {}): number {
-  const { cwd, env, warn = console.warn } = options;
+export function checkStaged(options: { cwd?: string; env?: NodeJS.ProcessEnv; paths?: string[] } = {}): number {
+  const { cwd, env } = options;
   const paths = spawnSync('git', ['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z', '--', ...(options.paths ?? [])], { cwd, env, encoding: 'utf8' });
   if (paths.status !== 0) throw new Error('cannot enumerate staged files');
   const files = paths.stdout.split('\0').filter(Boolean);
-  const scratch = mkdtempSync(join(tmpdir(), 'burrow-staged-'));
+  const scratch = mkdtempSync(join(tmpdir(), 'hearth-staged-'));
   try {
     for (const path of files) {
-      assertNoAnkiRuntime(path);
+      assertNotPrivate(path);
       const blob = join(scratch, 'blob');
       const fd = openSync(blob, 'w', 0o600);
       let result;
@@ -59,12 +52,6 @@ export function checkStaged(options: { cwd?: string; env?: NodeJS.ProcessEnv; pa
       finally { closeSync(fd); }
       if (result.status !== 0) throw new Error('cannot inspect staged file');
       inspect(path, blob);
-      if (path === 'export/anki/manifest.txt') {
-        try {
-          if (statSync(blob).size > 1024 * 1024) throw new Error();
-          assertAnkiManifest(readFileSync(blob, 'utf8'));
-        } catch { warn('Anki manifest warning: invalid staged manifest; family commits remain available'); }
-      }
     }
   } finally { rmSync(scratch, { recursive: true, force: true }); }
   return files.length;

@@ -6,7 +6,6 @@ import {
   type HouseBranding,
   type NavItem,
   type Perch as PerchState,
-  type PerchChannel,
   type Person,
   type SessionPayload,
 } from './api.ts';
@@ -26,18 +25,11 @@ import {
 import { SignIn } from './screens/SignIn.tsx';
 import { Home } from './screens/Home.tsx';
 import { Owlery } from './screens/Owlery.tsx';
-import { Review } from './screens/Review.tsx';
 import { makeSessionReader } from './live-session.ts';
 import { Family } from './screens/Family.tsx';
 import { Profile } from './screens/Profile.tsx';
 import { Panel } from './screens/Panel.tsx';
-import { Shelf } from './screens/Shelf.tsx';
-import { DeckBrowser } from './screens/DeckBrowser.tsx';
-import { Stats } from './screens/Stats.tsx';
 import { Admin } from './screens/Admin.tsx';
-import { RemembrallRouter } from './screens/remembrall/Router.tsx';
-import { oldRemembrallPath, remembrallDoor, switchedRemembrall } from './screens/remembrall/door.ts';
-import { Illuminator } from './screens/Illuminator.tsx';
 import { MapDoor } from './screens/MapDoor.tsx';
 import { Tasks } from './screens/Tasks.tsx';
 import { TasksKeeperArea } from './screens/TasksKeeper.tsx';
@@ -73,27 +65,12 @@ export function usePaintedSeason(season: SeasonPayload | null): void {
   }, [season?.theme]);
 }
 
-type LegacyLocation = Pick<Location, 'pathname' | 'search' | 'hash'>;
-
 export { MOBILE_PINNED_HREFS };
-
-export function remembrallUsesAnki(path: string, me: Pick<Person, 'anki' | 'role' | 'remembrall'>): boolean {
-  if (switchedRemembrall(me)) return false;
-  return me.role !== 'guest' && me.anki !== undefined && (path === '/review' || path === '/remembrall' || path.startsWith('/remembrall/') || path.startsWith('/decks/'));
-}
-
-export function perchChannelsToMark(_data: PerchState | null): PerchChannel[] {
-  return [];
-}
 
 export function navHrefIsActive(href: string, path: string): boolean {
   return (
     href === path ||
     (href === '/family' && path.startsWith('/family/')) ||
-    (href === '/remembrall' &&
-      (path.startsWith('/decks/') ||
-        path.startsWith('/remembrall/') ||
-        path === '/illuminator')) ||
     (['/calendar', '/tasks', '/wall-settings'].includes(href) && path.startsWith(`${href}/`))
   );
 }
@@ -199,20 +176,6 @@ export function familyMoreDialogKey(
   }
 }
 
-/** Keep old bookmarks alive without treating similarly named paths as ours. */
-export function remembrallRedirect(location: LegacyLocation): string | null {
-  const { pathname, search, hash } = location;
-  if (pathname !== '/scriptorium' && !pathname.startsWith('/scriptorium/')) return null;
-  return `/remembrall${pathname.slice('/scriptorium'.length)}${search}${hash}`;
-}
-
-function routedPath(): string {
-  const { search, hash } = window.location;
-  const redirect = remembrallRedirect({ pathname: pathNow(), search, hash });
-  if (redirect) window.history.replaceState(window.history.state, '', placed(redirect));
-  return pathNow();
-}
-
 export function ImpersonationBanner({
   as,
   onExit,
@@ -222,7 +185,7 @@ export function ImpersonationBanner({
 }) {
   return (
     <div className="impersonation-banner" role="status">
-      You're seeing the Burrow as <b>{as.name}</b> ·{' '}
+      You're seeing the Hearth as <b>{as.name}</b> ·{' '}
       <button
         className="cta quiet"
         type="button"
@@ -250,7 +213,7 @@ export function HomeDoor({ path, land, children }: { path: string; land: () => v
 }
 
 export function App() {
-  const [path, setPath] = useState(routedPath);
+  const [path, setPath] = useState(pathNow);
   const [me, setMe] = useState<Person | null | undefined>(undefined);
   const [nav, setNav] = useState<NavItem[]>([]);
   const [branding, setBranding] = useState<HouseBranding | undefined>(undefined);
@@ -288,7 +251,7 @@ export function App() {
   useEffect(() => {
     const onPop = (event: PopStateEvent) => {
       if (ownReturn()) return;
-      popped(event, () => { setPath(routedPath()); setScreenGen((n) => n + 1); });
+      popped(event, () => { setPath(pathNow()); setScreenGen((n) => n + 1); });
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -310,9 +273,7 @@ export function App() {
     const refresh = () => { void loadSession(); };
     refresh();
     window.addEventListener('focus', refresh);
-    const inRemembrall = !switchedRemembrall(me) && (path === '/review' || path === '/remembrall' || path.startsWith('/remembrall/') || path.startsWith('/decks/'));
-    const timer = inRemembrall ? setInterval(refresh, 5000) : undefined;
-    return () => { sessionReader.invalidate(); clearInterval(timer); window.removeEventListener('focus', refresh); };
+    return () => { sessionReader.invalidate(); window.removeEventListener('focus', refresh); };
   }, [path, me?.id]);
 
   useEffect(() => {
@@ -320,21 +281,6 @@ export function App() {
     window.history.replaceState({}, '', placed('/'));
     restamp();
     setPath('/');
-  }, [me, path]);
-
-  useEffect(() => {
-    if (path !== '/illuminator' || !me || me.role === 'admin') return;
-    window.history.replaceState({}, '', placed('/'));
-    restamp();
-    setPath('/');
-  }, [me, path]);
-
-  useEffect(() => {
-    const to = me ? remembrallDoor(path, window.location.search, me)?.replace : null;
-    if (!to) return;
-    window.history.replaceState({}, '', placed(to));
-    restamp();
-    setPath(to);
   }, [me, path]);
 
   useEffect(() => {
@@ -407,22 +353,15 @@ export function App() {
     return <SignIn onDone={loadSession} />;
   }
 
-  const door = oldRemembrallPath(path) ? remembrallDoor(path, window.location.search, me) : null;
-
-  if (!door && path === '/review') return <Review onLeave={() => go('/')} />;
-
-  const deckSlug = path.startsWith('/decks/') ? path.slice('/decks/'.length) : null;
   const familySlug = path.startsWith('/family/') ? safeSegment(path.slice('/family/'.length)) : null;
 
   const active = (href: string) => navHrefIsActive(href, path);
   const wallSettings = wallSettingsPage(path, me.role);
   const visibleNav = nav;
-  const houseName = branding?.houseName ?? 'The Burrow';
+  const houseName = branding?.houseName ?? 'The Hearth';
   const { groups: navGroups, keeper: keeperNav } = groupNavigation(visibleNav);
 
-  const routed = (door ? (
-    <RemembrallRouter me={me} path={door.path} search={door.search} go={go} />
-  ) : null) ?? (
+  const routed = (
     path === '/family' ? (
       <Family me={me} go={go} seenAs={!!impersonating} />
     ) : familySlug ? (
@@ -451,21 +390,13 @@ export function App() {
       <CalendarKeeper />
     ) : path === '/calendar' ? (
       <Calendar me={me} go={go} />
-    ) : path === '/remembrall/stats' ? (
-      <Stats me={me} />
-    ) : deckSlug ? (
-      <DeckBrowser slug={deckSlug} me={me} go={go} />
-    ) : path === '/remembrall' ? (
-      <Shelf go={go} me={me} />
-    ) : path === '/illuminator' && me.role === 'admin' ? (
-      <Illuminator go={go} />
     ) : path === '/admin' && me.role === 'admin' ? (
-      <Admin remembrall={me.remembrall} />
+      <Admin />
     ) : null);
 
   const screen = routed ?? (
     <HomeDoor path={path} land={() => { window.history.replaceState({}, '', placed('/')); setPath('/'); }}>
-      <Home key={`${me.id}:${me.anki ?? 'off'}`} me={me} houseName={houseName} go={go} />
+      <Home key={me.id} me={me} houseName={houseName} go={go} />
     </HomeDoor>
   );
   const screenKey = `${me.id}|${impersonating?.real.id ?? '-'}|${impersonating?.as.id ?? '-'}|${me.role}|${screenGen}`;
@@ -479,7 +410,7 @@ export function App() {
       <div className="shell">
         <aside className="side desk-only">
           <p className="wordmark">
-            {houseName === 'The Burrow' ? <>The <span className="drop">Burrow</span></> : houseName}
+            {houseName === 'The Hearth' ? <>The <span className="drop">Hearth</span></> : houseName}
           </p>
           <nav aria-label={houseName} ref={sideDoors}>
             {navGroups.map((group) => (
@@ -532,7 +463,7 @@ export function App() {
         }}
       />
       <EarlierCopyLine />
-      {signOutFailed ? <p className="signout-failed" role="alert">The Burrow couldn't sign you out. You're still signed in.</p> : null}
+      {signOutFailed ? <p className="signout-failed" role="alert">The Hearth couldn't sign you out. You're still signed in.</p> : null}
     </div>
   );
 }
@@ -640,7 +571,7 @@ export function MobileNavigation({
 
   return (
     <>
-      <nav className="navbar family-mobile-nav touch-only" aria-label="The Burrow on this device">
+      <nav className="navbar family-mobile-nav touch-only" aria-label="The Hearth on this device">
         {model.pinned.map((item) => {
           const isActive = navHrefIsActive(item.href, path);
           return (
@@ -704,8 +635,8 @@ export function MobileNavigation({
             >
               <span aria-hidden="true" />
             </button>
-            <h2 id="family-more-title">All around The Burrow</h2>
-            <nav className="family-more-nav" aria-label="Every place in The Burrow">
+            <h2 id="family-more-title">All around The Hearth</h2>
+            <nav className="family-more-nav" aria-label="Every place in The Hearth">
               {[...sheet.groups, ...(sheet.keeper ? [{ id: 'keeper', title: 'Keeper', items: [sheet.keeper] }] : [])].map((group) => (
                 <div className="family-more-group" key={group.id}>
                   {group.title ? <p className="family-more-group-title">{group.title}</p> : null}

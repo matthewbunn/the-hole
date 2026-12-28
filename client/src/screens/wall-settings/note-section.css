@@ -1,4 +1,4 @@
-/* The parents' wall settings, the note (run ISA wall-kit F6, ISC-55).
+/* The Keeper's wall settings, the note (run ISA wall-kit F6, ISC-55).
    A phone page: cream cards, the --ink scale, tokens only, no text under 20 px. */
 .ws-note { display: flex; flex-direction: column; gap: 16px; padding: 8px 0 24px; }
 .ws-note-bar { display: flex; align-items: center; gap: 14px; }

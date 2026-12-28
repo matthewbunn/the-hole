@@ -51,9 +51,9 @@ function cookie(name: string): string {
 }
 
 function request(path: string, auth = cookie('Sam'), method = 'POST', body?: unknown) {
-  return app.fetch(new Request(`http://burrow.local/api/m/map${path}`, {
+  return app.fetch(new Request(`http://hearth.local/api/m/map${path}`, {
     method,
-    headers: { host: 'burrow.local', origin: 'http://burrow.local',
+    headers: { host: 'hearth.local', origin: 'http://hearth.local',
       ...(auth.startsWith('Bearer ') ? { authorization: auth } : { cookie: auth }),
       ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -80,7 +80,7 @@ function house(reply: (input: RequestInfo | URL, init?: RequestInit) => Promise<
   return { client, calls };
 }
 
-test('B1016-ISC-5 a parent calls exactly the configured dinner script through HA', async () => {
+test('B1016-ISC-5 a Keeper calls exactly the configured dinner script through HA', async () => {
   const fake = house();
   const response = await request('/dinner');
   expect(response.status).toBe(200);
@@ -130,7 +130,7 @@ function advance(ms: number) {
   setSystemTime(new Date(AT + ms));
 }
 
-test.each(['girl', 'guest', 'girl agent', 'parent write-only agent', 'parent keeper-only agent', 'unbound agent'])(
+test.each(['member', 'guest', 'member agent', 'Keeper write-only agent', 'Keeper keeper-only agent', 'unbound agent'])(
   'B1016-ISC-6 refuses %s without contacting HA', async who => {
     const fake = house();
     const guest = createUser(app.db, { name: 'Dinner fixture guest', username: 'dinner.fixture.guest',
@@ -139,17 +139,17 @@ test.each(['girl', 'guest', 'girl agent', 'parent write-only agent', 'parent kee
     const guestRaw = crypto.randomUUID();
     app.db.query('INSERT INTO sessions(id,user_id,created_at,expires_at) VALUES(?,?,?,?)')
       .run(sha256(guestRaw), guest.id, new Date(AT).toISOString(), '2099-01-01T00:00:00.000Z');
-    const auth = who === 'girl' ? cookie('Nora') : who === 'guest' ? `${COOKIE}=${guestRaw}`
-      : who === 'girl agent' ? agent('Nora', ['map:write']).auth
-      : who === 'parent write-only agent' ? agent('Sam', ['map:write']).auth
-      : who === 'parent keeper-only agent' ? agent('Sam', ['map:keeper']).auth
+    const auth = who === 'member' ? cookie('Nora') : who === 'guest' ? `${COOKIE}=${guestRaw}`
+      : who === 'member agent' ? agent('Nora', ['map:write']).auth
+      : who === 'Keeper write-only agent' ? agent('Sam', ['map:write']).auth
+      : who === 'Keeper keeper-only agent' ? agent('Sam', ['map:keeper']).auth
       : `Bearer ${mintToken(app.db, 'B1016 unbound dinner fixture', ['map:write']).token}`;
     expect((await request('/dinner', auth)).status).toBe(403);
     expect(fake.calls).toEqual([]);
   },
 );
 
-test('B1016-ISC-12 a parent-bound agent with both Map scopes calls dinner and the audit names the agent', async () => {
+test('B1016-ISC-12 a Keeper-bound agent with both Map scopes calls dinner and the audit names the agent', async () => {
   const fake = house();
   const bound = agent('Sam');
   expect((await request('/dinner', bound.auth)).status).toBe(200);
@@ -236,7 +236,7 @@ test.each(['timeout', '500', 'entity_cooldown', 'actor_budget'])(
   },
 );
 
-test('B1016-ISC-8/10 a repeat within 30 seconds is just called, across parents and agents, and every press is audited', async () => {
+test('B1016-ISC-8/10 a repeat within 30 seconds is just called, across Keepers and agents, and every press is audited', async () => {
   const fake = house();
   expect((await (await request('/dinner')).json()).result).toBe('called');
   advance(29_999);
@@ -317,17 +317,17 @@ test('B1016-ISC-12b a previously registered spell cannot become a dinner side do
   app.db.query("INSERT INTO map_spells(entity_id,display_name,glyph,sort,cast_by) VALUES(?,?,?,0,'all')")
     .run('script.dinner_call', 'B1016 legacy dinner fixture', '✦');
   process.env.BURROW_DINNER_SCRIPT = 'script.dinner_call';
-  const kid = cookie('Nora');
+  const member = cookie('Nora');
   for (const path of ['/state', '/controls', '/mapping']) {
-    const response = await request(path, path === '/mapping' ? cookie('Sam') : kid, 'GET');
+    const response = await request(path, path === '/mapping' ? cookie('Sam') : member, 'GET');
     expect(response.status).toBe(200);
     const payload = await response.json();
     expect(payload.spells.some((spell: { entity_id: string }) => spell.entity_id === 'script.dinner_call')).toBe(false);
     if (path === '/mapping') expect(payload.spellEntities.some((spell: { entity_id: string }) => spell.entity_id === 'script.dinner_call')).toBe(false);
   }
-  expect((await request('/spells/cast', kid, 'POST', { entity_id: 'script.dinner_call', verb: 'script.turn_on' })).status).toBe(403);
-  const panel = await app.fetch(new Request('http://burrow.local/api/panel/m/map/spells/cast', {
-    method: 'POST', headers: { host: 'burrow.local', origin: 'http://burrow.local', 'content-type': 'application/json' },
+  expect((await request('/spells/cast', member, 'POST', { entity_id: 'script.dinner_call', verb: 'script.turn_on' })).status).toBe(403);
+  const panel = await app.fetch(new Request('http://hearth.local/api/panel/m/map/spells/cast', {
+    method: 'POST', headers: { host: 'hearth.local', origin: 'http://hearth.local', 'content-type': 'application/json' },
     body: JSON.stringify({ entity_id: 'script.dinner_call', verb: 'script.turn_on' }),
   }));
   expect(panel.status).toBe(403);
@@ -347,7 +347,7 @@ test.each([['canonical while dormant', 'script.dinner_call', undefined],
 );
 
 test.each(['ready', 'unset', 'invalid', 'no house'])(
-  'B1016-ISC-7/11 the Map gives only parents an honest dinner control (%s)', async config => {
+  'B1016-ISC-7/11 the Map gives only Keepers an honest dinner control (%s)', async config => {
     if (config !== 'no house') house();
     if (config === 'unset') delete process.env.BURROW_DINNER_SCRIPT;
     if (config === 'invalid') process.env.BURROW_DINNER_SCRIPT = 'light.starter_kitchen';
@@ -380,7 +380,7 @@ test.each(['ready', 'unset', 'invalid', 'no house'])(
     const guestState = await guestView.json() as MapState;
     expect(JSON.stringify(guestState)).not.toContain('dinner');
     expect(renderToStaticMarkup(createElement(MapView, { state: guestState, problem: '' }))).not.toContain('Call dinner');
-    const panel = await app.fetch(new Request('http://burrow.local/api/panel', { headers: { host: 'burrow.local' } }));
+    const panel = await app.fetch(new Request('http://hearth.local/api/panel', { headers: { host: 'hearth.local' } }));
     expect(panel.status).toBe(200);
     expect(JSON.stringify((await panel.json()).blocks.map)).not.toContain('dinner');
   },

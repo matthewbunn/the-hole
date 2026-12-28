@@ -1,5 +1,5 @@
 /**
- * Rows that never scroll (run ISA burrow-wall-command-center, ISC-2): a list
+ * Rows that never scroll (run ISA wall-command-center, ISC-2): a list
  * drawn in a box of fixed height shows the whole rows that fit, and the rest
  * go to the next page, or are counted in words ("+12 more"). A row is never
  * cut in half and nothing waits behind a scrollbar.
@@ -166,7 +166,7 @@ export function fitPageWords(page: number, pages: number): string {
 
 /**
  * The words for rows a box could not show, to do and done told apart, so a
- * girl with three left never reads "+15 more" as fifteen more to do:
+ * person with three left never reads "+15 more" as fifteen more to do:
  * "+12 more to do", "+12 more to do · 3 done", "+15 done". Empty when every row shows.
  */
 export function moreWords(hiddenToDo: number, hiddenDone = 0): string {
@@ -299,7 +299,7 @@ function fits(box: Box): boolean {
  * heading again above them, and a heading is never left alone on a page
  * (pageBreaks). The items are measured with no part drawn, so an item
  * lands on the page it is on with its parts closed: a task opened to its
- * steps stays on the page the child opened it on, with its heading (ISC-195).
+ * steps stays on the page they opened it on, with its heading (ISC-195).
  * A page that does not fit with its parts drawn gives up its last items to
  * the next page until it fits, so the page shown always fits whole, the
  * headings of the first row moved on going with it, and a heading left last

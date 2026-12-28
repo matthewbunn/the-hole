@@ -35,7 +35,7 @@ export function pair(db: DB, wall = false): Pair | null {
   if (!object(config) || (wall && config.wall !== true)) return null;
   const names = config.people;
   if (!Array.isArray(names) || names.length !== 2 || names.some(n => typeof n !== 'string' || !n)) return null;
-  // guests: filtered by helper: the two parents only, by SQL role; the wall and the pair read them through namePeople
+  // guests: filtered by helper: the two Keepers only, by SQL role; the wall and the pair read them through namePeople
   const roster = db
     .query<Person, [string, string]>(`SELECT id, username, name, glyph, birthday FROM users
       WHERE role = 'admin' AND disabled_at IS NULL AND username IN (?, ?) ORDER BY username`)

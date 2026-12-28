@@ -38,11 +38,11 @@ test('real HTTP binary reader refuses short and over-length chunks, and preserve
 
 test('binary reader requires a finite whole byte cap and cancels an incomplete or abandoned stream', async () => {
   for (const bytes of [undefined, -1, 1.5, Infinity, NaN, Number.MAX_SAFE_INTEGER + 1]) {
-    await expect(binaryBody(new Request('http://burrow.local', { method: 'POST', body: 'x' }), { format: 'binary', bytes: bytes as number }))
+    await expect(binaryBody(new Request('http://hearth.local', { method: 'POST', body: 'x' }), { format: 'binary', bytes: bytes as number }))
       .rejects.toThrow(/byte/);
   }
   let cancelled = false;
-  const req = new Request('http://burrow.local', { method: 'POST', body: new ReadableStream({
+  const req = new Request('http://hearth.local', { method: 'POST', body: new ReadableStream({
     start(controller) { controller.enqueue(new Uint8Array([0xff])); },
     cancel() { cancelled = true; },
   }) });

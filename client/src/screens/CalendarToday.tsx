@@ -12,7 +12,7 @@ import '../calendar-today.css';
  *
  * The Calendar is a read-only mirror. Nothing here writes, and nothing here
  * invents: the pill's sentence and the work feed's label are composed by the
- * server and rendered verbatim, because the house calls Alex "Dad" and that
+ * server and rendered verbatim, because the house calls Alex "Alex" and that
  * naming is the server's job, not this file's.
  *
  * Ink: the house card paints cream, so everything inside it takes the
@@ -81,7 +81,7 @@ export function calendarFeedLabel(
 }
 
 /**
- * "Dad is busy until 3:00 PM" — the one line the house actually walks past and
+ * "Alex is busy until 3:00 PM" — the one line the house actually walks past and
  * reads. The sentence is the server's; this only decides how loud it is.
  */
 export function CalendarPillLine({

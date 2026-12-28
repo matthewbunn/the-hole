@@ -4,8 +4,8 @@
  *
  * Checks:
  *   1. data/family.json (and data/family.local.json when present) schema
- *      (non-empty houseName, dailyTitle, coinName, members array with unique
- *      usernames and valid roles/PINs, accepting admin/member and parent/child).
+ *      (non-empty houseName, dailyTitle, members array with unique
+ *      usernames and valid roles/PINs, admin, member or guest).
  *   2. Every room in ROOMS (server/modules/map/rooms.ts) has matching geometry
  *      in MAP_PLAN (server/modules/map/plan.ts) and an SVG file at
  *      client/public/map/plan/rooms/<id>.svg.
@@ -77,7 +77,7 @@ function validateSingleFamilyFile(familyPath: string, labelName: string): Verify
     return issues;
   }
 
-  for (const field of ['houseName', 'dailyTitle', 'coinName'] as const) {
+  for (const field of ['houseName', 'dailyTitle'] as const) {
     if (typeof data?.[field] !== 'string' || data[field].trim().length === 0) {
       issues.push({ check: 'family', message: `${labelName}: "${field}" must be a non-empty string` });
     }
@@ -106,7 +106,7 @@ function validateSingleFamilyFile(familyPath: string, labelName: string): Verify
     if (typeof member?.role !== 'string' || !VALID_ROLES.has(member.role)) {
       issues.push({
         check: 'family',
-        message: `${label}: invalid role "${String(member?.role)}" (expected admin, member, parent, child, or guest)`,
+        message: `${label}: invalid role "${String(member?.role)}" (expected admin, member, or guest)`,
       });
     } else {
       const mapped = normalizeFamilyRole(member.role);
@@ -232,13 +232,8 @@ export function verifyClientCss(extraCssFiles: string[] = [], rootDir = REPO_ROO
 
 export const FORBIDDEN_PRIVATE_PATHS = [
   'export',
-  'data/esv.json',
-  'data/narration',
-  'data/anki-export-2024-04-27.md',
-  'data/remembrall',
   'sidecar',
   'briefs',
-  'server/arcade.ts',
   'deploy',
 ] as const;
 
@@ -410,7 +405,7 @@ export function verifyAgentsDoc(
   if (/\bpanelRoutes\b/.test(content) || content.includes('module.export()')) {
     issues.push({
       check: 'agents',
-      message: 'AGENTS.md references non-existent BurrowModule property "panelRoutes" or "module.export()" (use "panelApi" and "exportContent")',
+      message: 'AGENTS.md references non-existent HearthModule property "panelRoutes" or "module.export()" (use "panelApi" and "exportContent")',
     });
   }
 
@@ -418,7 +413,7 @@ export function verifyAgentsDoc(
     if (!new RegExp(`\\b${requiredProp}\\b`).test(content)) {
       issues.push({
         check: 'agents',
-        message: `AGENTS.md must document BurrowModule property "${requiredProp}"`,
+        message: `AGENTS.md must document HearthModule property "${requiredProp}"`,
       });
     }
   }
@@ -428,7 +423,7 @@ export function verifyAgentsDoc(
     if (/\bpanelRoutes\b/.test(promptsContent) || promptsContent.includes('module.export()')) {
       issues.push({
         check: 'agents',
-        message: 'PROMPTS.md references non-existent BurrowModule property "panelRoutes" or "module.export()" (use "panelApi" and "exportContent")',
+        message: 'PROMPTS.md references non-existent HearthModule property "panelRoutes" or "module.export()" (use "panelApi" and "exportContent")',
       });
     }
   }

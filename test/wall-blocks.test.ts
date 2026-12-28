@@ -1,5 +1,5 @@
 /**
- * ISC-13 (run ISA burrow-wall-command-center): every block the wall shows today
+ * ISC-13 (run ISA wall-command-center): every block the wall shows today
  * is on the home board or one tap from it. The places live in the lanes'
  * contract (`WALL_BLOCK_PLACES`); the blocks come from the server's registry
  * (every module with a `panel`) and from the real GET /api/panel answer. A
@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createApp } from '../server/app.ts';
-import type { BurrowModule } from '../server/module.ts';
+import type { HearthModule } from '../server/module.ts';
 import { MODULES } from '../server/modules/index.ts';
 import { seedUsers } from '../server/seed.ts';
 import type { MapDevice, MapPanelBlock } from '../client/src/api.ts';
@@ -24,12 +24,12 @@ const VIEWS: readonly WallView[] = ['home', 'day', 'family', 'house'];
 const DOOR_IDS = WALL_DOCK.map((d) => d.id as string).filter((id) => id !== 'pat');
 
 /** Modules that put a block on the wall and have no place on it. */
-function unplaced(mods: readonly Pick<BurrowModule, 'id' | 'panel'>[], places: Record<string, readonly WallView[]>): string[] {
+function unplaced(mods: readonly Pick<HearthModule, 'id' | 'panel'>[], places: Record<string, readonly WallView[]>): string[] {
   return mods.filter((m) => typeof m.panel === 'function').map((m) => m.id).filter((id) => !(places[id]?.length));
 }
 
 let tmp: string;
-beforeAll(() => { tmp = mkdtempSync(join(tmpdir(), 'burrow-wall-blocks-')); });
+beforeAll(() => { tmp = mkdtempSync(join(tmpdir(), 'hearth-wall-blocks-')); });
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 describe('ISC-13 every wall block is on the home board or one tap away', () => {
@@ -40,10 +40,10 @@ describe('ISC-13 every wall block is on the home board or one tap away', () => {
   });
 
   test('reachable: a new module with a wall block and no place is caught', () => {
-    const future = { id: 'future-module', panel: () => ({}) } as Pick<BurrowModule, 'id' | 'panel'>;
+    const future = { id: 'future-module', panel: () => ({}) } as Pick<HearthModule, 'id' | 'panel'>;
     expect(unplaced([...MODULES, future], WALL_BLOCK_PLACES)).toEqual(['future-module']);
     // A module that stays off the wall needs no place.
-    const offWall = { id: 'quiet-module' } as Pick<BurrowModule, 'id' | 'panel'>;
+    const offWall = { id: 'quiet-module' } as Pick<HearthModule, 'id' | 'panel'>;
     expect(unplaced([...MODULES, offWall], WALL_BLOCK_PLACES)).toEqual([]);
   });
 
@@ -63,7 +63,7 @@ describe('ISC-13 every wall block is on the home board or one tap away', () => {
     const app = createApp(join(tmp, 'blocks.sqlite'));
     try {
       seedUsers(app.db);
-      const res = await app.fetch(new Request('http://burrow.local/api/panel', { headers: { host: 'burrow.local' } }));
+      const res = await app.fetch(new Request('http://hearth.local/api/panel', { headers: { host: 'hearth.local' } }));
       expect(res.status).toBe(200);
       const body = (await res.json()) as { blocks: Record<string, unknown> };
       const shown = Object.keys(body.blocks);

@@ -236,7 +236,7 @@ async function refresh(db: DB, h: Held): Promise<string> {
 /**
  * The wall's access token: the cached one, or a refresh with its grant check
  * and access proof. One refresh in flight is joined. A refused key stays
- * refused until a parent's check (`force`) or a new key.
+ * refused until a Keeper's check (`force`) or a new key.
  */
 export async function wallToken(db: DB, force = false): Promise<string> {
   wallDestination(db);

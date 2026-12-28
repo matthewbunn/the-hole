@@ -10,7 +10,7 @@ import {
 } from '../client/src/wall/home/music-live.ts';
 import type { WallMusic } from '../client/src/wall/home/useWallMusic.ts';
 
-// The kitchen wall's Music card, pass 2 (run ISA burrow-wall-command-center F5).
+// The kitchen wall's Music card, pass 2 (run ISA wall-command-center F5).
 
 const KITCHEN = 'media_player.starter_kitchen';
 const STUDY = 'media_player.starter_study';

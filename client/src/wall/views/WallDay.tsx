@@ -1,7 +1,6 @@
 /**
  * THE DAY (ISC-29, ISC-33): today's calendar with its who-is-home line, the
- * Pensieve's photos, Today's Bread, and the house list: groceries, the post,
- * copywork and the Christmas stickers. Each is the Burrow's existing wall
+ * Pensieve's photos, and the house list: groceries and the post. Each is the Hearth's existing wall
  * section, hosted in a pane that fits it to the screen (ISC-2). The wall's
  * calendar block holds today only, so today is what shows (ISA decision
  * 2026-11-21 15:30; the coming days are pass 2).
@@ -11,7 +10,7 @@ import { api, type GroceryPanelState, type OwleryPanelBlock } from '../../api.ts
 import { createAnswerOrder } from '../../answer-order.ts';
 import { CalendarPanelSection } from '../../screens/CalendarToday.tsx';
 import { PensieveWallSection, usePensieveTurn, wallSlides } from '../../screens/PensieveWall.tsx';
-import { BreadPanelSection, GroceryPanelSection, QuillPanelRows, runPanelGroceryAdd } from '../../screens/Panel.tsx';
+import { GroceryPanelSection, runPanelGroceryAdd } from '../../screens/Panel.tsx';
 import { FlyingOwl, LayeredLetter, postDay } from '../../screens/Owlery.tsx';
 import { patFeedWanted, type WallPanel } from '../contract.ts';
 import { todayCard, type TodayView } from '../home/today.ts';
@@ -213,13 +212,12 @@ export type WallGroceryRead = ReturnType<typeof useWallGroceries>;
 
 /**
  * THE DAY's house list as the pane's blocks (WallFit fits and pages each child
- * of its own): the groceries, the post, the Quill's assignments and, in the
- * season, the stickers.
+ * of its own): the groceries and the post.
  *
  * The groceries are always drawn, from whichever read has them: THE DAY's own
  * grocery read runs whether or not a panel has come, so the section says the
  * list, that it is looking, or that the read failed, and the pane is never
- * blank. The post and the Quill draw only what they hold, and each section
+ * blank. The post draws only what it holds, and each section
  * says its own "none" (the grocery list's "Nothing is needed right now."), so
  * the pane has no empty line of its own to say before anything was read.
  */
@@ -243,7 +241,6 @@ export function houseListBlocks({ panel, groceries, kiosk }: { panel: WallPanel;
         />
       ),
     <WallPost key="post" post={blocks.owlery} />,
-    <QuillPanelRows key="quill" assignments={blocks.copywork?.assignments ?? []} />,
   ];
 }
 
@@ -267,11 +264,6 @@ export function WallDay({ panel, onMemories }: { panel: WallPanel; onMemories?: 
           {blocks.pensieve ? <PensieveWallSection block={blocks.pensieve} index={turn} now={now} onOpen={onMemories} />
             // A block for today with no photos says so in its own words; a block the wall does not hold (withheld, not read yet) is not that.
             : <p className="wall-pane-empty">The Pensieve is not on the wall today.</p>}
-        </WallFit>
-        <WallFit className="wall-day-bread" label="Today's Bread">
-          {blocks.devotions ? <BreadPanelSection bread={blocks.devotions} />
-            // The house sends null when no plan is on the table; a block the wall does not hold at all (withheld, not read yet) is not that.
-            : <p className="wall-pane-empty">{blocks.devotions === null ? 'No reading plan is on the table today.' : "Today's Bread is not on the wall."}</p>}
         </WallFit>
       </div>
       <WallFit className="wall-day-list" label="The house list">

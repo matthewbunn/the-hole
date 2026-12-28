@@ -1,7 +1,7 @@
 import './notice.css';
 
 /**
- * The page notice (smooth pass): the words Tasks, Groceries, the Margins and Prayer show when a tick does
+ * The page notice (smooth pass): the words Tasks and Groceries show when a tick does
  * not save, or when the page's own read or action fails. notice.css floats it above the phone bar (the window's foot at
  * desk), so it is in view wherever the page is scrolled. This file keeps it off the row that was just tapped: when that
  * row sits where the notice would land, the notice goes to the top edge instead (`data-edge="top"`).
@@ -14,7 +14,7 @@ import './notice.css';
  *  many rows is never "the row". */
 export const ROW_REACH_PX = 168;
 
-/** The house's rows: a list item (a task, a grocery item) or an article (a Margins note, a prayer card). One taller
+/** The house's rows: a list item (a task, a grocery item) or an article. One taller
  *  than half the window is a whole list, not a row. */
 const ROW_ELEMENTS = 'li, article';
 

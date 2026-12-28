@@ -7,7 +7,7 @@ import { recentAudit } from '../server/audit.ts';
 import { sha256 } from '../server/lib/ids.ts';
 import { seedUsers, userId } from '../server/seed.ts';
 
-// The kitchen wall's music routes (run ISA burrow-wall-command-center F5, pass 2).
+// The kitchen wall's music routes (run ISA wall-command-center F5, pass 2).
 afterEach(() => configureHomeAssistant(null));
 
 const id22 = (n: number) => String(n).padStart(22, '0');
@@ -22,7 +22,7 @@ function musicApp() {
   const call = async (path: string, body?: unknown, who = 'nora', status = 200) => {
     const id = userId(who);
     if (!cookies.has(id)) { const token = `wall-music-fixture-${id}`; app.db.query('INSERT INTO sessions(id,user_id,created_at,expires_at) VALUES(?,?,?,?)').run(sha256(token), id, new Date().toISOString(), '2099-01-01T00:00:00Z'); cookies.set(id, `${COOKIE}=${token}`); }
-    const r = await app.fetch(new Request(`http://burrow.local/api/m/music${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { host: 'burrow.local', origin: 'http://burrow.local', cookie: cookies.get(id)!, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }));
+    const r = await app.fetch(new Request(`http://hearth.local/api/m/music${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { host: 'hearth.local', origin: 'http://hearth.local', cookie: cookies.get(id)!, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }));
     const value = await r.json() as any; expect(r.status, JSON.stringify(value)).toBe(status); return value;
   };
   return { app, call };
@@ -32,8 +32,8 @@ async function setup() {
   const f = houseFixture(); await f.client.start(); configureHomeAssistant(f.client);
   const m = musicApp();
   const wall = async (path: string, body?: unknown, status = 200) => {
-    const r = await m.app.fetch(new Request(`http://burrow.local/api/panel/m/music${path}`, {
-      method: body === undefined ? 'GET' : 'POST', headers: { host: 'burrow.local', 'content-type': 'application/json' },
+    const r = await m.app.fetch(new Request(`http://hearth.local/api/panel/m/music${path}`, {
+      method: body === undefined ? 'GET' : 'POST', headers: { host: 'hearth.local', 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     }));
     const value = await r.json() as any; expect(r.status, JSON.stringify(value)).toBe(status); return value;
@@ -60,9 +60,9 @@ test('state: every room with its state in words, unavailable ones not playable, 
     expect(state.rooms).toHaveLength(8);
     expect(state.lists.map((l: any) => l.id)).toEqual([playlist(1).id, album(2).id]);
     expect(state.lists[0]).toEqual({ id: playlist(1).id, type: 'playlist', title: 'Playlist 1', subtitle: 'Fixture' });
-    const kids_1 = state.rooms.find((r: any) => r.name === 'Kids Room 1');
-    expect(kids_1).toMatchObject({ state: 'Offline', playable: false });
-    expect(kids_1.reason).toBeTruthy();
+    const bedroom_2 = state.rooms.find((r: any) => r.name === 'Bedroom 2');
+    expect(bedroom_2).toMatchObject({ state: 'Offline', playable: false });
+    expect(bedroom_2.reason).toBeTruthy();
     expect(state.rooms.find((r: any) => r.name === 'Kitchen')).toMatchObject({ playable: true, state: 'Idle' });
     expect(JSON.stringify(state)).not.toContain('nora');
   } finally { s.done(); }

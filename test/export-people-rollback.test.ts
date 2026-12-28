@@ -19,7 +19,7 @@ afterEach(() => {
 
 test.each([null, 'ZZZ rollback fixture biography 29ac'])(
   'F1 new identity fields are invisible to the archived pre-deploy parser (blurb=%s)', (blurb) => {
-  const dir = mkdtempSync(join(tmpdir(), 'burrow-people-rollback-'));
+  const dir = mkdtempSync(join(tmpdir(), 'hearth-people-rollback-'));
   dirs.push(dir);
   const db = openDb(':memory:', allMigrations());
   dbs.push(db);

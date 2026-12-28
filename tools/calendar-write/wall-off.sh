@@ -2,7 +2,7 @@
 # Take the kitchen wall back to read-only (ISC-145,
 # calendar write plan v3 section 14). One command, no code change.
 #
-# Run on the Burrow host, as root:   sudo bash ~/burrow/tools/calendar-write/wall-off.sh
+# Run on the Hearth host, as root:   sudo bash ~/burrow/tools/calendar-write/wall-off.sh
 #
 # It removes the wall's key (`/etc/burrow/calendar-wall.env`) and its drop-in
 # (`calendar-wall.conf`), reloads systemd and restarts burrow, then checks that
@@ -10,7 +10,7 @@
 # calls Google to write; the family and work feeds keep reading with their own
 # keys, which this never touches. To also end the grant at Google: sign in as the
 # wall account, myaccount.google.com → Security → Your connections to third-party
-# apps → the Burrow → Remove access.
+# apps → the Hearth → Remove access.
 
 set -euo pipefail
 export LC_ALL=C

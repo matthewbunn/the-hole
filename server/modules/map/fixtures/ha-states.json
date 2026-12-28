@@ -286,7 +286,7 @@
     "entity_id": "light.kids_room_1_1",
     "state": "on",
     "attributes": {
-      "friendly_name": "Kids Room 1 Ceiling",
+      "friendly_name": "Bedroom 2 Ceiling",
       "brightness": 200,
       "supported_color_modes": [
         "brightness"
@@ -300,7 +300,7 @@
     "entity_id": "light.kids_room_1_2",
     "state": "off",
     "attributes": {
-      "friendly_name": "Kids Room 1 Nightlight",
+      "friendly_name": "Bedroom 2 Nightlight",
       "supported_color_modes": [
         "brightness"
       ]
@@ -313,7 +313,7 @@
     "entity_id": "light.kids_room_2_1",
     "state": "off",
     "attributes": {
-      "friendly_name": "Kids Room 2 Ceiling",
+      "friendly_name": "Bedroom 3 Ceiling",
       "supported_color_modes": [
         "brightness"
       ]
@@ -326,7 +326,7 @@
     "entity_id": "light.kids_room_2_2",
     "state": "off",
     "attributes": {
-      "friendly_name": "Kids Room 2 Desk Lamp",
+      "friendly_name": "Bedroom 3 Desk Lamp",
       "supported_color_modes": [
         "brightness"
       ]
@@ -378,7 +378,7 @@
     "entity_id": "light.playroom_ceiling",
     "state": "on",
     "attributes": {
-      "friendly_name": "Playroom Main Lights",
+      "friendly_name": "Den Main Lights",
       "brightness": 240,
       "supported_color_modes": [
         "brightness"
@@ -425,7 +425,7 @@
     "entity_id": "switch.playroom_fan",
     "state": "off",
     "attributes": {
-      "friendly_name": "Playroom Ceiling Fan"
+      "friendly_name": "Den Ceiling Fan"
     },
     "last_changed": "2026-11-01T12:00:00.000000+00:00",
     "last_reported": "2026-11-01T12:00:00.000000+00:00",
@@ -507,7 +507,7 @@
     "entity_id": "media_player.starter_playroom",
     "state": "idle",
     "attributes": {
-      "friendly_name": "Playroom",
+      "friendly_name": "Den",
       "device_class": "speaker",
       "volume_level": 0.32,
       "is_volume_muted": false,
@@ -524,7 +524,7 @@
     "entity_id": "media_player.starter_kids_2",
     "state": "idle",
     "attributes": {
-      "friendly_name": "Kids Room 2",
+      "friendly_name": "Bedroom 3",
       "device_class": "speaker",
       "volume_level": 0.25,
       "is_volume_muted": false,
@@ -541,7 +541,7 @@
     "entity_id": "media_player.starter_kids_1",
     "state": "idle",
     "attributes": {
-      "friendly_name": "Kids Room 1",
+      "friendly_name": "Bedroom 2",
       "device_class": "speaker",
       "volume_level": 0.25,
       "is_volume_muted": false,
@@ -658,7 +658,7 @@
     "entity_id": "camera.kids_room_1",
     "state": "idle",
     "attributes": {
-      "friendly_name": "Kids Room 1 Camera"
+      "friendly_name": "Bedroom 2 Camera"
     },
     "last_changed": "2026-11-01T12:00:00.000000+00:00",
     "last_reported": "2026-11-01T12:00:00.000000+00:00",
@@ -668,7 +668,7 @@
     "entity_id": "camera.playroom",
     "state": "idle",
     "attributes": {
-      "friendly_name": "Playroom Camera"
+      "friendly_name": "Den Camera"
     },
     "last_changed": "2026-11-01T12:00:00.000000+00:00",
     "last_reported": "2026-11-01T12:00:00.000000+00:00",
@@ -777,7 +777,7 @@
     "entity_id": "binary_sensor.playroom_motion",
     "state": "off",
     "attributes": {
-      "friendly_name": "Playroom Motion",
+      "friendly_name": "Den Motion",
       "device_class": "motion"
     },
     "last_changed": "2026-11-01T12:00:00.000000+00:00",
@@ -891,7 +891,7 @@
     "entity_id": "sensor.kids_room_1_temperature",
     "state": "70",
     "attributes": {
-      "friendly_name": "Kids Room 1 Temperature",
+      "friendly_name": "Bedroom 2 Temperature",
       "device_class": "temperature",
       "unit_of_measurement": "°F"
     },
@@ -903,7 +903,7 @@
     "entity_id": "sensor.kids_room_2_temperature",
     "state": "70",
     "attributes": {
-      "friendly_name": "Kids Room 2 Temperature",
+      "friendly_name": "Bedroom 3 Temperature",
       "device_class": "temperature",
       "unit_of_measurement": "°F"
     },
@@ -915,7 +915,7 @@
     "entity_id": "sensor.playroom_temperature",
     "state": "71",
     "attributes": {
-      "friendly_name": "Playroom Temperature",
+      "friendly_name": "Den Temperature",
       "device_class": "temperature",
       "unit_of_measurement": "°F"
     },

@@ -38,7 +38,7 @@ const INTEGRATION_KEYS = [
 ] as const;
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-demo-mode-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-demo-mode-'));
   savedEnv = INTEGRATION_KEYS.map((k) => [k, process.env[k]]);
   for (const k of INTEGRATION_KEYS) delete process.env[k];
   process.env.BURROW_DEMO_MODE = 'on';
@@ -66,16 +66,16 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
     seed(app.db);
     try {
       const res = await app.fetch(
-        new Request('http://burrow.local/api/panel', { headers: { host: 'burrow.local' } }),
+        new Request('http://hearth.local/api/panel', { headers: { host: 'hearth.local' } }),
       );
       expect(res.status).toBe(200);
       const body = (await res.json()) as {
-        branding: { houseName: string; dailyTitle: string; coinName: string };
+        branding: { houseName: string; dailyTitle: string;  };
         blocks: Record<string, any>;
       };
-      expect(body.branding.houseName).toBe('The Burrow');
+      expect(body.branding.houseName).toBe('The Hearth');
 
-      for (const id of ['scriptorium', 'owlery', 'grocery', 'calendar', 'pensieve', 'tasks', 'map']) {
+      for (const id of ['owlery', 'grocery', 'calendar', 'pensieve', 'tasks', 'map']) {
         expect(body.blocks).toHaveProperty(id);
         expect(body.blocks[id]).not.toBeNull();
       }
@@ -92,7 +92,7 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
       expect(body.blocks.tasks.lists.length).toBe(4);
 
       const musicRes = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/music/state', { headers: { host: 'burrow.local' } }),
+        new Request('http://hearth.local/api/panel/m/music/state', { headers: { host: 'hearth.local' } }),
       );
       expect(musicRes.status).toBe(200);
       const musicBody = (await musicRes.json()) as { connected: boolean; rooms: unknown[]; lists: unknown[] };
@@ -110,8 +110,8 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
     const cookie = sessionCookie(app, 'Alex');
     try {
       const todayRes = await app.fetch(
-        new Request('http://burrow.local/api/m/calendar/today', {
-          headers: { host: 'burrow.local', cookie },
+        new Request('http://hearth.local/api/m/calendar/today', {
+          headers: { host: 'hearth.local', cookie },
         }),
       );
       expect(todayRes.status).toBe(200);
@@ -120,8 +120,8 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
       expect(today.feeds.every((f) => f.state === 'connected')).toBe(true);
 
       const rangeRes = await app.fetch(
-        new Request(`http://burrow.local/api/m/calendar/events?from=${today.date}&to=${today.date}`, {
-          headers: { host: 'burrow.local', cookie },
+        new Request(`http://hearth.local/api/m/calendar/events?from=${today.date}&to=${today.date}`, {
+          headers: { host: 'hearth.local', cookie },
         }),
       );
       expect(rangeRes.status).toBe(200);
@@ -129,8 +129,8 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
       expect(range.events.length).toBeGreaterThanOrEqual(3);
 
       const weekRes = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/calendar/week', {
-          headers: { host: 'burrow.local' },
+        new Request('http://hearth.local/api/panel/m/calendar/week', {
+          headers: { host: 'hearth.local' },
         }),
       );
       expect(weekRes.status).toBe(200);
@@ -147,8 +147,8 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
     const cookie = sessionCookie(app, 'Alex');
     try {
       const todayRes = await app.fetch(
-        new Request('http://burrow.local/api/m/pensieve/today', {
-          headers: { host: 'burrow.local', cookie },
+        new Request('http://hearth.local/api/m/pensieve/today', {
+          headers: { host: 'hearth.local', cookie },
         }),
       );
       expect(todayRes.status).toBe(200);
@@ -158,8 +158,8 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
       expect(today.years.length).toBeGreaterThan(0);
 
       const memRes = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/pensieve/memories', {
-          headers: { host: 'burrow.local' },
+        new Request('http://hearth.local/api/panel/m/pensieve/memories', {
+          headers: { host: 'hearth.local' },
         }),
       );
       expect(memRes.status).toBe(200);
@@ -168,8 +168,8 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
       const firstId = mem.years[0]!.items[0]!.id;
 
       const assetRes = await app.fetch(
-        new Request(`http://burrow.local/api/panel/m/pensieve/asset/${firstId}/preview`, {
-          headers: { host: 'burrow.local' },
+        new Request(`http://hearth.local/api/panel/m/pensieve/asset/${firstId}/preview`, {
+          headers: { host: 'hearth.local' },
         }),
       );
       expect(assetRes.status).toBe(200);
@@ -186,8 +186,8 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
     const cookie = sessionCookie(app, 'Alex');
     try {
       const stateRes = await app.fetch(
-        new Request('http://burrow.local/api/m/map/state', {
-          headers: { host: 'burrow.local', cookie },
+        new Request('http://hearth.local/api/m/map/state', {
+          headers: { host: 'hearth.local', cookie },
         }),
       );
       expect(stateRes.status).toBe(200);
@@ -202,11 +202,11 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
 
       const light = state.devices.find((d) => d.kind === 'light')!;
       const toggleRes = await app.fetch(
-        new Request('http://burrow.local/api/m/map/toggle', {
+        new Request('http://hearth.local/api/m/map/toggle', {
           method: 'POST',
           headers: {
-            host: 'burrow.local',
-            origin: 'http://burrow.local',
+            host: 'hearth.local',
+            origin: 'http://hearth.local',
             cookie,
             'content-type': 'application/json',
           },
@@ -231,10 +231,10 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
         files.filter((f) => f.path !== 'manifest.json');
       const beforeExport = stripMeta(collectExport(app.db));
 
-      await app.fetch(new Request('http://burrow.local/api/panel', { headers: { host: 'burrow.local' } }));
-      await app.fetch(new Request('http://burrow.local/api/m/calendar/today', { headers: { host: 'burrow.local', cookie } }));
-      await app.fetch(new Request('http://burrow.local/api/m/pensieve/today', { headers: { host: 'burrow.local', cookie } }));
-      await app.fetch(new Request('http://burrow.local/api/m/map/state', { headers: { host: 'burrow.local', cookie } }));
+      await app.fetch(new Request('http://hearth.local/api/panel', { headers: { host: 'hearth.local' } }));
+      await app.fetch(new Request('http://hearth.local/api/m/calendar/today', { headers: { host: 'hearth.local', cookie } }));
+      await app.fetch(new Request('http://hearth.local/api/m/pensieve/today', { headers: { host: 'hearth.local', cookie } }));
+      await app.fetch(new Request('http://hearth.local/api/m/map/state', { headers: { host: 'hearth.local', cookie } }));
 
       for (const table of ['calendar_events', 'pensieve_cache', 'pensieve_sync', 'map_dog_sightings']) {
         const count = app.db.query<{ n: number }, []>(`SELECT COUNT(*) AS n FROM ${table}`).get()!.n;
@@ -263,7 +263,7 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
     expect(result.issued.length).toBe(6);
 
     const credsText = readFileSync(result.credentialsPath, 'utf8');
-    expect(credsText).toContain('The Burrow — first-run sign-ins');
+    expect(credsText).toContain('The Hearth — first-run sign-ins');
     expect(credsText).toContain('Wall PINs:');
     expect(credsText).toContain('1111');
   });
@@ -277,8 +277,8 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
     const cookie = sessionCookie(app, 'Alex');
     try {
       const mapRes = await app.fetch(
-        new Request('http://burrow.local/api/m/map/state', {
-          headers: { host: 'burrow.local', cookie },
+        new Request('http://hearth.local/api/m/map/state', {
+          headers: { host: 'hearth.local', cookie },
         }),
       );
       expect(mapRes.status).toBe(200);
@@ -286,8 +286,8 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
       expect(mapBody.devices).toEqual([]);
 
       const calRes = await app.fetch(
-        new Request('http://burrow.local/api/m/calendar/today', {
-          headers: { host: 'burrow.local', cookie },
+        new Request('http://hearth.local/api/m/calendar/today', {
+          headers: { host: 'hearth.local', cookie },
         }),
       );
       expect(calRes.status).toBe(200);
@@ -295,8 +295,8 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
       expect(calBody.events.length).toBeGreaterThan(0);
 
       const penRes = await app.fetch(
-        new Request('http://burrow.local/api/m/pensieve/today', {
-          headers: { host: 'burrow.local', cookie },
+        new Request('http://hearth.local/api/m/pensieve/today', {
+          headers: { host: 'hearth.local', cookie },
         }),
       );
       expect(penRes.status).toBe(200);
@@ -305,8 +305,8 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
 
       // Music demo remains independent of BURROW_HA_URL (ISC-47)
       const musicRes = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/music/state', {
-          headers: { host: 'burrow.local' },
+        new Request('http://hearth.local/api/panel/m/music/state', {
+          headers: { host: 'hearth.local' },
         }),
       );
       expect(musicRes.status).toBe(200);
@@ -314,10 +314,10 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
       expect(musicBody.connected).toBe(true);
       expect(musicBody.rooms.length).toBeGreaterThan(0);
 
-      // And Daily Burrow front page carries populated demo weather in zero-key pensieve demo mode (ISC-47)
+      // And Daily Hearth front page carries populated demo weather in zero-key pensieve demo mode (ISC-47)
       const panelRes = await app.fetch(
-        new Request('http://burrow.local/api/panel', {
-          headers: { host: 'burrow.local' },
+        new Request('http://hearth.local/api/panel', {
+          headers: { host: 'hearth.local' },
         }),
       );
       expect(panelRes.status).toBe(200);
@@ -341,7 +341,7 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
     seed(app.db);
     try {
       const res = await app.fetch(
-        new Request('http://burrow.local/api/panel', { headers: { host: 'burrow.local' } }),
+        new Request('http://hearth.local/api/panel', { headers: { host: 'hearth.local' } }),
       );
       expect(res.status).toBe(200);
       const body = (await res.json()) as { tz: string };
@@ -359,7 +359,7 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
     const savedPatUser = process.env.BURROW_PAT_USERNAME;
     try {
       const panelBeforeRes = await app.fetch(
-        new Request('http://burrow.local/api/panel', { headers: { host: 'burrow.local' } }),
+        new Request('http://hearth.local/api/panel', { headers: { host: 'hearth.local' } }),
       );
       expect(panelBeforeRes.status).toBe(200);
       const panelBefore = (await panelBeforeRes.json()) as {
@@ -369,11 +369,11 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
       expect(panelBefore.blocks.calendar.events.some((e) => e.id.startsWith('demo-'))).toBe(true);
 
       const setPinRes = await app.fetch(
-        new Request(`http://burrow.local/api/m/tasks/people/${userId('Alex')}/pin`, {
+        new Request(`http://hearth.local/api/m/tasks/people/${userId('Alex')}/pin`, {
           method: 'POST',
           headers: {
-            host: 'burrow.local',
-            origin: 'http://burrow.local',
+            host: 'hearth.local',
+            origin: 'http://hearth.local',
             cookie,
             'content-type': 'application/json',
           },
@@ -383,11 +383,11 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
       expect(setPinRes.status).toBe(200);
 
       const openWallRes = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/tasks/open', {
+        new Request('http://hearth.local/api/panel/m/tasks/open', {
           method: 'POST',
           headers: {
-            host: 'burrow.local',
-            origin: 'http://burrow.local',
+            host: 'hearth.local',
+            origin: 'http://hearth.local',
             'content-type': 'application/json',
           },
           body: JSON.stringify({ user_id: userId('Alex'), pin: '9999' }),
@@ -400,11 +400,11 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
       const wallSession = openedWall.wall_session!;
 
       const createRes = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/calendar/wall/events', {
+        new Request('http://hearth.local/api/panel/m/calendar/wall/events', {
           method: 'POST',
           headers: {
-            host: 'burrow.local',
-            origin: 'http://burrow.local',
+            host: 'hearth.local',
+            origin: 'http://hearth.local',
             'x-burrow-wall-session': wallSession,
             'content-type': 'application/json',
           },
@@ -429,7 +429,7 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
       expect(storedCount).toBe(1);
 
       const panelAfterRes = await app.fetch(
-        new Request('http://burrow.local/api/panel', { headers: { host: 'burrow.local' } }),
+        new Request('http://hearth.local/api/panel', { headers: { host: 'hearth.local' } }),
       );
       expect(panelAfterRes.status).toBe(200);
       const panelAfter = (await panelAfterRes.json()) as {
@@ -455,11 +455,11 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
       process.env.BURROW_PAT_TOKEN_ID = patToken.id;
 
       const patOnWallAdd = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/calendar/wall/events', {
+        new Request('http://hearth.local/api/panel/m/calendar/wall/events', {
           method: 'POST',
           headers: {
-            host: 'burrow.local',
-            origin: 'http://burrow.local',
+            host: 'hearth.local',
+            origin: 'http://hearth.local',
             authorization: `Bearer ${patToken.token}`,
             'content-type': 'application/json',
           },
@@ -477,11 +477,11 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
       expect(patOnWallAdd.status).toBe(403);
 
       const patVoiceRes = await app.fetch(
-        new Request('http://burrow.local/api/m/calendar/events/voice', {
+        new Request('http://hearth.local/api/m/calendar/events/voice', {
           method: 'POST',
           headers: {
-            host: 'burrow.local',
-            origin: 'http://burrow.local',
+            host: 'hearth.local',
+            origin: 'http://hearth.local',
             authorization: `Bearer ${patToken.token}`,
             'content-type': 'application/json',
           },
@@ -500,7 +500,7 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
       expect(patCreated.state).toBe('saved');
 
       const panelFinalRes = await app.fetch(
-        new Request('http://burrow.local/api/panel', { headers: { host: 'burrow.local' } }),
+        new Request('http://hearth.local/api/panel', { headers: { host: 'hearth.local' } }),
       );
       expect(panelFinalRes.status).toBe(200);
       const panelFinal = (await panelFinalRes.json()) as {
@@ -525,11 +525,11 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
     seed(app.db);
     try {
       const startRes = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/map/timer-start', {
+        new Request('http://hearth.local/api/panel/m/map/timer-start', {
           method: 'POST',
           headers: {
-            host: 'burrow.local',
-            origin: 'http://burrow.local',
+            host: 'hearth.local',
+            origin: 'http://hearth.local',
             'content-type': 'application/json',
           },
           body: JSON.stringify({ id: 'standalone_timer_start_01', seconds: 300, name: 'dinner' }),
@@ -542,11 +542,11 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
       expect([...standaloneTimers.values()][0]).toMatchObject({ name: 'dinner', seconds: 300 });
 
       const cancelRes = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/map/timer-cancel', {
+        new Request('http://hearth.local/api/panel/m/map/timer-cancel', {
           method: 'POST',
           headers: {
-            host: 'burrow.local',
-            origin: 'http://burrow.local',
+            host: 'hearth.local',
+            origin: 'http://hearth.local',
             'content-type': 'application/json',
           },
           body: JSON.stringify({ id: 'standalone_timer_cancel_01', seconds: 300, name: 'dinner' }),
@@ -583,8 +583,8 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
       expect(isMusicDemo()).toBe(true);
 
       const musicRes = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/music/state', {
-          headers: { host: 'burrow.local' },
+        new Request('http://hearth.local/api/panel/m/music/state', {
+          headers: { host: 'hearth.local' },
         }),
       );
       expect(musicRes.status).toBe(200);

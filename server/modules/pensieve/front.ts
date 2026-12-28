@@ -1,9 +1,9 @@
 /**
- * THE DAILY BURROW'S SETTINGS: lane F's file (F5, ISC-49, ISC-113, ISC-154).
+ * THE DAILY HEARTH'S SETTINGS: lane F's file (F5, ISC-49, ISC-113, ISC-154).
  *
  * The front page takes the kitchen wall after five quiet minutes, but never in
  * the night hours (ISC-49): from `rest_from` until `wake_at`, house time, each
- * night. A parent sets the two times on a signed-in phone (the parents' wall
+ * night. A Keeper sets the two times on a signed-in phone (the Keepers' wall
  * settings, "Night hours"); until one does, they are 9 PM to 6 AM. They are
  * stored as one row (`pensieve_front`, migration `pensieve/003_front.sql`),
  * exported as `pensieve/front.json` with the setter by username, and read back
@@ -30,7 +30,7 @@ import { inNets } from '../../lib/nets.ts';
 import { exactKeys, fileText, jsonRows, validIso } from '../../lib/restore.ts';
 import type { TextNormalization } from '../../lib/text.ts';
 import type { ExportFile, RestorePeople, Route, ViewCtx } from '../../module.ts';
-import { requireParent } from './mapping.ts';
+import { requireKeeper } from './mapping.ts';
 import * as motion from './motion.ts';
 import { isPensieveDemo } from '../../demo/index.ts';
 
@@ -48,7 +48,7 @@ export const FILES: readonly string[] = [FILE];
 /** The night hours nobody has set yet: 9 PM to 6 AM (ISC-49). */
 export const REST_DEFAULT = { from: '21:00', to: '06:00' } as const;
 
-/** Demo weather summary on The Daily Burrow front page. */
+/** Demo weather summary on The Daily Hearth front page. */
 export type FrontWeather = { temp: number; summary: string; high: number; low: number };
 
 /** The front page's settings as the wall reads them: shaped like `PensieveFront` in `client/src/api.ts`. */
@@ -79,7 +79,7 @@ function frontRow(db: DB): FrontRow | null {
   return db.query<FrontRow, []>('SELECT rest_from, wake_at, set_by, set_at FROM pensieve_front WHERE id = 1').get() ?? null;
 }
 
-/** The night hours the wall keeps now: the parent's, or the default until one sets them. */
+/** The night hours the wall keeps now: the Keeper's, or the default until one sets them. */
 export function restOf(db: DB): { from: string; to: string } {
   const row = frontRow(db);
   return row ? { from: row.rest_from, to: row.wake_at } : { ...REST_DEFAULT };
@@ -106,27 +106,27 @@ export function panelFront(ctx: ViewCtx): FrontView | undefined {
   return { rest: restOf(ctx.db), live: [] };
 }
 
-/** The parents' page: the two times, and whether a parent has set them. */
+/** The Keeper's page: the two times, and whether a Keeper has set them. */
 function frontPage(db: DB) {
   return { rest: restOf(db), set: frontRow(db) !== null };
 }
 export type FrontPage = ReturnType<typeof frontPage>;
 
-/** The night hours, on a parent's phone (ISC-49). A parent's own agent reaches them through pensieve:keeper. */
+/** The night hours, on a Keeper's phone (ISC-49). A Keeper's own agent reaches them through pensieve:keeper. */
 export const ROUTES: Route[] = [
   { method: 'GET', path: '/front', scope: 'pensieve:read', admin: true, handler: ctx => {
-    requireParent(ctx);
+    requireKeeper(ctx);
     return frontPage(ctx.db);
   } },
   { method: 'PUT', path: '/front', scope: 'pensieve:write', admin: true, handler: async ctx => {
-    const parent = requireParent(ctx);
+    const parent = requireKeeper(ctx);
     const body = await ctx.body<unknown>();
     const sent = body as Record<string, unknown>;
     if (!body || typeof body !== 'object' || Array.isArray(body) || !(exactKeys(sent, ['from', 'to']) || exactKeys(sent, ['from']) || exactKeys(sent, ['to']))) {
       throw badRequest('Send { from, to }, or only the one you changed: when the wall rests and when it wakes, HH:MM.');
     }
     ctx.db.transaction(() => {
-      // An end not sent stays as the house has it, so two parents moving different ends never undo each other.
+      // An end not sent stays as the house has it, so two Keepers moving different ends never undo each other.
       const held = restOf(ctx.db);
       const rest = restHours('from' in sent ? sent.from : held.from, 'to' in sent ? sent.to : held.to);
       ctx.db.query(
@@ -145,10 +145,10 @@ export const ROUTES: Route[] = [
 
 const KEYS = ['from', 'to', 'set_by', 'set_at'];
 
-/** `pensieve/front.json`: the night hours a parent set, with who and when. No file until one does. */
+/** `pensieve/front.json`: the night hours a Keeper set, with who and when. No file until one does. */
 export function exportFront(db: DB, _text?: TextNormalization): ExportFile[] {
   const row = db.query<FrontRow & { who: string }, []>(
-    // guests: export/restore/migration: the setter is a parent, named by username
+    // guests: export/restore/migration: the setter is a Keeper, named by username
     `SELECT f.rest_from, f.wake_at, f.set_by, f.set_at, COALESCE(u.username, u.name) AS who
        FROM pensieve_front f JOIN users u ON u.id = f.set_by WHERE f.id = 1`,
   ).get();
@@ -170,11 +170,11 @@ export function restoreFront(db: DB, files: readonly ExportFile[], people: Resto
   try {
     rest = restHours(row.from, row.to);
   } catch {
-    throw new Error(`${where} has night hours a parent could not have set`);
+    throw new Error(`${where} has night hours a Keeper could not have set`);
   }
-  // The setter was a parent when they set them; a later change to their role leaves the row as written.
+  // The setter was a Keeper when they set them; a later change to their role leaves the row as written.
   const setBy = people.byUsername(row.set_by) ?? people.byName(row.set_by) ?? undefined;
-  if (!setBy) throw new Error(`${where} names no parent`);
+  if (!setBy) throw new Error(`${where} names no Keeper`);
   db.query('INSERT INTO pensieve_front (id, rest_from, wake_at, set_by, set_at) VALUES (1, ?, ?, ?, ?)')
     .run(rest.from, rest.to, setBy, row.set_at as string);
 }

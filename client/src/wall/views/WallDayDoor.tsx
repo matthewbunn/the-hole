@@ -1,11 +1,11 @@
 /**
- * THE DAY's two pages (run ISA burrow-wall-command-center, ISC-33, ISC-102):
+ * THE DAY's two pages (run ISA wall-command-center, ISC-33, ISC-102):
  * Month, the whole month at once, which is where a tap on THE DAY lands (Alex,
  * 2026-11-21: "Yes, opens on Month (Recommended)"), and Today, the page built
  * first, one tap away in the bar. Both stay mounted and the other is hidden,
  * as FAMILY's pages are, so switching is instant and Today's panes keep their
  * fit. The door is remounted each time it opens, so it always opens on Month
- * at this month; the shell's idle return and Zone Mode's hold work on it as on
+ * at this month; the shell's idle return works on it as on
  * every door, because it lives inside the `day` view.
  */
 import { useEffect, useState } from 'react';

@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   api,
-  formatStudiedToday,
   type ActivityPerson,
   type FamilyPerson,
   type Letter,
   type OutboxLetter,
   type Owl,
   type Person,
-  type Progress,
 } from '../api.ts';
 import { Masthead } from '../ui.tsx';
 import { back } from '../navigation.ts';
@@ -42,8 +40,6 @@ export function lettersBetween(
 
 type ProfileData = {
   person: FamilyPerson;
-  people: FamilyPerson[];
-  progress: Progress | null;
   owl: Owl | null;
   letters: ProfileLetter[];
   activity: ActivityPerson | null;
@@ -91,9 +87,8 @@ export function Profile({
                   overview.people.find((row) => row.user_id === person.id) ?? null,
               )
             : api.myActivity();
-        const [progress, owlResult, chestResult, outboxResult, activity] =
+        const [owlResult, chestResult, outboxResult, activity] =
           await Promise.all([
-            api.progress(),
             api.owls(),
             person.id === me.id ? Promise.resolve({ letters: [] as Letter[] }) : api.chest(person.id),
             person.id === me.id
@@ -104,8 +99,6 @@ export function Profile({
         if (!current) return;
         setData({
           person,
-          people,
-          progress: progress.find((row) => row.id === person.id) ?? null,
           owl: owlResult.owls.find((owl) => owl.user_id === person.id) ?? null,
           letters: lettersBetween(me.id, person.id, chestResult.letters, outboxResult.letters),
           activity,
@@ -134,7 +127,7 @@ export function Profile({
         <div className="fc-ground-actions">
           <button className="fc-back" type="button" onClick={() => back('/family', go)}>← back to the family</button>
         </div>
-        <p className="fc-ground-note">Nobody by that name lives in The Burrow.</p>
+        <p className="fc-ground-note">Nobody by that name lives here.</p>
       </main>
     );
   }
@@ -149,14 +142,14 @@ export function Profile({
     );
   }
 
-  const { person, people, progress, owl, letters, activity } = data;
+  const { person, owl, letters, activity } = data;
 
   return (
     <main className="touch fc-profile" aria-label={`${person.name}'s family card`}>
       <h1 className="pvisually-hidden" ref={headingRef} tabIndex={-1}>
         {person.name}'s family profile
       </h1>
-      <Masthead title={person.name} sub={familyLine(person, people)} />
+      <Masthead title={person.name} sub={familyLine(person)} />
       <div className="fc-ground-actions">
         <button className="fc-back" type="button" onClick={() => back('/family', go)}>← back to the family</button>
       </div>
@@ -170,18 +163,6 @@ export function Profile({
             <div><dt>Joined</dt><dd>{formatJoined(person.created_at)}</dd></div>
           </dl>
           {owl ? <p className="fc-owl-line">Their owl is {owl.name}</p> : null}
-        </section>
-
-        <section className="card fc-profile-card" aria-labelledby="fc-memory">
-          <h2 id="fc-memory">Memorisation</h2>
-          <dl className="fc-facts">
-            <div><dt>Verses known</dt><dd>{progress?.mastered ?? '—'}</dd></div>
-            <div><dt>Due today</dt><dd>{progress?.due ?? '—'}</dd></div>
-            <div>
-              <dt>Studied today</dt>
-              <dd>{progress ? formatStudiedToday(progress.studied_today).replace(' · ', ' reviews · ') : '—'}</dd>
-            </div>
-          </dl>
         </section>
 
         {activity ? <ProfileActivity activity={activity} /> : null}
@@ -258,10 +239,9 @@ export function ProfileActivity({ activity }: { activity: ActivityPerson }) {
   const week = activity.weeks.at(-1);
   const lines = week
     ? [
-        week.reviews ? `${week.reviews} memory ${week.reviews === 1 ? 'card' : 'cards'} this week` : null,
         week.letters ? `${week.letters} ${week.letters === 1 ? 'letter' : 'letters'} sent this week` : null,
         week.map ? `${week.map} Map ${week.map === 1 ? 'change' : 'changes'} this week` : null,
-        week.other ? `${week.other} other Burrow ${week.other === 1 ? 'change' : 'changes'} this week` : null,
+        week.other ? `${week.other} other ${week.other === 1 ? 'change' : 'changes'} this week` : null,
       ].filter((line): line is string => line !== null)
     : [];
 

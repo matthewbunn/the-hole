@@ -1,7 +1,7 @@
 // Child-process runner for test/smooth-page-change.test.ts (CONTRACT.md §9; ISC-50, ISC-55, ISC-57).
 // The kept store is replaced with a controllable one and the page region runs with Alex's pick switched on, so the
 // entry is driven through the cases §9.1 and §9.3 name: when it goes on, when it comes off, and the still pages (a
-// typing run, a Zone countdown) on the page left as well as the page entered. Each scenario prints one JSON line.
+// still page) on the page left as well as the page entered. Each scenario prints one JSON line.
 // Run: bun test/fixtures/smooth-page-change-run.ts <scenario>
 import { mock } from 'bun:test';
 
@@ -136,11 +136,11 @@ if (scenario === 'plays') {
   page.path = '/tasks';
   commit();
   const on = entry();
-  animationEnd({ id: 'a card inside the page' }, 'burrow-page-fade-forward');
+  animationEnd({ id: 'a card inside the page' }, 'hearth-page-fade-forward');
   const afterInnerEnd = entry();
-  animationEnd(firstChild, 'burrow-enter-fade');
+  animationEnd(firstChild, 'hearth-enter-fade');
   const afterOtherName = entry();
-  animationEnd(firstChild, 'burrow-page-fade-forward');
+  animationEnd(firstChild, 'hearth-page-fade-forward');
   const afterEnd = entry();
   page.path = '/owlery';
   commit();
@@ -148,8 +148,8 @@ if (scenario === 'plays') {
   while (entry() !== null && Date.now() - started < 1000) await wait(5);
   result = { on, afterInnerEnd, afterOtherName, afterEnd, fallbackMs: Date.now() - started, listenersLeft: animationListeners.size };
 } else if (scenario === 'still') {
-  // A typing run starts on the page showing: the root gains [data-no-page-motion].
-  page.path = '/typing';
+  // The page showing turns still: the root gains [data-no-page-motion].
+  page.path = '/map';
   commit();
   page.still = true;
   observe();
@@ -166,7 +166,7 @@ if (scenario === 'plays') {
   const nextDoor = entry();
 
   // A run that ended (logged) before she left: the entry plays.
-  page.path = '/typing';
+  page.path = '/map';
   commit();
   page.still = true;
   observe();
@@ -231,8 +231,8 @@ if (scenario === 'plays') {
 } else if (scenario === 'excluded') {
   // Alex's pick, Fade in, through the real exclusions (ISC-57), leaving and entering.
   const cases: Record<string, string | null> = {};
-  for (const [from, to] of [['/', '/owlery'], ['/', '/review'], ['/review', '/'], ['/', '/prayer/today'], ['/prayer/today', '/prayer'],
-    ['/', '/videos'], ['/videos', '/'], ['/', '/videos/shelf'], ['/', '/panel'], ['/panel/tasks', '/panel'], ['/typing', '/tasks']] as const) {
+  for (const [from, to] of [['/', '/owlery'], ['/', '/tasks/list'], ['/tasks/list', '/grocery'],
+    ['/', '/pensieve'], ['/pensieve', '/'], ['/', '/pensieve/shelf'], ['/', '/panel'], ['/panel/tasks', '/panel'], ['/map', '/tasks']] as const) {
     page.path = from;
     commit();
     page.path = to;

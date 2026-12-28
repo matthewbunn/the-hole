@@ -33,11 +33,10 @@ describe('ISC-18 the desk sidebar, grouped', () => {
   });
   test('Today on top, then the family groups in order, Keeper apart for admins', () => {
     const { groups, keeper } = groupNavigation(ADMIN_NAV);
-    expect(groups.map((group) => group.title)).toEqual([null, 'Scripture & memory', 'The house', 'Together']);
+    expect(groups.map((group) => group.title)).toEqual([null, 'The house', 'Together']);
     expect(groups[0]!.items.map(navLabel)).toEqual(['Today']);
-    expect(groups[1]!.items.map(({ href }) => href)).toEqual(['/remembrall']);
-    expect(groups[2]!.items.map(({ href }) => href)).toEqual(['/calendar', '/map', '/music', '/tasks', '/grocery', '/wall-settings']);
-    expect(groups[3]!.items.map(({ href }) => href)).toEqual(['/owlery', '/pensieve', '/family']);
+    expect(groups[1]!.items.map(({ href }) => href)).toEqual(['/calendar', '/map', '/music', '/tasks', '/grocery', '/wall-settings']);
+    expect(groups[2]!.items.map(({ href }) => href)).toEqual(['/owlery', '/pensieve', '/family']);
     expect(keeper?.href).toBe(KEEPER_HREF);
     expect(groups.flatMap((group) => group.items).some(({ href }) => href === KEEPER_HREF)).toBe(false);
   });
@@ -45,7 +44,7 @@ describe('ISC-18 the desk sidebar, grouped', () => {
   test('a member gets the same groups and no Keeper door at all', () => {
     const { groups, keeper } = groupNavigation(MEMBER_NAV);
     expect(keeper).toBeNull();
-    expect(groups.map((group) => group.title)).toEqual([null, 'Scripture & memory', 'The house', 'Together']);
+    expect(groups.map((group) => group.title)).toEqual([null, 'The house', 'Together']);
     expect(MEMBER_NAV.some(({ href }) => href === '/wall-settings')).toBe(false);
     expect(navIcon('/wall-settings')).toBe('tv');
     expect(navHrefIsActive('/wall-settings', '/wall-settings')).toBe(true);
@@ -63,7 +62,7 @@ describe('ISC-18 the desk sidebar, grouped', () => {
       .map((group) => renderToStaticMarkup(createElement(SideGroup, { group, active: (href: string) => href === '/', go: () => undefined })))
       .join('');
     expect(html.length).toBeGreaterThan(0);
-    for (const title of ['Scripture &amp; memory', 'The house', 'Together']) {
+    for (const title of ['The house', 'Together']) {
       expect(html).toContain(`<p class="navgroup-title" aria-hidden="true">${title}</p>`);
     }
     const doors = groups.flatMap((group) => group.items);
@@ -81,46 +80,39 @@ describe('ISC-18 the desk sidebar, grouped', () => {
 });
 
 describe('ISC-19 the phone bar: five slots, short words, the same for everyone', () => {
-  test('Today, Anki, Tasks, Letters and More', () => {
-    expect([...MOBILE_PINNED_HREFS]).toEqual(['/', '/remembrall', '/tasks', '/owlery']);
-    expect(MOBILE_PINNED_HREFS.map((href) => BAR_LABELS[href])).toEqual(['Today', 'Anki', 'Tasks', 'Letters']);
+  test('Today, Calendar, Tasks, Letters and More', () => {
+    expect([...MOBILE_PINNED_HREFS]).toEqual(['/', '/calendar', '/tasks', '/owlery']);
+    expect(MOBILE_PINNED_HREFS.map((href) => BAR_LABELS[href])).toEqual(['Today', 'Calendar', 'Tasks', 'Letters']);
     const html = renderToStaticMarkup(createElement(MobileNavigation, {
       nav: MEMBER_NAV, path: '/', open: false, onOpenChange: () => undefined, onNavigate: () => undefined,
     }));
     expect(html.match(/class="family-mobile-nav-item/g)).toHaveLength(5);
-    expect([...html.matchAll(/<span class="nm">([^<]*)<\/span>/g)].map((m) => m[1])).toEqual(['Today', 'Anki', 'Tasks', 'Letters', 'More']);
+    expect([...html.matchAll(/<span class="nm">([^<]*)<\/span>/g)].map((m) => m[1])).toEqual(['Today', 'Calendar', 'Tasks', 'Letters', 'More']);
     expect(html).toContain('href="/" class="family-mobile-nav-item on" aria-current="page"');
     expect(html).not.toMatch(EMOJI);
   });
 
-  test('the retired School-student swap is gone: App passes no school flag to the bar', () => {
-    const app = source('client/src/App.tsx');
-    expect(app).not.toContain('pinnedHrefsFor');
-    expect(app).not.toContain('isSchoolStudent={');
-    expect(mobileNavigationModel(ADMIN_NAV).pinned.map(({ href }) => href)).toEqual([...MOBILE_PINNED_HREFS]);
-  });
-
   test('no label can be cut short at 320px: a static bound, checked again on real glass (ISC-24)', () => {
     const css = source('client/src/family-shell.css');
-    const nm = css.match(/\.family-mobile-nav \.nm\s*\{([^}]*)\}/)?.[1] ?? '';
     const item = css.match(/\.family-mobile-nav \.family-mobile-nav-item\s*\{([^}]*)\}/)?.[1] ?? '';
+    const narrow = css.match(/@media \(max-width: 340px\) \{\s*\.family-mobile-nav \.nm \{([^}]*)\}/)?.[1] ?? '';
     const bar = css.match(/\.family-mobile-nav\s*\{([^}]*)\}/)?.[1] ?? '';
-    const fontPx = Number(nm.match(/font-size:\s*([\d.]+)px/)?.[1]);
-    const trackEm = Number(nm.match(/letter-spacing:\s*([\d.]+)em/)?.[1]);
+    const fontPx = Number(narrow.match(/font-size:\s*([\d.]+)px/)?.[1]);
+    const trackEm = Number(narrow.match(/letter-spacing:\s*([\d.]+)(?:em|;)/)?.[1]);
     const barPadX = Number(bar.match(/padding:\s*[\d.]+px\s+([\d.]+)px/)?.[1]);
     const itemPadX = Number(item.match(/padding:\s*[\d.]+px\s+([\d.]+)px/)?.[1]);
     expect([fontPx, trackEm, barPadX, itemPadX].every(Number.isFinite)).toBe(true);
     const column = (320 - 2 * barPadX) / 5 - 2 * itemPadX;
     const widest = Math.max(...[...Object.values(BAR_LABELS), 'More'].map((label) => label.length));
-    expect(widest).toBeLessThanOrEqual(7);
-    const sevenCaps = 'LETTERS'.split('').reduce((sum, ch) => sum + (ch === 'W' || ch === 'M' ? 0.9 : 0.72) * fontPx + trackEm * fontPx, 0);
-    expect(sevenCaps).toBeLessThan(column);
+    expect(widest).toBeLessThanOrEqual(8);
+    const widestCaps = 'CALENDAR'.split('').reduce((sum, ch) => sum + (ch === 'W' || ch === 'M' ? 0.9 : 0.72) * fontPx + trackEm * fontPx, 0);
+    expect(widestCaps).toBeLessThan(column);
   });
 });
 
 describe('ISC-20 every module in the registry keeps a door', () => {
   test('every registry module hangs in the sidebar groups, and in the More sheet', () => {
-    expect(MODULES.length).toBe(8);
+    expect(MODULES.length).toBe(7);
     const desk = groupNavigation(ADMIN_NAV);
     const deskHrefs = new Set([...desk.groups.flatMap((group) => group.items), ...(desk.keeper ? [desk.keeper] : [])].map(({ href }) => href));
     const sheet = renderToStaticMarkup(createElement(MobileNavigation, {

@@ -34,11 +34,11 @@ afterEach(() => {
 
 /** In-process tests never inherit a real integration login. */
 function isolateEnv(vars: Record<string, string>): void {
-  const saved = Object.entries(process.env).filter(([key]) => key.startsWith('BURROW_'));
+  const saved = Object.entries(process.env).filter(([key]) => key.startsWith('BURROW_') && key !== 'BURROW_FAMILY_CONFIG');
   for (const [key] of saved) delete process.env[key];
   Object.assign(process.env, { BURROW_TZ: ZONE, ...vars });
   cleanups.push(() => {
-    for (const key of Object.keys(process.env)) if (key.startsWith('BURROW_')) delete process.env[key];
+    for (const key of Object.keys(process.env)) if (key.startsWith('BURROW_') && key !== 'BURROW_FAMILY_CONFIG') delete process.env[key];
     for (const [key, value] of saved) process.env[key] = value;
   });
 }
@@ -86,9 +86,9 @@ function house(opts: { connected?: boolean; fail?: (path: string) => Response | 
   }
   async function call(path: string, who: string | Record<string, string> | null = 'Nora', init: { method?: string; body?: unknown; headers?: Record<string, string> } = {}) {
     const auth = who === null ? {} : typeof who === 'string' ? { cookie: cookie(who) } : who;
-    return app.fetch(new Request(`http://burrow.local${path}`, {
+    return app.fetch(new Request(`http://hearth.local${path}`, {
       method: init.method ?? 'GET',
-      headers: { host: 'burrow.local', origin: 'http://burrow.local', 'content-type': 'application/json', ...auth, ...init.headers },
+      headers: { host: 'hearth.local', origin: 'http://hearth.local', 'content-type': 'application/json', ...auth, ...init.headers },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     }));
   }
@@ -114,12 +114,12 @@ function thisYear(today: string): number {
 }
 
 describe('F0 · registry and family-only (C1, C2, C3)', () => {
-  test('C1: pensieve is one registry entry at index 5, between music and tasks', () => {
+  test('C1: pensieve is one registry entry at index 4, between music and tasks', () => {
     expect(MODULES.filter((m) => m.id === 'pensieve')).toEqual([pensieve]);
-    expect(MODULES[4]!.id).toBe('music');
-    expect(MODULES[5]).toBe(pensieve);
-    expect(MODULES[6]!.id).toBe('tasks');
-    expect(MODULES[7]!.id).toBe('map');
+    expect(MODULES[3]!.id).toBe('music');
+    expect(MODULES[4]).toBe(pensieve);
+    expect(MODULES[5]!.id).toBe('tasks');
+    expect(MODULES[6]!.id).toBe('map');
   });
 
   test('ISC-42 shape: removing the registry line removes nav, schema, routes, widget, panel and export', () => {
@@ -425,7 +425,7 @@ describe('F2 · find a photo (C16, C19)', () => {
     expect((await h.json(`${P}/search?q=`)).body).toEqual({ query: '', status: 'ok', items: [] });
   });
 
-  test('C16: a query that is a person\'s Immich or Burrow name, any case, brings that person\'s photos first', async () => {
+  test('C16: a query that is a person\'s Immich or Hearth name, any case, brings that person\'s photos first', async () => {
     const h = await synced();
     const nora = [h.lib.y24[1]!.id, h.lib.y20[0]!.id]; // newest first; the archived 2016 one never
     expect((await h.json(`${P}/search?q=NORA%20reed`)).body.items.map((i: { id: string }) => i.id)).toEqual(nora);
@@ -643,6 +643,13 @@ describe('F4 · Immich stays the record (C26, C27, C28)', () => {
     expect(fresh.query('SELECT * FROM pensieve_people ORDER BY person_id').all())
       .toEqual(h.db.query('SELECT * FROM pensieve_people ORDER BY person_id').all());
     expect(collectExport(fresh).filter((f) => f.path.startsWith('pensieve/'))).toEqual(files);
+    // An export from before the app was called Hearth reads the same.
+    const older = openDb(':memory:', allMigrations());
+    cleanups.push(() => older.close());
+    seedUsers(older);
+    const before = files.map((f) => ({ ...f, content: f.content!.replaceAll('Hearth', 'Burrow') }));
+    pensieve.restore!(older, before, peopleInDb(older), new TextNormalization());
+    expect(collectExport(older).filter((f) => f.path.startsWith('pensieve/'))).toEqual(files);
     // A malformed file is refused by name, and leaves no rows.
     for (const bad of [
       text.replace('nora', 'nobody.at.all'),
@@ -675,7 +682,7 @@ describe('F4 · Immich stays the record (C26, C27, C28)', () => {
     expect('pensieve_people' in countOf(h.db)).toBe(true);
   });
 
-  test('C28: a parent sets and clears a mapping, audited; everyone else is refused', async () => {
+  test('C28: a Keeper sets and clears a mapping, audited; everyone else is refused', async () => {
     const h = await synced();
     const put = (who: Parameters<House['json']>[1], personId: string, body: unknown) =>
       h.json(`${P}/mapping/${personId}`, who, { method: 'PUT', body });
@@ -689,7 +696,7 @@ describe('F4 · Immich stays the record (C26, C27, C28)', () => {
     expect(row).toMatchObject({ actor: `user:${h.ids.Alex}`, target: PEOPLE.nora.id });
     expect(JSON.parse(row.meta)).toEqual({ userId: h.ids.Nora });
     expect((await h.json(`${P}/people`)).body.people[0]).toMatchObject({ name: 'Nora', immichName: 'Nora Reed', userId: h.ids.Nora });
-    // Refused: a child, a guest, a parent impersonating a child, and a parent demoted a moment ago.
+    // Refused: a child, a guest, a Keeper impersonating a child, and a Keeper demoted a moment ago.
     expect((await put('Nora', PEOPLE.maya.id, { userId: h.ids.Maya })).status).toBe(403);
     expect((await h.json(`${P}/mapping`, 'Nora')).status).toBe(403);
     expect((await put('guest', PEOPLE.maya.id, { userId: h.ids.Maya })).status).toBe(403);
@@ -698,7 +705,7 @@ describe('F4 · Immich stays the record (C26, C27, C28)', () => {
     h.db.query("UPDATE users SET role = 'member' WHERE id = ?").run(h.ids.Sam);
     expect((await put(sam, PEOPLE.maya.id, { userId: h.ids.Maya })).status).toBe(403);
     h.db.query("UPDATE users SET role = 'admin' WHERE id = ?").run(h.ids.Sam);
-    // Agents: a Keeper's agent with the keeper lane may; a child's may not; a Keeper's without the lane may not.
+    // Agents: a Keeper's agent with the keeper lane may; a member's may not; a Keeper's without the lane may not.
     const keeper = mintToken(h.db, 'Alex agent', ['pensieve:read', 'pensieve:write', 'pensieve:keeper'], h.ids.Alex).token;
     const plain = mintToken(h.db, 'Alex plain agent', ['pensieve:read', 'pensieve:write'], h.ids.Alex).token;
     const child = mintToken(h.db, 'Nora agent', ['pensieve:read', 'pensieve:write'], h.ids.Nora).token;
@@ -958,7 +965,7 @@ describe('review fix: pagination', () => {
 });
 
 /**
- * The wall's memories viewer (run ISA burrow-wall-memories, F4): one login-free
+ * The wall's memories viewer (run ISA wall-memories, F4): one login-free
  * read of the stored set's photos, and the bytes of any of them, for the
  * wall's own networks only.
  */
@@ -973,9 +980,9 @@ describe('wall memories · the login-free read (ISC-20 to ISC-24, ISC-30, ISC-37
 
   /** A wall request with no login, from one source address. */
   function from(h: House, ip: string, path: string, init: { method?: string; headers?: Record<string, string> } = {}) {
-    return h.app.fetch(new Request(`http://burrow.local${path}`, {
+    return h.app.fetch(new Request(`http://hearth.local${path}`, {
       method: init.method ?? 'GET',
-      headers: { host: 'burrow.local', origin: 'http://burrow.local', ...init.headers },
+      headers: { host: 'hearth.local', origin: 'http://hearth.local', ...init.headers },
     }), ip);
   }
   async function memories(h: House, ip = HOUSE) {
@@ -1210,7 +1217,7 @@ describe('wall memories · the login-free read (ISC-20 to ISC-24, ISC-30, ISC-37
       expect(answer.status, size).toBe(200);
       return answer.headers.get('cache-control');
     };
-    // A fresh answer from Immich: five minutes, from Immich and from the Burrow's own cache, both sizes.
+    // A fresh answer from Immich: five minutes, from Immich and from the Hearth's own cache, both sizes.
     clock.mockImplementation(() => start);
     expect(await kept('preview')).toBe('private, max-age=300');
     expect(await kept('preview')).toBe('private, max-age=300');
@@ -1315,9 +1322,9 @@ describe('wall memories · the whole day of one year (ISC-31, ISC-36)', () => {
   const SEARCH = '/api/search/metadata';
 
   function from(h: House, ip: string, path: string, init: { method?: string; headers?: Record<string, string> } = {}) {
-    return h.app.fetch(new Request(`http://burrow.local${path}`, {
+    return h.app.fetch(new Request(`http://hearth.local${path}`, {
       method: init.method ?? 'GET',
-      headers: { host: 'burrow.local', origin: 'http://burrow.local', ...init.headers },
+      headers: { host: 'hearth.local', origin: 'http://hearth.local', ...init.headers },
     }), ip);
   }
   async function read(h: House, path: string, ip = HOUSE) {

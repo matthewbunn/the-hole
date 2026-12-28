@@ -1,6 +1,6 @@
 /**
  * One family member in a gold ring (run ISA wall-kit F1,
- * ISC-10; approved mockups beats-1-home and beats-9-parents): their chosen face,
+ * ISC-10; approved mockups beats-1-home and beats-9-keeper): their chosen face,
  * or their letter when none is chosen. And the whole family's mark, for an
  * event that names no one (ISC-14).
  *

@@ -33,7 +33,7 @@ function retainedRows(db: DB): Record<string, string[]> {
 }
 
 beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'burrow-retired-house-module-'));
+  tmp = mkdtempSync(join(tmpdir(), 'hearth-retired-house-module-'));
 });
 
 afterAll(() => {

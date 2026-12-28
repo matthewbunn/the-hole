@@ -42,7 +42,7 @@ from .const import (
 )
 
 # All that Home Assistant's token may do in Hearth. "keeper" is what lets a
-# parent's token act for the children too.
+# Keeper's token act for the others too.
 SCOPES = [
     "core:read",
     "grocery:read",
@@ -60,7 +60,7 @@ SCOPES = [
 # What Hearth's refusals mean while connecting.
 REFUSALS = {
     401: "invalid_auth",
-    403: "not_a_parent",
+    403: "not_a_keeper",
     404: "too_old",
     421: "host_refused",
     429: "too_many_tries",
@@ -104,7 +104,7 @@ OPTIONS_FORM = probatio.Schema(
 
 
 class HearthConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Ask where Hearth is and for a parent's sign-in; keep only a token."""
+    """Ask where Hearth is and for a Keeper's sign-in; keep only a token."""
 
     @staticmethod
     @callback
@@ -179,7 +179,7 @@ class HearthConfigFlow(ConfigFlow, domain=DOMAIN):
     async def _async_get_token(
         self, url: str, username: str, password: str
     ) -> tuple[str, str]:
-        """Sign in as a parent just long enough to get a token.
+        """Sign in as a Keeper just long enough to get a token.
 
         Returns the name of the house and the token.
         """

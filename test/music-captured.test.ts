@@ -85,7 +85,7 @@ test('TV Speaker playback and grouped Spotify-app takeover confirm on their actu
     expect(f.calls.filter(c => c.path.endsWith('/play_media')).at(-1)!.body.entity_id).toBe(f.ma[1]);
     f.tick(); const members = [f.sonos[0]!, f.sonos[4]!];
     for (const id of members) { Object.assign(f.states.get(id)!.attributes, { group_members: members, media_title: 'Outside song' }); f.states.get(id)!.state = 'playing'; Object.assign(f.states.get(f.ma[f.sonos.indexOf(id)]!)!.attributes, { app_id: 'Spotify', active_queue: null }); }
-    const grouped = await call('/play', { room: members[1], item }); expect(grouped.question.rooms).toEqual(['Kitchen', 'Playroom']);
+    const grouped = await call('/play', { room: members[1], item }); expect(grouped.question.rooms).toEqual(['Kitchen', 'Den']);
     expect(grouped.question.people).toHaveLength(2);
     expect((await call('/play', { room: members[1], item, confirmation: grouped.confirmation })).outcome).toBe('confirmed');
     expect(f.calls.filter(c => c.path.endsWith('/play_media'))).toHaveLength(2);

@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { exportDifferences, filesUnder, sidecarExportPath } from './lib/export-differences.ts';
+import { exportDifferences, filesUnder } from './lib/export-differences.ts';
 
 /**
  * The golden round trip (#115): restore an export into scratch files, export
@@ -15,7 +15,7 @@ import { exportDifferences, filesUnder, sidecarExportPath } from './lib/export-d
  * is only read. Everything written goes under one fresh folder in the system
  * temp dir, removed afterwards unless `--keep` says otherwise. Nothing here
  * opens `var/` or the live instance: the restore and the second export run in
- * a child process whose database, media, export, narration and video paths
+ * a child process whose database, media, export paths
  * all point into that folder (`MEDIA_DIR` is fixed when `media.ts` loads, so
  * only a process started with `BURROW_MEDIA` at the scratch media exports the
  * restored pictures; see `secondGeneration` in the restore drill). This
@@ -86,7 +86,7 @@ if (import.meta.main && process.argv[2] === INSIDE) {
   }
   const golden = filesUnder(exportDir);
 
-  const scratch = mkdtempSync(join(tmpdir(), 'burrow-roundtrip-'));
+  const scratch = mkdtempSync(join(tmpdir(), 'hearth-roundtrip-'));
   if (within(scratch, join(REPO, 'var'))) throw new Error(`refusing a scratch folder inside var/: ${scratch}`);
   const paths = scratchPaths(scratch);
   let ok = false;
@@ -99,7 +99,6 @@ if (import.meta.main && process.argv[2] === INSIDE) {
         BURROW_EXPORT: paths.export,
         BURROW_NARRATION: paths.narration,
         BURROW_VIDEOS: paths.videos,
-        BURROW_ANKI_MANIFEST: '',
       },
       stdout: 'inherit',
       stderr: 'inherit',
@@ -112,8 +111,8 @@ if (import.meta.main && process.argv[2] === INSIDE) {
       ok = problems.length === 0;
       console.log(
         ok
-          ? `${golden.filter(path => !sidecarExportPath(path)).length} database-owned files byte-identical after restore and export (manifest exported_at ignored; sidecar paths excluded)`
-          : `${problems.length} of ${new Set([...golden, ...filesUnder(paths.export)].filter(path => !sidecarExportPath(path))).size} database-owned paths differ`,
+          ? `${golden.length} files byte-identical after restore and export (manifest exported_at ignored)`
+          : `${problems.length} of ${new Set([...golden, ...filesUnder(paths.export)]).size} paths differ`,
       );
     }
   } finally {

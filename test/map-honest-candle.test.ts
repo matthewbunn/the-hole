@@ -102,12 +102,12 @@ function request(
   init: { method?: string; body?: unknown; cookie?: string } = {},
 ): Request {
   const headers: Record<string, string> = {
-    host: 'burrow.local',
-    origin: 'http://burrow.local',
+    host: 'hearth.local',
+    origin: 'http://hearth.local',
   };
   if (init.cookie) headers.cookie = init.cookie;
   if (init.body !== undefined) headers['content-type'] = 'application/json';
-  return new Request(`http://burrow.local${path}`, {
+  return new Request(`http://hearth.local${path}`, {
     method: init.method ?? 'GET',
     headers,
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
