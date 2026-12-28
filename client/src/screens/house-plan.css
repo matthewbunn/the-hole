@@ -1,0 +1,45 @@
+/* A household's own floor plan and its name tags (HousePlanArt.tsx). It is drawn on the Map's
+   parchment, so its ink is the Map's own; a tag paints its own ground, so its words are --on-*. */
+.house-plan-art { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
+.house-plan-art.is-room { position: static; height: auto; }
+.house-plan-art path { fill: none; stroke-linejoin: round; }
+/* one room fills the sheet, and its lines stay as fine as the whole house's */
+.house-plan-art.is-room path { vector-effect: non-scaling-stroke; }
+.house-plan-art .house-ink-wall,
+.house-plan-art .house-ink-window,
+.house-plan-art .house-ink-rail { stroke: var(--map-ink); }
+.house-plan-art .house-ink-wall.is-filled { fill: var(--map-ink); }
+.house-plan-art .house-ink-furniture { stroke: var(--map-ink-fine); stroke-opacity: .45; }
+
+.house-plan-sheet { position: relative; width: 100%; overflow: hidden; }
+
+.house-tag {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 46px;
+  padding: 0 16px 0 4px;
+  border-radius: 23px;
+  background-color: var(--accent-2);
+  color: var(--on-bg);
+  font-size: 22px;
+  white-space: nowrap;
+  box-shadow: 0 3px 8px var(--wall-shade-2);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+.house-tag i { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background-color: var(--surface); color: var(--accent-2); font-style: normal; font-weight: 700; }
+.house-tag.is-pet { background-color: var(--gold-ink); }
+.house-tag.is-pet i { color: var(--gold-ink); }
+.house-tag svg { width: 30px; height: 30px; fill: currentColor; }
+.house-tag .tag-line { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+/* on the family's own page the plan may be as narrow as a phone */
+.house-tag.is-page { gap: 5px; height: 28px; padding: 0 9px 0 3px; font-size: 14px; }
+.house-tag.is-page i { width: 22px; height: 22px; font-size: 13px; }
+.house-tag.is-page svg { width: 18px; height: 18px; }
+
+/* room names on the page's plan: plain hand lettering, sized to the room (planRoomLabel) */
+.map-room-label.is-own { letter-spacing: 0; text-transform: none; font-size: var(--own-size, 22px); }
+.map-html-label-layer .map-room-label.is-own { font-size: 17px; text-align: center; line-height: 1.05; }

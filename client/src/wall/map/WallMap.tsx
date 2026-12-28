@@ -18,10 +18,11 @@
  * sideways, with a Ground Floor / Upstairs switch (ISC-19, WALL_MAP_SIDE_BOX);
  * unfolded, both floors are back upright exactly as before.
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { MapDevice, MapPanelBlock, MapSpell, MapSpellVerb } from '../../api.ts';
 import { mapSpellVerb } from '../../screens/Map.tsx';
 import { MAP_HOUSE_BOX } from '../../screens/map-house.ts';
+import { TagFace } from '../../screens/HousePlanArt.tsx';
 import { WALL_MAP_DRAW_MS, WALL_MAP_WIPE_MS, WALL_MAP_WORDS, type WallMapInk } from './contract.ts';
 import { WallMapFloor } from './WallMapFloor.tsx';
 import { DogsGlyph } from './glyphs.tsx';
@@ -88,6 +89,27 @@ export const WALL_MAP_SIDE_COLUMN = {
   left: WALL_MAP_FOLD_STRIP + SIDE_GUTTER,
   width: WALL_MAP_SIDE_BOX.left - SIDE_GUTTER - (WALL_MAP_FOLD_STRIP + SIDE_GUTTER),
 } as const;
+
+/**
+ * A household's own plan (docs/FLOOR-PLAN.md) has one floor, so it takes both floors' panels, and
+ * folded it takes the frame. Folded it is turned only when that draws it larger.
+ */
+const OWN_MARGIN = 24;
+type OwnBox = { left: number; top: number; width: number; height: number };
+export function wallMapOwnBoxes(box: { w: number; h: number }): { open: OwnBox; folded: OwnBox & { turn: 'upright' | 'sideways' } } {
+  const fit = (w: number, h: number, room: { left: number; top: number; width: number; height: number }): OwnBox => {
+    const s = Math.min(room.width / w, room.height / h);
+    const width = Math.floor(w * s); const height = Math.floor(h * s);
+    return { left: Math.round(room.left + (room.width - width) / 2), top: Math.round(room.top + (room.height - height) / 2), width, height };
+  };
+  const side = { ...SIDE_ROOM, top: SIDE_MARGIN };
+  const upright = fit(box.w, box.h, side);
+  const sideways = fit(box.h, box.w, side);
+  return {
+    open: fit(box.w, box.h, { left: OWN_MARGIN, top: FLOOR_TOP, width: WALL_MAP_SHEET.width - LEFT_W - 2 * OWN_MARGIN, height: FLOOR_H }),
+    folded: sideways.height > upright.width ? { ...sideways, turn: 'sideways' } : { ...upright, turn: 'upright' },
+  };
+}
 
 /** How long the house's reason for a refusal stays on the wall (ISC-10). */
 export const WALL_MAP_REFUSAL_MS = 6_000;
@@ -194,6 +216,8 @@ function KeyCandle({ state }: { state: 'on' | 'off' | 'na' }) {
   );
 }
 
+/** The sample house's pair, left out of the key of a household's own plan. */
+const DOGS_ROW = 'the dogs';
 const KEY: { glyph: ReactNode; words: string }[] = [
   { glyph: <KeyCandle state="on" />, words: 'a candle burns' },
   { glyph: <KeyCandle state="off" />, words: 'a candle sleeps' },
@@ -229,7 +253,7 @@ const KEY: { glyph: ReactNode; words: string }[] = [
       // The key draws the same Biscuit and Pip the floors draw (ISC-21), at the key's size.
       <span className="wall-map-key-dogs"><DogsGlyph awake /></span>
     ),
-    words: 'the dogs',
+    words: DOGS_ROW,
   },
 ];
 
@@ -336,10 +360,10 @@ function CastMoment({ cast }: { cast: WallMapCast }) {
 
 const CARD_W = 520;
 /** The card's top-left on the sheet; with the side panel folded it rides with the floors. */
-export function wallMapCardAt(place: WallMapCardPlace, folded = false): { left: number; top: number } {
+export function wallMapCardAt(place: WallMapCardPlace, folded = false, own?: { w: number; h: number }): { left: number; top: number } {
   // Folded, the one floor shown is the sideways one (ISC-19): its anchors are in that floor's box.
   if (folded) {
-    const box = WALL_MAP_SIDE_BOX;
+    const box = own ? wallMapOwnBoxes(own).folded : WALL_MAP_SIDE_BOX;
     if (!place.anchor) return { left: box.left + (box.width - CARD_W) / 2, top: 230 };
     const x = box.left + place.anchor.x;
     const y = box.top + place.anchor.y;
@@ -347,10 +371,12 @@ export function wallMapCardAt(place: WallMapCardPlace, folded = false): { left: 
     const left = right + CARD_W <= WALL_MAP_SHEET.width - 8 ? right : x - 56 - CARD_W;
     return { left: Math.max(8, left), top: Math.min(Math.max(16, y - 110), 420) };
   }
-  const panel = LEFT_W + (place.floor === 1 ? 0 : FLOOR_W);
-  if (!place.anchor) return { left: panel + (FLOOR_W - CARD_W) / 2, top: 230 };
-  const x = panel + FLOOR_LEFT + place.anchor.x;
-  const y = FLOOR_TOP + place.anchor.y;
+  const open = own ? wallMapOwnBoxes(own).open : null;
+  const panel = LEFT_W + (open || place.floor === 1 ? 0 : FLOOR_W);
+  const panelW = open ? 2 * FLOOR_W : FLOOR_W;
+  if (!place.anchor) return { left: panel + (panelW - CARD_W) / 2, top: 230 };
+  const x = panel + (open?.left ?? FLOOR_LEFT) + place.anchor.x;
+  const y = (open?.top ?? FLOOR_TOP) + place.anchor.y;
   const right = x + 56;
   const left = right + CARD_W <= WALL_MAP_SHEET.width - 8 ? right : x - 56 - CARD_W;
   return { left: Math.max(8, left), top: Math.min(Math.max(16, y - 110), 420) };
@@ -444,8 +470,16 @@ export function WallMap(props: WallMapProps) {
   const fit = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const fold = useWallMapFold();
+  // A household's own plan: one floor, in boxes of its own shape. A poll hands over an equal copy.
+  const own = state.plan;
+  const boxes = useMemo(() => (own ? wallMapOwnBoxes(own.box) : null), [own?.version]);
+  const pets = (state.tags ?? []).filter((tag) => tag.kind !== 'person');
+  const key = own
+    ? [...KEY.filter((row) => row.words !== DOGS_ROW), ...pets.map((tag) => ({ glyph: <span className="wall-map-key-pet"><TagFace tag={tag} /></span>, words: tag.name }))].slice(0, 8)
+    : KEY;
   // Which floor the folded Map shows (ISC-19): per visit, never stored, kept through Draw it again and an unfold.
-  const [shownFloor, setShownFloor] = useState<1 | 2>(1);
+  const [pickedFloor, setShownFloor] = useState<1 | 2>(1);
+  const shownFloor = own ? 1 : pickedFloor;
   // The panel stays drawn while it folds away, so it is seen to go; folded and still, it is gone.
   const panelShown = !fold.folded || fold.moving;
   // Once the ink rests, lay out the folded floors ahead of a fold, one floor per pause: the first fold
@@ -455,11 +489,12 @@ export function WallMap(props: WallMapProps) {
   latest.current = state;
   useEffect(() => {
     if (ink !== 'rest' || fold.folded) return;
-    const timers = ([1, 2] as const).map((floor, i) => window.setTimeout(() => {
-      layoutFloor(latest.current, floor, WALL_MAP_SIDE_BOX.width, WALL_MAP_SIDE_BOX.height, 'sideways');
+    const box = boxes?.folded ?? { ...WALL_MAP_SIDE_BOX, turn: 'sideways' as const };
+    const timers = (boxes ? [1] as const : [1, 2] as const).map((floor, i) => window.setTimeout(() => {
+      layoutFloor(latest.current, floor, box.width, box.height, box.turn);
     }, 400 + i * 300));
     return () => timers.forEach((t) => window.clearTimeout(t));
-  }, [ink, fold.folded]);
+  }, [ink, fold.folded, boxes]);
   useLayoutEffect(() => {
     const box = fit.current?.parentElement;
     if (!box) return;
@@ -469,7 +504,7 @@ export function WallMap(props: WallMapProps) {
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
   }, []);
-  const cardAt = cardPlace ? wallMapCardAt(cardPlace, fold.folded) : null;
+  const cardAt = cardPlace ? wallMapCardAt(cardPlace, fold.folded, own?.box) : null;
   const cardShown = Boolean(card && cardAt && (!fold.folded || cardPlace?.floor === shownFloor));
   const toggleFold = () => {
     if (fold.toggle()) props.onCloseCard?.();
@@ -512,7 +547,7 @@ export function WallMap(props: WallMapProps) {
           <section className="wall-map-sec wall-map-key" aria-label="The key">
             <h3 className="wall-map-late" style={at(1.65)}><span>THE KEY</span><em>told by shape, not colour</em></h3>
             <div className="wall-map-rows wall-map-late" style={at(1.75)}>
-              {KEY.map((row) => (
+              {key.map((row) => (
                 <div key={row.words} className="wall-map-row">
                   <span className="wall-map-g">{row.glyph}</span>
                   <span>{row.words}</span>
@@ -564,32 +599,33 @@ export function WallMap(props: WallMapProps) {
           // ISC-19: one floor, sideways, filling the frame right of the strip
           const lit = wallMapLit(state, shownFloor);
           const sideLeft = WALL_MAP_FOLD_STRIP;
+          const side = boxes?.folded ?? { ...WALL_MAP_SIDE_BOX, turn: 'sideways' as const };
           return (
             <section className="wall-map-panel wall-map-side" data-wall-map-side={shownFloor} aria-label={floorName(shownFloor)}
               style={{ left: sideLeft, width: WALL_MAP_SHEET.width - sideLeft, backgroundPosition: `-${sideLeft}px 0` }}>
-              <div className="wall-map-side-col" style={{ left: WALL_MAP_SIDE_COLUMN.left - sideLeft, width: WALL_MAP_SIDE_COLUMN.width }}>
+              <div className="wall-map-side-col" style={{ left: WALL_MAP_SIDE_COLUMN.left - sideLeft, width: side.left - SIDE_GUTTER - WALL_MAP_SIDE_COLUMN.left }}>
                 {/* the count sits on its own line under the name, so it carries no separator; the heading's name says both */}
                 <h3 key={shownFloor} className="wall-map-side-head" data-wall-map-floor-head={shownFloor}
                   aria-label={`${floorName(shownFloor)} · ${lit} ${lit === 1 ? 'candle' : 'candles'} lit`}>
                   <span><Written text={floorName(shownFloor)} start={.05} step={.02} /></span>
                   <em>{lit} {lit === 1 ? 'candle' : 'candles'} lit</em>
                 </h3>
-                <FloorSwitch shown={shownFloor} onPick={pickFloor} />
+                {own ? null : <FloorSwitch shown={shownFloor} onPick={pickFloor} />}
                 <button type="button" className="wall-map-side-replay" data-wall-map-side-replay="" onClick={() => { fold.redraw(); onReplay(); }}>
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5" /></svg>
                   Draw it again
                 </button>
               </div>
               <div key={shownFloor} className="wall-map-floor-box wall-map-side-floor"
-                style={{ left: WALL_MAP_SIDE_BOX.left - sideLeft, top: WALL_MAP_SIDE_BOX.top, width: WALL_MAP_SIDE_BOX.width, height: WALL_MAP_SIDE_BOX.height }}>
+                style={{ left: side.left - sideLeft, top: side.top, width: side.width, height: side.height }}>
                 <WallMapFloor
                   floor={shownFloor}
-                  orientation="sideways"
+                  orientation={side.turn}
                   state={state}
                   busy={busy}
                   ink={ink}
-                  width={WALL_MAP_SIDE_BOX.width}
-                  height={WALL_MAP_SIDE_BOX.height}
+                  width={side.width}
+                  height={side.height}
                   onLamp={props.onLamp}
                   onSwitch={props.onSwitch}
                   onCamera={props.onCamera}
@@ -598,23 +634,24 @@ export function WallMap(props: WallMapProps) {
               </div>
             </section>
           );
-        })() : ([1, 2] as const).map((floor) => {
+        })() : (own ? [1] as const : [1, 2] as const).map((floor) => {
+          const box = boxes?.open ?? { left: FLOOR_LEFT, top: FLOOR_TOP, ...WALL_MAP_FLOOR_BOX };
           const lit = wallMapLit(state, floor);
           return (
-            <section key={floor} className={`wall-map-panel wall-map-floor-panel wall-map-floor-${floor}`} aria-label={floor === 1 ? WALL_MAP_WORDS.floor1 : WALL_MAP_WORDS.floor2}>
+            <section key={floor} className={`wall-map-panel wall-map-floor-panel wall-map-floor-${floor}${own ? ' is-only' : ''}`} aria-label={floor === 1 ? WALL_MAP_WORDS.floor1 : WALL_MAP_WORDS.floor2}>
               <div className="wall-map-crease" aria-hidden="true" />
               <h3 className="wall-map-fhead" data-wall-map-floor-head={floor}>
                 <span><Written text={floor === 1 ? WALL_MAP_WORDS.floor1 : WALL_MAP_WORDS.floor2} start={.9} step={.03} /></span>
                 <em className="wall-map-late" style={at(1.75)}> · {lit} {lit === 1 ? 'candle' : 'candles'} lit</em>
               </h3>
-              <div className="wall-map-floor-box" style={{ left: FLOOR_LEFT, top: FLOOR_TOP, width: WALL_MAP_FLOOR_BOX.width, height: WALL_MAP_FLOOR_BOX.height }}>
+              <div className="wall-map-floor-box" style={{ left: box.left, top: box.top, width: box.width, height: box.height }}>
                 <WallMapFloor
                   floor={floor}
                   state={state}
                   busy={busy}
                   ink={ink}
-                  width={WALL_MAP_FLOOR_BOX.width}
-                  height={WALL_MAP_FLOOR_BOX.height}
+                  width={box.width}
+                  height={box.height}
                   onLamp={props.onLamp}
                   onSwitch={props.onSwitch}
                   onCamera={props.onCamera}

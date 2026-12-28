@@ -27,7 +27,9 @@ import { kept } from '../kept.ts';
 import { MapDeviceGlyph } from './Map.tsx';
 import { MapRoomFlapShell, roomDeviceCoords } from './Map.tsx';
 import { MAP_PLAN } from '../../../server/modules/map/plan.ts';
+import { pointInPolygon } from '../../../server/modules/map/geometry.ts';
 import { MAP_HOUSE_BOX, houseCanvasStyle, type HouseBox } from './map-house.ts';
+import { HousePlanArt } from './HousePlanArt.tsx';
 
 type FloorNumber = 1 | 2;
 type MapPoint = { x: number; y: number };
@@ -233,7 +235,7 @@ export function filterMapDevices<
   return devices.filter((device) => matchesMapFilter(device, query, kind));
 }
 
-type MappingGeometry = Pick<MapMapping, 'floors' | 'roomArt'>;
+type MappingGeometry = Pick<MapMapping, 'floors' | 'roomArt' | 'plan'>;
 
 function cropContains(
   crop: MapMapping['roomArt'][string]['crop'],
@@ -259,6 +261,12 @@ export function deriveRoomAtPoint(
   point: MapPoint,
   currentRoomId: string | null,
 ): string | null {
+  if (mapping.plan) {
+    // a household's own rooms are known to their walls, not only to a box around them
+    const at = { x: point.x * MAP_PLAN.canvas.width / 100, y: point.y * MAP_PLAN.canvas.height / 100 };
+    const own = Object.entries(mapping.plan.rooms).find(([, room]) => pointInPolygon(at, room.polygon))?.[0];
+    return own && own !== currentRoomId ? own : null;
+  }
   const currentCrop = currentRoomId
     ? mapping.roomArt[currentRoomId]?.crop
     : undefined;
@@ -314,8 +322,9 @@ export function composeFloorPlacementPoint(
   bounds: Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>,
   clientX: number,
   clientY: number,
+  box: HouseBox = MAP_HOUSE_BOX,
 ): MapPoint {
-  return keeperMapPoint(bounds, clientX, clientY, MAP_HOUSE_BOX);
+  return keeperMapPoint(bounds, clientX, clientY, box);
 }
 
 /** Convert both ends of a floor drag through the same visible house crop. */
@@ -326,8 +335,9 @@ export function composeFloorDragPatch(
   fromClient: { x: number; y: number },
   toClient: { x: number; y: number },
 ): MapMappingPatch {
-  const from = keeperMapPoint(bounds, fromClient.x, fromClient.y, MAP_HOUSE_BOX);
-  const to = keeperMapPoint(bounds, toClient.x, toClient.y, MAP_HOUSE_BOX);
+  const box = mapping.plan?.box ?? MAP_HOUSE_BOX;
+  const from = keeperMapPoint(bounds, fromClient.x, fromClient.y, box);
+  const to = keeperMapPoint(bounds, toClient.x, toClient.y, box);
   return composeDragPatch(mapping, device, to, from);
 }
 
@@ -604,6 +614,7 @@ function KeeperRoomFineTune({
     <MapRoomFlapShell
       roomLabel={`Fine-tune ${device.display_name}`}
       art={roomArt.art}
+      drawing={mapping.plan ? <HousePlanArt plan={mapping.plan} crop={roomArt.crop} label={`Plan of ${room.label}`} /> : undefined}
       planClassName="ad-map-room-plan"
       planFineTuneId={device.entity_id}
       closeLabel="Close room view"
@@ -825,6 +836,7 @@ export function KeeperMapEditor({
   onSaveRename,
   onCancelRename,
 }: KeeperMapEditorProps) {
+  const box = mapping.plan?.box ?? MAP_HOUSE_BOX;
   const selected = mapping.floors.find(({ floor }) => floor === selectedFloor);
   const filterActive = query.trim() !== '' || kindFilter !== 'all';
   const placed = mapping.devices.filter((device) => (
@@ -877,7 +889,7 @@ export function KeeperMapEditor({
         {notice}
       </p>
 
-      <div className="ad-map-floor-picker" role="group" aria-label="Map floor">
+      {mapping.plan ? null : <div className="ad-map-floor-picker" role="group" aria-label="Map floor">
         {([1, 2] as const).map((floor) => (
           <button
             key={floor}
@@ -888,7 +900,7 @@ export function KeeperMapEditor({
             {floor === 1 ? 'First floor' : 'Second floor'}
           </button>
         ))}
-      </div>
+      </div>}
 
       <div className="card ad-card ad-map-filter">
         <label className="ad-field ad-map-filter-search">
@@ -921,7 +933,7 @@ export function KeeperMapEditor({
       <div className="card ad-card ad-map-board">
         <div className="ad-map-board-head">
           <div>
-            <p className="label">{floorName(selectedFloor)} floor</p>
+            <p className="label">{mapping.plan ? 'ground' : floorName(selectedFloor)} floor</p>
             <h2>Drag a mark to move it</h2>
           </div>
           <div className="ad-map-board-note">
@@ -956,19 +968,19 @@ export function KeeperMapEditor({
         </div>
         <div
           className="ad-map-plan"
-          style={{ aspectRatio: `${MAP_HOUSE_BOX.w} / ${MAP_HOUSE_BOX.h}` }}
+          style={{ aspectRatio: `${box.w} / ${box.h}` }}
           data-map-floor={selectedFloor}
           data-placing={placing ? 'true' : 'false'}
         >
-          <div className="ad-map-plan-canvas" style={houseCanvasStyle(MAP_PLAN.canvas)}>
-          <img
+          <div className="ad-map-plan-canvas" style={houseCanvasStyle(MAP_PLAN.canvas, box)}>
+          {mapping.plan ? <HousePlanArt plan={mapping.plan} label={`Floor plan. Rooms: ${selected?.rooms.map((room) => room.label).join(', ') ?? ''}.`} /> : <img
             src={assetSources?.[selectedFloor] ?? MAP_PLAN.floors[selectedFloor].image}
             alt={`Illustrated ${floorName(selectedFloor)} floor map. Rooms: ${
               selected?.rooms.map((room) => room.label).join(', ') ?? ''
             }.`}
             width={MAP_PLAN.canvas.width}
             height={MAP_PLAN.canvas.height}
-          />
+          />}
           {placed.map((device) => {
             const point = previewPositions[device.entity_id] ?? {
               x: device.x!,
@@ -1068,7 +1080,7 @@ export function KeeperMapEditor({
         <div className="ad-card-title">
           <div>
             <p className="label">Placed marks</p>
-            <h2>Marks on the {floorName(selectedFloor)} floor</h2>
+            <h2>Marks on the {mapping.plan ? 'ground' : floorName(selectedFloor)} floor</h2>
           </div>
           <span className="ad-state">
             {filterActive
@@ -1125,7 +1137,7 @@ export function KeeperMapEditor({
                     {mapping.floors.flatMap((floor) => (
                       floor.rooms.map((room) => (
                         <option key={room.id} value={room.id}>
-                          {room.label} · {floorName(floor.floor)} floor
+                          {room.label}{mapping.plan ? '' : ` · ${floorName(floor.floor)} floor`}
                         </option>
                       ))
                     ))}
@@ -1231,7 +1243,7 @@ export function KeeperMapEditor({
                     {mapping.floors.flatMap((floor) => (
                       floor.rooms.map((room) => (
                         <option key={room.id} value={room.id}>
-                          {room.label} · {floorName(floor.floor)} floor
+                          {room.label}{mapping.plan ? '' : ` · ${floorName(floor.floor)} floor`}
                         </option>
                       ))
                     ))}
@@ -1662,7 +1674,7 @@ export function KeeperMapArea({
     ) {
       return;
     }
-    const point = keeperMapPoint(drag.bounds, event.clientX, event.clientY, MAP_HOUSE_BOX);
+    const point = keeperMapPoint(drag.bounds, event.clientX, event.clientY, mapping?.plan?.box ?? MAP_HOUSE_BOX);
     const moved = (
       Math.abs(event.clientX - drag.startX) > 2
       || Math.abs(event.clientY - drag.startY) > 2
@@ -1686,7 +1698,7 @@ export function KeeperMapArea({
     ) {
       return;
     }
-    const point = keeperMapPoint(drag.bounds, event.clientX, event.clientY, MAP_HOUSE_BOX);
+    const point = keeperMapPoint(drag.bounds, event.clientX, event.clientY, mapping?.plan?.box ?? MAP_HOUSE_BOX);
     const moved = drag.moved;
     const pointerId = drag.pointerId;
     const entityId = device.entity_id;
@@ -1994,7 +2006,7 @@ export function KeeperMapArea({
     setPlacing({ entityId: device.entity_id, roomId });
     setPlacementPoint(point);
     setNotice(
-      `Choose a point on the ${floorName(floor)} floor for ${device.display_name}. `
+      `Choose a point on the ${mapping?.plan ? 'ground' : floorName(floor)} floor for ${device.display_name}. `
       + 'Use the arrow keys and Enter, or tap the art.',
     );
   }
@@ -2051,7 +2063,7 @@ export function KeeperMapArea({
       ? event.currentTarget.closest<HTMLElement>('.ad-map-plan')
       : null;
     const bounds = (plan ?? event.currentTarget).getBoundingClientRect();
-    commitPlacement(composeFloorPlacementPoint(bounds, event.clientX, event.clientY));
+    commitPlacement(composeFloorPlacementPoint(bounds, event.clientX, event.clientY, mapping?.plan?.box));
   }
 
   function placeWithKeyboard(event: KeyboardEvent<HTMLButtonElement>) {

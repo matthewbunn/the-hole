@@ -14,7 +14,7 @@ import { openDb, type DB } from '../server/db.ts';
 import { rid, sha256 } from '../server/lib/ids.ts';
 import {
   map,
-  SPELL_ZONES,
+  spellZones,
 } from '../server/modules/map/index.ts';
 import { ROOM_ART } from '../server/modules/map/roomart.ts';
 import { ROOMS } from '../server/modules/map/rooms.ts';
@@ -182,7 +182,7 @@ describe("Marauder's Map registry contract", () => {
       roomArt: ROOM_ART,
       devices: [],
       spells: [],
-      spellZones: SPELL_ZONES,
+      spellZones: spellZones(),
       dogs: { room: 'living', at: null, mode: 'den' },
     });
 
@@ -413,7 +413,7 @@ describe("Marauder's Map state without an entrance", () => {
         roomArt: ROOM_ART,
         devices: [],
         spells: [],
-        spellZones: SPELL_ZONES,
+        spellZones: spellZones(),
         dogs: { room: 'living', at: null, mode: 'den' },
         ...(name === 'Alex' ? { dinner: { ready: false } } : {}),
       });

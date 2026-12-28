@@ -245,7 +245,8 @@ describe('full page map', () => {
     // The plan carries its aspect for the CSS, and the screen measures the
     // height above the plan in the page or in the wall panel's dialog.
     const map = source('client/src/screens/Map.tsx');
-    expect(map).toContain("'--map-aspect': MAP_HOUSE_BOX.w / MAP_HOUSE_BOX.h");
+    expect(map).toContain("'--map-aspect': box.w / box.h");
+    expect(map).toContain('const box = plan?.box ?? MAP_HOUSE_BOX;');
     expect(map).toContain("setProperty('--map-fit-top'");
     expect(map).toContain("closest<HTMLElement>('.map-panel-full')");
   });

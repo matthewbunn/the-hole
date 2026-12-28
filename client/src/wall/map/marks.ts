@@ -10,7 +10,7 @@
  * where ox, oy centre the house in the box when its aspect is not the house's. Every length that
  * leaves this file is a stage pixel inside the floor box.
  */
-import type { MapDevice, MapPanelBlock, MapRoom } from '../../api.ts';
+import type { HousePlanView, HouseTagSpot, MapDevice, MapPanelBlock, MapRoom } from '../../api.ts';
 import { MAP_HOUSE_BOX } from '../../screens/map-house.ts';
 import { MAP_PLAN } from '../../../../server/modules/map/plan.ts';
 import { WALL_MAP_MIN_MARK_GAP, WALL_MAP_MIN_NAME_PX, WALL_MAP_MIN_TEXT_PX, type WallMapOrientation } from './contract.ts';
@@ -36,17 +36,27 @@ const isPressable = (kind: MapDevice['kind']): kind is PressableKind => (PRESSAB
  * axis-aligned box in the floor box, so it follows this one transform and is drawn upright.
  */
 export type FloorOrientation = WallMapOrientation;
-export type FloorGeometry = { s: number; ox: number; oy: number; width: number; height: number; turn: FloorOrientation };
+export type FloorGeometry = { s: number; ox: number; oy: number; width: number; height: number; turn: FloorOrientation;
+  /** The household's own plan; absent, the floor is the sample house's (MAP_PLAN). */
+  own?: HousePlanView;
+};
 
-export function floorGeometry(width: number, height: number, turn: FloorOrientation = 'upright'): FloorGeometry {
-  const box = MAP_HOUSE_BOX;
+/** A room of the house this geometry lays out. */
+function planRoom(g: FloorGeometry, id: string): PlanRoom | undefined {
+  const rooms: Record<string, PlanRoom> = g.own ? g.own.rooms : PLAN_ROOMS;
+  return Object.hasOwn(rooms, id) ? rooms[id] : undefined;
+}
+
+export function floorGeometry(width: number, height: number, turn: FloorOrientation = 'upright', own?: HousePlanView): FloorGeometry {
+  const box = own?.box ?? MAP_HOUSE_BOX;
+  const house = own ? { own } : {};
   if (turn === 'sideways') {
     // the turned house is box.h wide and box.w tall, centred in the floor box
     const s = Math.max(0, Math.min(width / box.h, height / box.w));
-    return { s, width, height, turn, ox: width / 2 + (box.y + box.h / 2) * s, oy: height / 2 - (box.x + box.w / 2) * s };
+    return { s, width, height, turn, ...house, ox: width / 2 + (box.y + box.h / 2) * s, oy: height / 2 - (box.x + box.w / 2) * s };
   }
   const s = Math.max(0, Math.min(width / box.w, height / box.h));
-  return { s, width, height, turn, ox: (width - box.w * s) / 2 - box.x * s, oy: (height - box.h * s) / 2 - box.y * s };
+  return { s, width, height, turn, ...house, ox: (width - box.w * s) / 2 - box.x * s, oy: (height - box.h * s) / 2 - box.y * s };
 }
 
 /** A plan-canvas point (canvas px) to the floor box. */
@@ -76,7 +86,7 @@ export function canvasRectToFloor(g: FloorGeometry, r: Rect): Rect {
 }
 
 export function roomRect(g: FloorGeometry, roomId: string | null): Rect | null {
-  const room = roomId ? PLAN_ROOMS[roomId] : undefined;
+  const room = roomId ? planRoom(g, roomId) : undefined;
   if (!room) return null;
   if (g.turn === 'sideways') return canvasRectToFloor(g, room.crop);
   const at = canvasToFloor(g, room.crop);
@@ -534,7 +544,7 @@ export type RoomPrints = { room: string; prints: FootPrint[] };
 export function roomFootprints(rooms: readonly MapRoom[], g: FloorGeometry, avoid: readonly Box[], spare: readonly Box[] = []): RoomPrints[] {
   return rooms.filter((room) => room.someone === true).flatMap((room) => {
     const rect = roomRect(g, room.id);
-    const plan = PLAN_ROOMS[room.id];
+    const plan = planRoom(g, room.id);
     if (!rect || !plan) return [];
     const walls = plan.polygon.map((p) => canvasToFloor(g, p));
     const area = hullOf(walls);
@@ -553,7 +563,7 @@ export function roomFootprints(rooms: readonly MapRoom[], g: FloorGeometry, avoi
     if (TRAILS.size > 400) TRAILS.clear();
     TRAILS.set(key, found);
     return found;
-    function searchTrail(rect: NonNullable<ReturnType<typeof roomRect>>, plan: NonNullable<(typeof PLAN_ROOMS)[string]>): RoomPrints[] {
+    function searchTrail(rect: NonNullable<ReturnType<typeof roomRect>>, plan: PlanRoom): RoomPrints[] {
     const reach = Math.max(10, Math.min(30, Math.min(rect.w, rect.h) * .14));
     const long = rect.w >= rect.h ? 0 : -90; // walk along the room's long side first
     const angles = [long, long + 180, long === 0 ? -90 : 0, long === 0 ? 90 : 180];
@@ -565,7 +575,7 @@ export function roomFootprints(rooms: readonly MapRoom[], g: FloorGeometry, avoi
     // print on a door's arc reads as on the door), and `spare` (the room the layout keeps about
     // the dogs, wider than what they draw). A full trail beats a shorter one.
     const toFloor = (c: Box) => hullOf(boxCorners(c).map((p) => canvasToFloor(g, p)));
-    const wants = [northLedges(plan.polygon).map(toFloor), planDoorSwings(plan.floor as 1 | 2).map(toFloor).filter(near), spared].filter((w) => w.length);
+    const wants = [...(g.own ? [] : [northLedges(plan.polygon).map(toFloor), planDoorSwings(plan.floor as 1 | 2).map(toFloor).filter(near)]), spared].filter((w) => w.length);
     const tries = [4, 3, 2].flatMap((count) => wants.map((_, k) => wants.slice(0, wants.length - k).flat()).concat([[]])
       .map((set) => ({ count, others: [...kept, ...set] })));
     for (const { count, others } of tries) {
@@ -593,7 +603,7 @@ const TRAILS = new Map<string, RoomPrints[]>();
 const r1 = (v: number) => Math.round(v * 10) / 10;
 function trailKey(room: string, g: FloorGeometry, kept: readonly Box[], spared: readonly Box[]): string {
   const boxes = (list: readonly Box[]) => list.map((b) => `${r1(b.x0)},${r1(b.y0)},${r1(b.x1)},${r1(b.y1)}`).join(';');
-  return `${room}|${g.turn}|${r1(g.s * 1000)}|${r1(g.ox)}|${r1(g.oy)}|${r1(g.width)}|${r1(g.height)}|${boxes(kept)}|${boxes(spared)}`;
+  return `${g.own?.version ?? ''}|${room}|${g.turn}|${r1(g.s * 1000)}|${r1(g.ox)}|${r1(g.oy)}|${r1(g.width)}|${r1(g.height)}|${boxes(kept)}|${boxes(spared)}`;
 }
 
 /** The prints as WallMapFloor.tsx draws them (.wmf-print): 11 x 18 px about the spot, turned by `angle`. */
@@ -673,6 +683,7 @@ function openRoom(b: Box, walls: readonly Point[], blocks: readonly PlanObstacle
  * out, because they are walked on.
  */
 function planObstacles(g: FloorGeometry, floor: 1 | 2): PlanObstacle[] {
+  if (g.own) return g.own.blocks.map((b) => { const r = canvasRectToFloor(g, b); return { box: { x0: r.x, y0: r.y, x1: r.x + r.w, y1: r.y + r.h } }; });
   return planFurniture(floor).map(({ points, width, closed }) => {
     const pts = points.map((p) => canvasToFloor(g, p));
     const box = grow(hullOf(pts), width * g.s / 2);
@@ -860,7 +871,7 @@ export function estimateWidth(text: string, size: LabelSize, hand: boolean): num
 export function roomLabels(rooms: readonly MapRoom[], g: FloorGeometry, avoid: readonly { x: number; y: number; r: number }[]): RoomLabel[] {
   return rooms.flatMap((room) => {
     const rect = roomRect(g, room.id);
-    const plan = PLAN_ROOMS[room.id];
+    const plan = planRoom(g, room.id);
     if (!rect || !plan) return [];
     const temp = typeof room.temp === 'number' && Number.isFinite(room.temp) ? `${Math.round(room.temp)}°` : null;
     const configs: [LabelSize, 1 | 2, boolean, boolean][] = []; // size, lines, hand, rotate
@@ -878,7 +889,7 @@ export function roomLabels(rooms: readonly MapRoom[], g: FloorGeometry, avoid: r
       const w = Math.max(...lines.map((line) => estimateWidth(line, size, hand)), temp ? temp.length * TEMP_PX * .6 : 0);
       const h = lines.length * lineH + (temp ? TEMP_PX * 1.05 + 3 : 0);
       const [bw, bh] = rotate ? [h, w] : [w, h];
-      const placed = placeLabel({ room: room.id, lines, size, hand, rotate, temp, x: 0, y: 0, w: bw, h: bh }, rect, centre, avoid);
+      const placed = placeLabel({ room: room.id, lines, size, hand, rotate, temp, x: 0, y: 0, w: bw, h: bh }, rect, centre, avoid, g.own ? plan.polygon.map((p) => canvasToFloor(g, p)) : undefined);
       last = placed;
       if (bw <= rect.w - 10 && bh <= rect.h - 6) fitting.push(placed);
     }
@@ -1014,7 +1025,7 @@ function placeBeside(i: number, labels: readonly RoomLabel[], rect: Rect, g: Flo
 /** The nearest of placeLabel's spots inside a name's own room where `fits` holds, or null. */
 function stepAside(label: RoomLabel, g: FloorGeometry, fits: (l: RoomLabel) => boolean): RoomLabel | null {
   const rect = roomRect(g, label.room);
-  const plan = PLAN_ROOMS[label.room];
+  const plan = planRoom(g, label.room);
   if (!rect || !plan) return null;
   const centre = canvasToFloor(g, plan.center);
   for (const [dx, dy] of LABEL_OFFSETS) {
@@ -1038,12 +1049,14 @@ function labelSpot(label: RoomLabel, rect: Rect, centre: Point, dx: number, dy: 
   };
 }
 
-function placeLabel(label: RoomLabel, rect: Rect, centre: Point, avoid: readonly { x: number; y: number; r: number }[]): { label: RoomLabel; score: number } {
+function placeLabel(label: RoomLabel, rect: Rect, centre: Point, avoid: readonly { x: number; y: number; r: number }[], walls?: readonly Point[]): { label: RoomLabel; score: number } {
   const hw = label.w / 2; const hh = label.h / 2;
   let best = centre; let bestScore = Infinity;
   for (const [dx, dy] of LABEL_OFFSETS) {
     const { x: cx, y: cy } = labelSpot(label, rect, centre, dx, dy);
     let score = Math.abs(dx) + Math.abs(dy);
+    // a room with a corner cut out of it: its name stays on its own side of the walls
+    if (walls && !boxCorners({ x0: cx - hw - RIBBON_REACH_X, y0: cy - hh, x1: cx + hw + RIBBON_REACH_X, y1: cy + hh }).every((p) => insidePolygon(p, walls))) score += 200;
     for (const o of avoid) {
       const ox = hw + o.r - Math.abs(o.x - cx); const oy = hh + o.r - Math.abs(o.y - cy);
       if (ox > 0 && oy > 0) score += 50 + ox * oy;
@@ -1063,12 +1076,12 @@ export type DogSpot = { room: string; roomLabel: string; floor: 1 | 2; x: number
  */
 export function dogSpot(state: MapPanelBlock, floor: 1 | 2, g: FloorGeometry, avoid: readonly Box[], touch: readonly Box[] = [], prefer: Point | null = null): DogSpot | null {
   const dogs = state.dogs as { room: string | null; mode: 'awake' | 'resting' | 'den' } | undefined;
-  if (!dogs) return null;
+  if (!dogs || g.own) return null; // the sample house's pair; a household's own pets have name tags
   const roomId = dogs.mode === 'den' ? 'living' : dogs.room;
   if (!roomId) return null;
   const room = state.floors.find((f) => f.floor === floor)?.rooms.find((r) => r.id === roomId);
   const rect = roomRect(g, roomId);
-  if (!room || !rect || PLAN_ROOMS[roomId]?.floor !== floor) return null;
+  if (!room || !rect || planRoom(g, roomId)?.floor !== floor) return null;
   // The dogs' glyph and the word ribbon under it are measured as boxes, not a point: with a candle
   // per lamp a room can be full of candles (ISC-16), and a candle must not stand on the ribbon.
   // What they draw (dogsDrawn) must touch none of `touch` (each mark's glyph, each name's ribbon);
@@ -1137,10 +1150,52 @@ export type FloorLayout = {
   /** The dogs' real target across both floors (null only when unplaced), so floor-transfer state coordinates across floors. */
   dogsTarget: DogSpot | null;
   labels: RoomLabel[];
+  /** The household's own name tags on this floor (state.tags), each clear of what a finger or an eye needs. */
+  tags: PlacedTag[];
 };
 
+// ------------------------------------------------------------------------ name tags
+
+export type PlacedTag = HouseTagSpot & { roomLabel: string; x: number; y: number; w: number; h: number };
+export const TAG_H = 46;
+/** A tag's width: its face, its name at 22 px bold, and its padding (house-plan.css .house-tag). */
+export const tagWidth = (name: string): number => Math.ceil(4 + 38 + 9 + [...name].length * 13.5 + 16);
+
+/**
+ * Where each name tag stands: in its room, on the spot nearest the room's middle where it covers no
+ * mark's glyph, no room name and no other tag. A room too small for a clear spot takes the one that
+ * covers least; the tag takes no touch, so a mark under it still works.
+ */
+export function placeTags(state: MapPanelBlock, floor: 1 | 2, g: FloorGeometry, marks: readonly FloorMark[], labels: readonly RoomLabel[]): PlacedTag[] {
+  const rooms = state.floors.find((f) => f.floor === floor)?.rooms ?? [];
+  const taken: Box[] = [...marks.map((m) => glyphBox(m)), ...labels.map(inkBox)].map((b) => grow(b, 4));
+  return (state.tags ?? []).flatMap((tag) => {
+    const room = rooms.find((r) => r.id === tag.room);
+    const rect = roomRect(g, tag.room);
+    const plan = planRoom(g, tag.room);
+    if (!room || !rect || !plan) return [];
+    const w = tagWidth(tag.name); const h = TAG_H;
+    const walls = plan.polygon.map((p) => canvasToFloor(g, p));
+    const centre = canvasToFloor(g, plan.center);
+    let best = centre; let bestScore = Infinity;
+    for (let i = 0; i <= 16; i += 1) for (let j = 0; j <= 16; j += 1) {
+      const p = {
+        x: clamp(clamp(rect.x + rect.w * i / 16, rect.x + w / 2 + 6, rect.x + rect.w - w / 2 - 6), w / 2, g.width - w / 2),
+        y: clamp(clamp(rect.y + rect.h * j / 16, rect.y + h / 2 + 6, rect.y + rect.h - h / 2 - 6), h / 2, g.height - h / 2),
+      };
+      const box = { x0: p.x - w / 2, y0: p.y - h / 2, x1: p.x + w / 2, y1: p.y + h / 2 };
+      const covered = taken.reduce((sum, b) => sum + Math.max(0, Math.min(box.x1, b.x1) - Math.max(box.x0, b.x0)) * Math.max(0, Math.min(box.y1, b.y1) - Math.max(box.y0, b.y0)), 0);
+      const out = boxCorners(box).filter((c) => !insidePolygon(c, walls)).length;
+      const score = covered * 1_000 + out * 200 + Math.hypot(p.x - centre.x, p.y - centre.y);
+      if (score < bestScore) { bestScore = score; best = p; }
+    }
+    taken.push({ x0: best.x - w / 2 - 4, y0: best.y - h / 2 - 4, x1: best.x + w / 2 + 4, y1: best.y + h / 2 + 4 });
+    return [{ ...tag, roomLabel: room.label, x: round(best.x), y: round(best.y), w, h }];
+  });
+}
+
 export function layoutFloor(state: MapPanelBlock, floor: 1 | 2, width: number, height: number, turn: FloorOrientation = 'upright'): FloorLayout {
-  const geometry = floorGeometry(width, height, turn);
+  const geometry = floorGeometry(width, height, turn, state.plan);
   const rooms = state.floors.find((f) => f.floor === floor)?.rooms ?? [];
   const { marks, skipped } = floorMarks(state, floor, geometry);
   // Where the dogs would lie among the spaced marks, so the names and the prints leave them room,
@@ -1184,7 +1239,9 @@ export function layoutFloor(state: MapPanelBlock, floor: 1 | 2, width: number, h
     });
   }
   const names = labels.map((l) => inkBox(l));
-  const prints = roomFootprints(rooms, geometry, [...glyphs, ...(dogs ? dogsDrawn(dogs) : []), ...names], dogs ? [dogsBerth(dogs)] : []);
+  const tags = placeTags(state, floor, geometry, marks, labels);
+  const tagBoxes = tags.map((t) => ({ x0: t.x - t.w / 2, y0: t.y - t.h / 2, x1: t.x + t.w / 2, y1: t.y + t.h / 2 }));
+  const prints = roomFootprints(rooms, geometry, [...glyphs, ...(dogs ? dogsDrawn(dogs) : []), ...names, ...tagBoxes], dogs ? [dogsBerth(dogs)] : []);
   return {
     geometry,
     marks,
@@ -1194,6 +1251,7 @@ export function layoutFloor(state: MapPanelBlock, floor: 1 | 2, width: number, h
     dogs,
     dogsTarget,
     labels,
+    tags,
   };
 }
 

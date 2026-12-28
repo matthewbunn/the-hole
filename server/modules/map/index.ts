@@ -29,7 +29,6 @@ import {
   isMapDemo,
   sharedMapHomeAssistant as homeAssistant,
 } from '../../demo/index.ts';
-import { ROOM_ART } from './roomart.ts';
 import {
   MAP_LAYOUT_VERSION,
   MAP_LAYOUT_VERSION_V1,
@@ -61,18 +60,23 @@ import {
 } from './ownership.ts';
 import { roomsWithSomeone } from './presence.ts';
 import { AREAS, ROOMS } from './rooms.ts';
+import { currentHouse, tagSpots, type House, type HouseTagSpot } from './house.ts';
+import { placeInHouse } from './house-plan.ts';
 import {
   houseDisplayName,
   mapSeedAreas,
   seedMapEntities,
 } from './seed.ts';
 
-const FLOORS = ([1, 2] as const).map((floor) => ({
-  floor,
-  rooms: ROOMS.filter((room) => room.floor === floor).map(
-    ({ floor: _floor, ...room }) => room,
-  ),
-}));
+/** The floors with rooms on them: both of the made-up house's, or the one of a household's own plan. */
+function floorsOf(house: House) {
+  return ([1, 2] as const).filter((floor) => house.plan === null || floor === 1).map((floor) => ({
+    floor,
+    rooms: house.rooms.filter((room) => room.floor === floor).map(
+      ({ floor: _floor, ...room }) => room,
+    ),
+  }));
+}
 
 const MOTION_RECENT_MS = 30_000;
 const DOG_RESTING_MS = 20 * 60 * 1_000;
@@ -196,9 +200,17 @@ function mapEntities(db: DB, visibleOnly = false): MapEntityRow[] {
     .all();
   if (rows.length === 0 && isMapDemo()) {
     const anyRow = db.query<{ one: number }, []>('SELECT 1 AS one FROM map_entities LIMIT 1').get();
-    if (!anyRow) return demoMapEntities(visibleOnly) as MapEntityRow[];
+    if (!anyRow) return inHouse(demoMapEntities(visibleOnly) as MapEntityRow[], visibleOnly);
   }
-  return rows;
+  return inHouse(rows, visibleOnly);
+}
+
+/** The rows as they stand in a household's own plan (placeInHouse); the made-up house's are as saved. */
+function inHouse(rows: MapEntityRow[], visibleOnly: boolean): MapEntityRow[] {
+  const { plan } = currentHouse();
+  if (!plan) return rows;
+  const placed = rows.map((row) => placeInHouse(row, plan.view));
+  return visibleOnly ? placed.filter((row) => row.room !== null) : placed;
 }
 
 const SPELL_ENTITY_ID = /^(scene|script|automation)\.[a-z0-9_]+$/;
@@ -206,18 +218,18 @@ const SPELL_ENTITY_ID = /^(scene|script|automation)\.[a-z0-9_]+$/;
 // The closed registry of zones a spell may claim, in the order the strip
 // groups them: areas first, then rooms by floor then label. The whole house
 // is not a zone — it is the absence of one (zone NULL), pinned above these.
-export const SPELL_ZONES: readonly { id: string; label: string; kind: 'area' | 'room' }[] = [
-  ...AREAS.map((area) => ({ id: area.id, label: area.label, kind: 'area' as const })),
-  ...[...ROOMS]
-    .sort((a, b) => a.floor - b.floor || a.label.localeCompare(b.label))
-    .map((room) => ({ id: room.id, label: room.label, kind: 'room' as const })),
-];
-
-const SPELL_ZONE_IDS = new Set(SPELL_ZONES.map((zone) => zone.id));
+export function spellZones(house: House = currentHouse()): { id: string; label: string; kind: 'area' | 'room' }[] {
+  return [
+    ...house.areas.map((area) => ({ id: area.id, label: area.label, kind: 'area' as const })),
+    ...[...house.rooms]
+      .sort((a, b) => a.floor - b.floor || a.label.localeCompare(b.label))
+      .map((room) => ({ id: room.id, label: room.label, kind: 'room' as const })),
+  ];
+}
 
 function spellZone(value: unknown): string | null {
   if (value === null) return null;
-  if (typeof value === 'string' && SPELL_ZONE_IDS.has(value)) return value;
+  if (typeof value === 'string' && spellZones().some((zone) => zone.id === value)) return value;
   throw badRequest('that is not a room or area of this house');
 }
 
@@ -229,10 +241,12 @@ function mapSpells(db: DB): MapSpellRow[] {
         ORDER BY sort, id`,
     )
     .all();
-  if (rows.length === 0 && isMapDemo()) {
-    return demoMapSpells();
-  }
-  return rows;
+  const spells = rows.length === 0 && isMapDemo() ? demoMapSpells() : rows;
+  const house = currentHouse();
+  if (!house.plan) return spells;
+  // a spell for a room this house does not have is a spell for the whole house
+  const zones = new Set(spellZones(house).map((zone) => zone.id));
+  return spells.map((spell) => (spell.zone === null || zones.has(spell.zone) ? spell : { ...spell, zone: null }));
 }
 
 function visibleMapSpells(db: DB, includeAdults: boolean): MapSpellRow[] {
@@ -285,7 +299,12 @@ function exportMap(db: DB): ExportFile[] {
   return [
     {
       path: 'map/entities.json',
-      content: JSON.stringify({ coordinate_system: MAP_LAYOUT_VERSION, entities }, null, 2) + '\n',
+      content: JSON.stringify({
+        coordinate_system: MAP_LAYOUT_VERSION,
+        entities,
+        // the rooms of a household's own plan, so its rows restore on a Hearth without that file
+        ...(currentHouse().plan ? { rooms: currentHouse().rooms.map((room) => room.id) } : {}),
+      }, null, 2) + '\n',
     },
     {
       path: 'map/spells.json',
@@ -340,11 +359,14 @@ function restoreMap(db: DB, files: readonly ExportFile[]): void {
   let layoutVersion: string | null = null;
   const parsedEntities: unknown = JSON.parse(read(entitiesPath));
   let entities: unknown[];
+  let ownRooms: string[] = [];
   if (Array.isArray(parsedEntities)) {
     entities = parsedEntities;
   } else {
     if (!parsedEntities || typeof parsedEntities !== 'object'
-      || !exactKeys(parsedEntities as Record<string, unknown>, ['coordinate_system', 'entities'])) {
+      || !exactKeys(parsedEntities as Record<string, unknown>, [
+        'coordinate_system', 'entities', ...(Object.hasOwn(parsedEntities, 'rooms') ? ['rooms'] : []),
+      ])) {
       throw new Error('map/entities.json must contain an array or a coordinate_system/entities object');
     }
     const envelope = parsedEntities as Record<string, unknown>;
@@ -356,6 +378,12 @@ function restoreMap(db: DB, files: readonly ExportFile[]): void {
     }
     if (!Array.isArray(envelope.entities)) {
       throw new Error('map/entities.json entities must contain an array');
+    }
+    if (envelope.rooms !== undefined) {
+      if (!Array.isArray(envelope.rooms) || !envelope.rooms.every((id) => typeof id === 'string' && /^[a-z][a-z0-9-]{0,31}$/.test(id))) {
+        throw new Error('map/entities.json rooms must list room ids');
+      }
+      ownRooms = envelope.rooms;
     }
     layoutVersion = envelope.coordinate_system as string;
     entities = envelope.entities;
@@ -387,6 +415,9 @@ function restoreMap(db: DB, files: readonly ExportFile[]): void {
   const roomFloors = new Map<string, 1 | 2>(
     ROOMS.map(({ id, floor }) => [id, floor] as const),
   );
+  // A household's own plan has one floor and may use a made-up house's room id on another one.
+  const ownRoomIds = new Set([...ownRooms, ...(currentHouse().plan ? currentHouse().rooms.map((room) => room.id) : [])]);
+  const knownRoom = (room: string) => roomFloors.has(room) || ownRoomIds.has(room);
   const nullableString = (value: unknown) =>
     value === null || (typeof value === 'string' && value.length > 0);
   const nullableCoordinate = (value: unknown) =>
@@ -409,7 +440,7 @@ function restoreMap(db: DB, files: readonly ExportFile[]): void {
         row.room === null
           ? row.floor === null
           : typeof row.room === 'string'
-            && roomFloors.get(row.room) === row.floor;
+            && (roomFloors.get(row.room) === row.floor || (row.floor === 1 && ownRoomIds.has(row.room)));
       if (
         !exactKeys(row, [
           'display_name',
@@ -499,6 +530,7 @@ function restoreMap(db: DB, files: readonly ExportFile[]): void {
     const spellZoneIds = new Set<string>([
       ...AREAS.map((area) => area.id),
       ...ROOMS.map((room) => room.id),
+      ...ownRoomIds,
     ]);
     for (const [i, value] of spells.entries()) {
       if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -570,7 +602,7 @@ function restoreMap(db: DB, files: readonly ExportFile[]): void {
       if (
         !exactKeys(row, ['at', 'room'])
         || typeof row.room !== 'string'
-        || !roomFloors.has(row.room)
+        || !knownRoom(row.room)
         || dogRooms.has(row.room)
         || !validIso(row.at)
       ) {
@@ -589,6 +621,8 @@ function dogPresence(
   client: HomeAssistantClient | undefined,
   at: Date,
 ): { room: string; at: string | null; mode: 'awake' | 'resting' | 'den' } {
+  // The cameras' rooms below are the made-up house's; a household's own plan shows its pets by name tag.
+  if (currentHouse().plan) return { room: '', at: null, mode: 'den' };
   const seenAt = at.toISOString();
   const activeRooms = new Set(
     Object.entries(DOG_SENSOR_ROOMS).flatMap(([camera, room]) =>
@@ -743,7 +777,8 @@ function state(
     byRoom.set(entity.room!, roomEntities);
   }
 
-  const floors = FLOORS.map(({ floor, rooms }) => ({
+  const house = currentHouse();
+  const floors = floorsOf(house).map(({ floor, rooms }) => ({
     floor,
     rooms: rooms.map((room) => {
       const roomEntities = byRoom.get(room.id) ?? [];
@@ -764,7 +799,8 @@ function state(
 
   return {
     floors,
-    roomArt: ROOM_ART,
+    roomArt: house.roomArt,
+    ...(house.plan ? { plan: house.plan.view } : {}),
     devices: entities.map((entity) => mapDevice(
       entity,
       client?.getState(entity.entity_id),
@@ -772,9 +808,15 @@ function state(
       includeAdultSpells,
     )),
     spells: visibleMapSpells(db, includeAdultSpells),
-    spellZones: SPELL_ZONES,
+    spellZones: spellZones(house),
     dogs: dogPresence(db, client, at),
   };
+}
+
+/** The name tags of a household's own plan, the key absent with nobody to show. */
+function tagFields(client: HomeAssistantClient | undefined): { tags?: HouseTagSpot[] } {
+  const tags = tagSpots(currentHouse(), client);
+  return tags.length ? { tags } : {};
 }
 
 /**
@@ -786,6 +828,7 @@ function state(
 function anonymousPanelState(
   db: DB,
   client: HomeAssistantClient | undefined,
+  known: boolean,
   at = new Date(),
 ) {
   const shown = state(db, client, at);
@@ -795,6 +838,8 @@ function anonymousPanelState(
   );
   return {
     ...shown,
+    // names of who is where go to the wall's own network, not to every device in the house
+    ...(known ? tagFields(client) : {}),
     floors: shown.floors.map((floor) => ({
       ...floor,
       rooms: floor.rooms.map((room) => (someone.has(room.id) ? { ...room, someone: true as const } : room)),
@@ -803,15 +848,17 @@ function anonymousPanelState(
 }
 
 function mapping(db: DB, client: HomeAssistantClient | undefined) {
+  const house = currentHouse();
   return {
-    floors: FLOORS,
-    roomArt: ROOM_ART,
+    floors: floorsOf(house),
+    roomArt: house.roomArt,
+    ...(house.plan ? { plan: house.plan.view } : {}),
     devices: mapEntities(db).map((entity) => ({
       ...entity,
       hidden: entity.hidden === 1,
     })),
     spells: mapSpells(db).filter(spell => !isDinnerScript(spell.entity_id)),
-    spellZones: SPELL_ZONES,
+    spellZones: spellZones(house),
     spellEntities: spellCandidates(client),
   };
 }
@@ -1075,10 +1122,10 @@ function entity(db: DB, entityId: unknown): MapEntityRow {
         WHERE entity_id = ?`,
     )
     .get(entityId);
-  if (row) return row;
+  if (row) return inHouse([row], false)[0]!;
   if (isMapDemo() && !db.query<{ one: number }, []>('SELECT 1 AS one FROM map_entities LIMIT 1').get()) {
     const demo = demoMapEntities(false).find((e) => e.entity_id === entityId);
-    if (demo) return demo as MapEntityRow;
+    if (demo) return inHouse([demo as MapEntityRow], false)[0]!;
   }
   throw notFound('no such map device');
 }
@@ -1304,7 +1351,7 @@ function mappingValue(
   const nextRoom = 'room' in input ? input.room : current.room;
   const nextFloor = 'floor' in input ? input.floor : current.floor;
   const roomDefinition = typeof nextRoom === 'string'
-    ? ROOMS.find((room) => room.id === nextRoom)
+    ? currentHouse().roomById.get(nextRoom)
     : undefined;
 
   if ('room' in input) {
@@ -1403,6 +1450,14 @@ function mappingValue(
     ) {
       assignments.push('placed_by = ?');
       values.push(placedBy(actor));
+      if (currentHouse().plan) {
+        // `current` is where the plan shows the mark, which the row itself may not hold: save it whole
+        for (const key of ['room', 'floor', 'x', 'y'] as const) {
+          if (changedKeys.includes(key)) continue;
+          assignments.push(`${key} = ?`);
+          values.push(current[key]);
+        }
+      }
     }
     if (changedKeys.includes('display_name')) {
       // A Keeper-chosen name is owned: the house's refresh never overwrites it.
@@ -1437,7 +1492,13 @@ async function refreshMapping(db: DB): Promise<MapRefreshReport> {
   const states = client.getStates();
   if (!states.length) throw badRequest('the house has nothing to report');
 
-  const seeded = seedMapEntities(db, states, mapSeedAreas());
+  const { plan } = currentHouse();
+  // With a household's own plan the rooms come from the house's own areas, never the sample's.
+  let areas = mapSeedAreas();
+  if (plan) {
+    try { areas = await client.entityAreas(); } catch { areas = {}; }
+  }
+  const seeded = seedMapEntities(db, states, areas, new Date(), plan);
   const byId = new Map(states.map((state) => [state.entity_id, state]));
   const rows = db
     .query<{ entity_id: string; display_name: string; named_by: string | null }, []>(
@@ -1521,7 +1582,7 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
   if (ctx.subPath.startsWith('/together')) return together.panel(ctx);
   if (ctx.method === 'GET' && ctx.subPath === '/state') {
     const client = await homeAssistant();
-    return json(anonymousPanelState(ctx.db, client));
+    return json(anonymousPanelState(ctx.db, client, outside.onTheWallsNetwork(ctx.ip)));
   }
 
   if (ctx.method === 'GET' && ctx.subPath === '/outside') {
@@ -1721,6 +1782,8 @@ export const map: HearthModule = {
         const dinner = dinnerControl(ctx, house);
         return {
           ...state(ctx.db, house, new Date(), isAdmin(ctx.actor)),
+          // who is where is for the household's own eyes: never an agent's token
+          ...(ctx.actor.kind === 'user' ? tagFields(house) : {}),
           ...(dinner ? { dinner } : {}),
           ...(outside.pageIsOn(settings.readSettings(ctx.db)) ? { outside: true } : {}),
         };
@@ -1962,7 +2025,7 @@ export const map: HearthModule = {
     warmHomeAssistant();
     const client = currentHomeAssistant();
     const house = settings.readSettings(ctx.db);
-    const shown = anonymousPanelState(ctx.db, client, ctx.today);
+    const shown = anonymousPanelState(ctx.db, client, outside.onTheWallsNetwork(ctx.ip), ctx.today);
     // The weather is lane D3's (`weather.ts`); while it is off the block is the house state alone.
     return withLaneFields(together.available(ctx.db, null, ctx.ip) ? { ...shown, together: true } : shown, [
       ['weather', weather, () => weather.panelWeather(ctx.db, client, ctx.today)],

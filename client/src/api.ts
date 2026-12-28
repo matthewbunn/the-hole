@@ -26,6 +26,9 @@ import type * as togetherMeals from '../../server/modules/map/together/meals.ts'
 import type * as togetherMemories from '../../server/modules/map/together/memories.ts';
 import type * as togetherGoodnight from '../../server/modules/map/together/goodnight.ts';
 import type * as togetherUtility from '../../server/modules/map/together/utility.ts';
+import type { HousePlanView } from '../../server/modules/map/house-plan.ts';
+import type { HouseTagSpot } from '../../server/modules/map/house.ts';
+export type { HousePlanView, HouseTagSpot };
 export type Person = {
   id: string;
   name: string;
@@ -264,6 +267,8 @@ export type MapMapping = {
   }[];
   devices: MapMappingDevice[];
   roomArt: Record<string, MapRoomArt>;
+  /** The household's own floor plan, absent while the Map shows the sample house (docs/FLOOR-PLAN.md). */
+  plan?: HousePlanView;
   spells: MapSpell[];
   spellZones: MapSpellZone[];
   spellEntities: MapSpellCandidate[];
@@ -293,6 +298,10 @@ export type MapLiveState = {
     mode: 'awake' | 'resting' | 'den';
   };
   roomArt: Record<string, MapRoomArt>;
+  /** The household's own floor plan, absent while the Map shows the sample house (docs/FLOOR-PLAN.md). */
+  plan?: HousePlanView;
+  /** The plan's name tags: who is in which room now, absent with nobody to show. */
+  tags?: HouseTagSpot[];
   spells: MapSpell[];
   spellZones: MapSpellZone[];
 };

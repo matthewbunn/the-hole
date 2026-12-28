@@ -92,6 +92,7 @@ Everything private lives in these files: `.env` beside this page, the others in 
 | `.env` | Addresses, keys and switches ([example](.env.example)) |
 | `family.local.json` | Your family ([example](data/family.json)) |
 | `pets.local.json` | Your pets and their buttons ([example](data/pets.example.json)) |
+| `floor-plan.local.json` | Your own rooms on the Map ([how](docs/FLOOR-PLAN.md)) |
 | `house.local.json` | Lights and doors for Outside ([example](data/house.example.json)) |
 | `house/` | Pictures of your own house ([how](docs/LIVE-HOUSE.md#your-own-house)) |
 | `together.local.json` | The two people ([how](docs/together/README.md#turn-it-on)) |

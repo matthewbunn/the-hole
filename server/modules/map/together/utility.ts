@@ -1,7 +1,7 @@
 /** Only the sensors named in the local configuration can leave the HA cache. */
 import { currentHomeAssistant, type HomeAssistantClient } from '../../../ha.ts';
 import { badRequest } from '../../../lib/http.ts';
-import { ROOM_BY_ID } from '../rooms.ts';
+import { currentHouse } from '../house.ts';
 import type { TogetherContext } from './core.ts';
 
 type Health = 'ok' | 'attention' | 'unknown';
@@ -63,7 +63,7 @@ function monitor(ha: HomeAssistantClient | undefined, config: Fields, now: numbe
 }
 
 function spot(id: unknown): Spot | null {
-  const room = typeof id === 'string' ? ROOM_BY_ID.get(id) : undefined;
+  const room = typeof id === 'string' ? currentHouse().roomById.get(id) : undefined;
   return room ? { label: room.label, floor: room.floor, x: room.cx, y: room.cy } : null;
 }
 
@@ -109,7 +109,9 @@ export function read(ctx: TogetherContext) {
   const watts = sum(rooms.map(r => r.watts));
   const missingMeters = devices.filter(d => d.watts === null).length;
   const rate = limit(config.rate, 10_000);
+  const plan = currentHouse().plan?.view;
   return {
+    ...(plan ? { plan } : {}),
     connected: !!ha, location: spot(config.room), monitors, rooms, watts, missingMeters,
     attention: monitors.filter(m => m.health === 'attention').length,
     unknown: monitors.filter(m => m.health === 'unknown').length + missingMeters,

@@ -4,7 +4,8 @@ import type { DB } from '../../../db.ts';
 import { currentHomeAssistant, sharedHomeAssistant, type HomeAssistantClient } from '../../../ha.ts';
 import { isMapDemo } from '../../../demo/index.ts';
 import { badRequest, forbidden } from '../../../lib/http.ts';
-import { ROOMS, ROOM_BY_ID } from '../rooms.ts';
+import { currentHouse } from '../house.ts';
+import { roomForArea } from '../house-plan.ts';
 import { readingNow, weatherEntity } from '../weather.ts';
 import type { TogetherContext } from './core.ts';
 
@@ -42,9 +43,11 @@ function state(client: HomeAssistantClient | undefined, entity: unknown) {
 function roomAt(ctx: TogetherContext, area: string) {
   if (!area) return null;
   const key = roomKey(area);
+  const { plan, rooms, roomById } = currentHouse();
   const alias = Object.entries(fields(ctx.config.rooms)).find(([name]) => roomKey(name) === key);
-  return alias ? ROOM_BY_ID.get(text(alias[1])) ?? null
-    : ROOMS.find(row => row.id === key || roomKey(row.label) === key) ?? null;
+  return alias ? roomById.get(text(alias[1])) ?? null
+    : plan ? roomById.get(roomForArea(plan, area) ?? '') ?? null
+    : rooms.find(row => row.id === key || roomKey(row.label) === key) ?? null;
 }
 
 function location(client: HomeAssistantClient | undefined, config: Fields): Status {
@@ -113,8 +116,10 @@ export function read(ctx: TogetherContext) {
   const now = snapshot(ctx, client);
   const history = ctx.config.history === true && !ctx.wall;
   const me = ctx.me?.username;
+  const plan = currentHouse().plan?.view;
   return {
     ...now,
+    ...(plan ? { plan } : {}),
     connected: !!client,
     configured: ctx.people.some(p => {
       const entry = personConfig(ctx, p.username);
