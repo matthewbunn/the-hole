@@ -1181,7 +1181,7 @@ export type DemoMapEntityRow = {
   floor: number | null;
   x: number | null;
   y: number | null;
-  kind: 'light' | 'switch' | 'media' | 'camera' | 'door' | 'motion' | 'temp';
+  kind: 'light' | 'switch' | 'media' | 'camera' | 'door' | 'motion' | 'temp' | 'lock' | 'vacuum';
   display_name: string;
   hidden: number;
   placed_by: string | null;

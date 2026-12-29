@@ -102,7 +102,7 @@ const PANEL_ACTOR = {
   scopes: [],
 } as const satisfies Actor;
 
-type MapKind = 'light' | 'switch' | 'media' | 'camera' | 'door' | 'motion' | 'temp';
+type MapKind = 'light' | 'switch' | 'media' | 'camera' | 'door' | 'motion' | 'temp' | 'lock' | 'vacuum';
 type MapEntityRow = {
   entity_id: string;
   room: string | null;
@@ -411,6 +411,8 @@ function restoreMap(db: DB, files: readonly ExportFile[]): void {
     'door',
     'motion',
     'temp',
+    'lock',
+    'vacuum',
   ]);
   const roomFloors = new Map<string, 1 | 2>(
     ROOMS.map(({ id, floor }) => [id, floor] as const),
@@ -769,7 +771,9 @@ function state(
   at = new Date(),
   includeAdultSpells = false,
 ) {
-  const entities = mapEntities(db, true);
+  // In a household's own plan every mark is where a Keeper wants it, so every one shows on the whole floor;
+  // the made-up house keeps its pick of a few (hero) for a floor drawn full of them.
+  const entities = currentHouse().plan ? mapEntities(db, true).map((entity) => ({ ...entity, hero: 1 })) : mapEntities(db, true);
   const byRoom = new Map<string, MapEntityRow[]>();
   for (const entity of entities) {
     const roomEntities = byRoom.get(entity.room!) ?? [];
@@ -861,6 +865,36 @@ function mapping(db: DB, client: HomeAssistantClient | undefined) {
     spellZones: spellZones(house),
     spellEntities: spellCandidates(client),
   };
+}
+
+/**
+ * What the map builder adds to the mapping: the area the house has each device in, which ones the house
+ * itself calls settings, and whether there is a real house to read new devices from. Read when asked, never kept.
+ */
+async function builderHouse(client: HomeAssistantClient | undefined): Promise<{ sample: boolean; connected: boolean; areas: Record<string, string>; minor: string[] }> {
+  const sample = isMapDemo(); // its made-up devices are never written down, so there is nothing to save
+  if (sample || !client) return { sample, connected: false, areas: {}, minor: [] };
+  try {
+    const { areas, minor } = await client.entityRegistry();
+    return {
+      sample,
+      connected: true,
+      areas: Object.fromEntries(Object.entries(areas).flatMap(([area, ids]) => ids.map((id) => [id, area]))),
+      minor: [...minor],
+    };
+  } catch {
+    return { sample, connected: true, areas: {}, minor: [] };
+  }
+}
+
+/** The most marks one save of the map builder may change. */
+const MAPPING_BATCH_MAX = 500;
+
+function mappingChanges(input: unknown): Record<string, unknown>[] {
+  const changes = input && typeof input === 'object' && !Array.isArray(input) ? (input as { changes?: unknown }).changes : undefined;
+  if (!Array.isArray(changes) || !changes.length) throw badRequest('say what should change');
+  if (changes.length > MAPPING_BATCH_MAX) throw badRequest('that is too many changes at once');
+  return changes as Record<string, unknown>[];
 }
 
 function spellId(value: unknown): number {
@@ -1495,10 +1529,11 @@ async function refreshMapping(db: DB): Promise<MapRefreshReport> {
   const { plan } = currentHouse();
   // With a household's own plan the rooms come from the house's own areas, never the sample's.
   let areas = mapSeedAreas();
+  let minor = new Set<string>();
   if (plan) {
-    try { areas = await client.entityAreas(); } catch { areas = {}; }
+    try { ({ areas, minor } = await client.entityRegistry()); } catch { areas = {}; }
   }
-  const seeded = seedMapEntities(db, states, areas, new Date(), plan);
+  const seeded = seedMapEntities(db, states, areas, new Date(), plan, minor);
   const byId = new Map(states.map((state) => [state.entity_id, state]));
   const rows = db
     .query<{ entity_id: string; display_name: string; named_by: string | null }, []>(
@@ -1761,6 +1796,10 @@ export const map: HearthModule = {
       name: 'map/016_retired_settings.sql',
       sql: readFileSync(join(import.meta.dir, 'migrations', '016_retired_settings.sql'), 'utf8'),
     },
+    {
+      name: 'map/017_locks_vacuums.sql',
+      sql: readFileSync(join(import.meta.dir, 'migrations', '017_locks_vacuums.sql'), 'utf8'),
+    },
   ],
 
   start: together.start,
@@ -1897,6 +1936,33 @@ export const map: HearthModule = {
           updated.changed,
         );
         return updated.entity;
+      },
+    },
+    {
+      method: 'GET',
+      path: '/mapping/builder',
+      scope: 'map:read',
+      admin: true,
+      handler: async (ctx) => {
+        const client = await homeAssistant();
+        return { ...mapping(ctx.db, client), house: await builderHouse(client) };
+      },
+    },
+    {
+      // One Save of the map builder: every change lands, or none does.
+      method: 'POST',
+      path: '/mapping/batch',
+      scope: 'map:write',
+      admin: true,
+      handler: async (ctx) => {
+        const changes = mappingChanges(await ctx.body<unknown>());
+        return ctx.db.transaction(() => ({
+          devices: changes.map((change) => {
+            const updated = mappingValue(ctx.db, ctx.actor, change);
+            audit(ctx.db, ctx.actor, 'map.mapping', updated.entity.entity_id, updated.changed);
+            return updated.entity;
+          }),
+        })).immediate();
       },
     },
     {

@@ -614,6 +614,11 @@ export class HomeAssistantClient {
    * Read from the house's registries when asked, never kept.
    */
   async entityAreas(): Promise<Record<string, string[]>> {
+    return (await this.entityRegistry()).areas;
+  }
+
+  /** The same read, with the entities the house itself hides or files under a device's settings and diagnostics. */
+  async entityRegistry(): Promise<{ areas: Record<string, string[]>; minor: Set<string> }> {
     const [rawAreas, rawEntities, rawDevices] = await Promise.all([
       this.registryRequest('config/area_registry/list'), this.registryRequest('config/entity_registry/list_for_display'), this.registryRequest('config/device_registry/list'),
     ]);
@@ -622,12 +627,15 @@ export class HomeAssistantClient {
     const names = new Map(rawAreas.filter((area) => typeof area?.area_id === 'string' && typeof area.name === 'string').map((area) => [area.area_id as string, area.name as string]));
     const devices = new Map(rawDevices.filter((device) => typeof device?.id === 'string').map((device) => [device.id as string, device.area_id as unknown]));
     const out = new Map<string, string[]>();
+    const minor = new Set<string>();
     for (const entry of entries) {
       const id: unknown = entry?.ei ?? entry?.entity_id; // the display registry's short keys: ei, ai, di
       const name = names.get((entry?.ai ?? entry?.area_id ?? devices.get(entry?.di ?? entry?.device_id)) as string);
       if (typeof id === 'string' && name) out.set(name, [...(out.get(name) ?? []), id]);
+      // ec (0 config, 1 diagnostic) and hb are there only when set
+      if (typeof id === 'string' && ((entry?.ec ?? entry?.entity_category ?? null) !== null || entry?.hb === true || (entry?.hidden_by ?? null) !== null)) minor.add(id);
     }
-    return Object.fromEntries(out);
+    return { areas: Object.fromEntries(out), minor };
   }
 
   private async registryRequest(type: 'config/area_registry/list' | 'config/entity_registry/list_for_display' | 'config/device_registry/list'): Promise<unknown> {

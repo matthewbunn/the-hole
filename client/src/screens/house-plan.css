@@ -40,6 +40,9 @@
 .house-tag.is-page i { width: 22px; height: 22px; font-size: 13px; }
 .house-tag.is-page svg { width: 18px; height: 18px; }
 
+/* a lock or a robot vacuum on the Map: shown, never pressed */
+.map-plain-mark { width: 24px; height: 24px; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
 /* room names on the page's plan: plain hand lettering, sized to the room (planRoomLabel) */
 .map-room-label.is-own { letter-spacing: 0; text-transform: none; font-size: var(--own-size, 22px); }
 .map-html-label-layer .map-room-label.is-own { font-size: 17px; text-align: center; line-height: 1.05; }
