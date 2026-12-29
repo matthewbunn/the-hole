@@ -89,12 +89,14 @@ const WIDE = 920;
 /** A page that is not on the screen has no width at all; it is laid out as the narrowest phone. */
 const NARROWEST = 280;
 const GUTTER = 16;
+/** What the hours and the week beside them take under a wide picture, with the space around them. */
+const AHEAD = 268;
 
 export function outsideRoom({ width: given, tall }: OutsideRoom): OutsideRoomView {
   const width = Math.max(NARROWEST, given);
   const wide = width >= WIDE;
   const inner = Math.min(width - 2 * GUTTER, 1288);
-  const height = wide ? Math.min(width * 0.517, Math.max(440, tall * 0.7)) : Math.min(width * 1.18, 560, Math.max(300, tall * 0.62));
+  const height = wide ? Math.min(width * 0.517, Math.max(440, Math.min(tall * 0.7, tall - AHEAD))) : Math.min(width * 1.18, 560, Math.max(300, tall * 0.62));
   return {
     wide, width, height: Math.round(height),
     // On a large window the picture shows more of its land rather than larger grain.

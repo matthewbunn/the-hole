@@ -188,6 +188,8 @@ describe("Marauder's Map room flap", () => {
     expect(html).toContain('aria-labelledby="map-room-flap-title"');
     expect(html).toContain('src="/map/rooms/kitchen.webp"');
     expect(html).toContain('Step into Kitchen');
+    // the sheet knows the room's shape, so app.css can fit the whole of it in the window
+    expect(html).toContain('--room-aspect:');
     expect(html).toContain('map-room-flap-still');
   });
 
