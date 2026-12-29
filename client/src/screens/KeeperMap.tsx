@@ -211,6 +211,8 @@ export const MAP_KIND_FILTERS: readonly {
   { kind: 'door', label: 'Doors' },
   { kind: 'motion', label: 'Motion' },
   { kind: 'temp', label: 'Temps' },
+  { kind: 'lock', label: 'Locks' },
+  { kind: 'vacuum', label: 'Vacuums' },
 ];
 
 export function matchesMapFilter(
@@ -885,6 +887,8 @@ export function KeeperMapEditor({
         ) : null}
       </div>
 
+      <p className="meta"><a className="cta quiet" href="/map/builder">Open the map builder: drag and drop</a></p>
+
       <p className="ad-notice" role="status" aria-live="polite" aria-atomic="true">
         {notice}
       </p>
@@ -1030,7 +1034,7 @@ export function KeeperMapEditor({
                     {device.display_name}
                   </span>
                 ) : null}
-                {!device.hidden ? (
+                {!device.hidden && !mapping.plan ? (
                   <button
                     className={`ad-map-marker-hero-toggle ad-map-marker-hero-${point.x > 70 ? 'left' : 'right'}`}
                     type="button"
@@ -1159,7 +1163,7 @@ export function KeeperMapEditor({
                     busyEntity={busyEntity}
                     onToggleHidden={onToggleHidden}
                     onBeginRename={onBeginRename}
-                    onToggleHero={onToggleHero}
+                    onToggleHero={mapping.plan ? undefined : onToggleHero}
                     onOpenFineTune={onOpenFineTune}
                     onSendToDrawer={onSendToDrawer}
                   />

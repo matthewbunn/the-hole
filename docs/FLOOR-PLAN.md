@@ -15,8 +15,8 @@ wall, on phones and on the Keeper page. The file is private: git and the contain
    | On the computer itself | `data/floor-plan.local.json` | Nothing |
    | In a container | The folder mounted at `/app/var` | `BURROW_FLOOR_PLAN=/app/var/floor-plan.local.json` in `.env` |
 
-3. Open **Keeper, rooms & live marks** and press **Ask the house**. Lights, speakers and sensors go to the room
-   that has the same name as their area in Home Assistant. Drag any mark to its real spot.
+3. Open the **Map** and press **Edit map** ([the map builder](MAP-BUILDER.md)). Lights, speakers and sensors are
+   already in the room that has the same name as their area in Home Assistant. Drag each one to its real spot and save.
 
 Take the file away and the made-up house is back.
 

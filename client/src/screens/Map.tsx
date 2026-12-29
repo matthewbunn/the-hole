@@ -638,6 +638,8 @@ function deviceState(device: MapDevice): string {
 export function isMapTopDevice(device: Pick<MapDevice, 'hero' | 'kind'>): boolean {
   return (
     device.kind === 'door'
+    || device.kind === 'lock'
+    || device.kind === 'vacuum'
     || (
       device.hero === 1
       && (
@@ -771,6 +773,12 @@ export function MapDeviceGlyph({
         </span>
       ) : kind === 'door' ? (
         <span className="map-door-leaf" />
+      ) : kind === 'lock' || kind === 'vacuum' ? (
+        <svg className="map-plain-mark" viewBox="0 0 24 24" aria-hidden="true">
+          <path d={kind === 'lock'
+            ? 'M6.500 11h11v9h-11zM8.500 11V8a3.500 3.500 0 0 1 7 0v3M12 14.500v2'
+            : 'M12 3.500a8.500 8.500 0 1 0 0 17a8.500 8.500 0 0 0 0-17zM12 7a2 2 0 1 0 0 4a2 2 0 0 0 0-4zM6 16h12'} />
+        </svg>
       ) : kind === 'motion' ? (
         <svg className="map-motion-mark" viewBox="0 0 22 22" aria-hidden="true">
           <path d="M7 3c2 0 3 1.8 3 4 0 1.8-1 3-1.8 3.8-.5.5-.8 1-.8 1.7H6.6c0-.7-.3-1.2-.8-1.7C5 10 4 8.8 4 7c0-2.2 1-4 3-4zm7 7c2 0 3 1.8 3 4 0 1.8-1 3-1.8 3.8-.5.5-.8 1-.8 1.7h-.8c0-.7-.3-1.2-.8-1.7C12 17 11 15.8 11 14c0-2.2 1-4 3-4z" />

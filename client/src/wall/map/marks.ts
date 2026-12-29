@@ -119,6 +119,7 @@ export type SkippedDevice = { entity_id: string; kind: MapDevice['kind']; reason
 export const SKIP_REASONS = {
   sensor: 'a sensor: motion feeds the footprints (MapRoom.someone) and temperature the room label, not a control',
   door: 'a door: not a control on today’s wall; parent ISC-109 offers the guest bath door as a later mark',
+  shown: 'a lock or a robot vacuum: its state is on the Map page, and the wall has no control for it',
   unplaced: 'no floor or no x/y: the panel never shows an unplaced row (mapEntities visible rows)',
   otherFloor: 'drawn on the other floor',
 } as const;
@@ -132,6 +133,7 @@ export function floorDevices(state: MapPanelBlock, floor: 1 | 2): { shown: MapDe
     if (device.floor === null || device.x === null || device.y === null) { skip(SKIP_REASONS.unplaced); continue; }
     if (device.floor !== floor) { skip(SKIP_REASONS.otherFloor); continue; }
     if (device.kind === 'motion' || device.kind === 'temp') { skip(SKIP_REASONS.sensor); continue; }
+    if (device.kind === 'lock' || device.kind === 'vacuum') { skip(SKIP_REASONS.shown); continue; }
     if (!isPressable(device.kind)) { skip(SKIP_REASONS.door); continue; }
     shown.push(device);
   }

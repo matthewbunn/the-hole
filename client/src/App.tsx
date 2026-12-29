@@ -30,6 +30,7 @@ import { Family } from './screens/Family.tsx';
 import { Profile } from './screens/Profile.tsx';
 import { Panel } from './screens/Panel.tsx';
 import { Admin } from './screens/Admin.tsx';
+import { MapBuilder } from './screens/map-builder/MapBuilder.tsx';
 import { MapDoor } from './screens/MapDoor.tsx';
 import { Tasks } from './screens/Tasks.tsx';
 import { TasksKeeperArea } from './screens/TasksKeeper.tsx';
@@ -353,6 +354,8 @@ export function App() {
     return <SignIn onDone={loadSession} />;
   }
 
+  if (path === '/map/builder' && me.role === 'admin') return <MapBuilder key={me.id} person={me.id} go={go} />;
+
   const familySlug = path.startsWith('/family/') ? safeSegment(path.slice('/family/'.length)) : null;
 
   const active = (href: string) => navHrefIsActive(href, path);
@@ -369,7 +372,7 @@ export function App() {
     ) : path === '/owlery' ? (
       <Owlery me={me} />
     ) : path === '/map' ? (
-      <MapDoor />
+      <MapDoor onBuild={me.role === 'admin' ? () => go('/map/builder') : undefined} />
     ) : (path === '/together' || sectionOf(path)) && me.role === 'admin' ? (
       <Together key={me.id} path={path} house={houseName} go={go} />
     ) : path === '/music' && me.role !== 'guest' ? (
