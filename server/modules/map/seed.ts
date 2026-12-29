@@ -13,7 +13,9 @@ export type MapKind =
   | 'camera'
   | 'door'
   | 'motion'
-  | 'temp';
+  | 'temp'
+  | 'lock'
+  | 'vacuum';
 
 export type HAAreas = Record<string, readonly string[]>;
 
@@ -96,7 +98,7 @@ const ROOM_BY_ID: ReadonlyMap<string, MapRoom> = new Map(
 export function deriveMapKind(state: HAState): MapKind | undefined {
   const domain = state.entity_id.split('.', 1)[0];
   const deviceClass = state.attributes.device_class;
-  if (domain === 'light' || domain === 'switch' || domain === 'camera') {
+  if (domain === 'light' || domain === 'switch' || domain === 'camera' || domain === 'lock' || domain === 'vacuum') {
     return domain;
   }
   if (domain === 'media_player') return 'media';
@@ -227,6 +229,8 @@ export function seedMapEntities(
   areas: HAAreas,
   at = new Date(),
   plan: HousePlan | null = null,
+  /** What the house itself calls settings, diagnostics or hidden. */
+  minor: ReadonlySet<string> = new Set(),
 ): MapSeedResult {
   const entityAreas = areaByEntity(areas);
   const updatedAt = at.toISOString();
@@ -259,7 +263,10 @@ export function seedMapEntities(
       const kind = deriveMapKind(state);
       if (!kind) continue;
       result.eligible += 1;
-      const placement = plan ? planPlacement(plan, entityAreas.get(state.entity_id), state.entity_id) : kind === 'camera'
+      // In a household's own plan a switch waits in the list until a Keeper puts it on the map: many are a
+      // device's settings, or the plug of something no tap should turn off.
+      const waits = kind === 'switch' || minor.has(state.entity_id);
+      const placement = plan ? (waits ? undefined : planPlacement(plan, entityAreas.get(state.entity_id), state.entity_id)) : kind === 'camera'
         ? cameraPlacement(state.entity_id)
           ?? areaPlacement(entityAreas.get(state.entity_id), state.entity_id)
         : areaPlacement(entityAreas.get(state.entity_id), state.entity_id);

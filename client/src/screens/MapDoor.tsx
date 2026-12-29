@@ -11,13 +11,15 @@ import { useState } from 'react';
 import { replaceAddress } from '../navigation.ts';
 import { Map } from './Map.tsx';
 import { Outside } from './Outside.tsx';
+import './map-builder/map-builder.css';
 
 export type HousePage = 'map' | 'outside';
 const PAGES = [['map', 'Map'], ['outside', 'Outside']] as const;
 
 const inAddress = (): HousePage => (new URLSearchParams(window.location.search).get('view') === 'outside' ? 'outside' : 'map');
 
-export function MapDoor() {
+/** `onBuild` opens the map builder; only a Keeper has it. */
+export function MapDoor({ onBuild }: { onBuild?: () => void } = {}) {
   const [page, setPage] = useState(inAddress);
   /** Outside is switched on: the Map's own read of the house says so, and so does an open Outside. */
   const [both, setBoth] = useState(page === 'outside');
@@ -30,6 +32,7 @@ export function MapDoor() {
   return (
     <>
       {both ? <HouseTabs page={page} onPage={show} /> : null}
+      {onBuild && page === 'map' ? <button type="button" className="map-build" onClick={onBuild}>Edit map</button> : null}
       {page === 'outside' ? <Outside onOff={() => { setBoth(false); show('map'); }} /> : <Map onOutside={setBoth} />}
     </>
   );

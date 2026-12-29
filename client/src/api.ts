@@ -186,7 +186,7 @@ export type MapRemote = {
 };
 export type MapDevice = {
   entity_id: string;
-  kind: 'light' | 'switch' | 'media' | 'camera' | 'door' | 'motion' | 'temp';
+  kind: 'light' | 'switch' | 'media' | 'camera' | 'door' | 'motion' | 'temp' | 'lock' | 'vacuum';
   room: string | null;
   floor: 1 | 2 | null;
   x: number | null;
@@ -273,6 +273,8 @@ export type MapMapping = {
   spellZones: MapSpellZone[];
   spellEntities: MapSpellCandidate[];
 };
+/** The mapping with what the map builder shows beside it: each device's area in Home Assistant, and which ones are only settings. */
+export type MapBuilderPayload = MapMapping & { house: { sample: boolean; connected: boolean; areas: Record<string, string>; minor: string[] } };
 export type MapMappingPatch = {
   entity_id: string;
   room?: string | null;
@@ -1178,6 +1180,9 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(patch),
     }),
+  mapBuilder: () => call<MapBuilderPayload>('/api/m/map/mapping/builder'),
+  saveMapBuilder: (changes: MapMappingPatch[]) =>
+    call<{ devices: MapMappingDevice[] }>('/api/m/map/mapping/batch', { method: 'POST', body: JSON.stringify({ changes }) }),
   refreshMapMapping: () =>
     call<MapRefreshReport>('/api/m/map/mapping/refresh', { method: 'POST' }),
   addMapSpell: (input: {

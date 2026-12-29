@@ -162,6 +162,7 @@ describe("Marauder's Map registry contract", () => {
       'map/014_settings.sql',
       'map/015_together.sql',
       'map/016_retired_settings.sql',
+      'map/017_locks_vacuums.sql',
     ]);
     expect(typeof map.widget).toBe('function');
     expect(typeof map.panel).toBe('function');
@@ -263,6 +264,8 @@ describe("Marauder's Map registry contract", () => {
         scope: 'map:write',
         admin: true,
       },
+      { method: 'GET', path: '/mapping/builder', scope: 'map:read', admin: true },
+      { method: 'POST', path: '/mapping/batch', scope: 'map:write', admin: true },
       {
         method: 'POST',
         path: '/mapping/refresh',
@@ -375,6 +378,8 @@ describe("Marauder's Map registry contract", () => {
       'door',
       'motion',
       'temp',
+      'lock',
+      'vacuum',
     ]) {
       db.query(
         `INSERT INTO map_entities
@@ -389,7 +394,7 @@ describe("Marauder's Map registry contract", () => {
              (entity_id, kind, display_name, updated_at)
            VALUES (?, ?, ?, ?)`,
         )
-        .run('entity-lock', 'lock', 'Lock', at),
+        .run('entity-toaster', 'toaster', 'Toaster', at),
     ).toThrow();
 
   });
