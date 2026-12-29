@@ -42,6 +42,8 @@ describe('the room there is', () => {
   test('a phone and a tablet held upright get one column, a computer the wide page, and no width at all the narrowest phone', () => {
     const wide = (width: number, tall = 900) => outsideRoom({ width, tall }).wide;
     expect([320, 390, 820, 919, 920, 1180, 1920].map((width) => wide(width))).toEqual([false, false, false, false, true, true, true]);
+    // a laptop's browser with Home Assistant's menu beside it: the hours and the week are in sight under the picture
+    expect(outsideRoom({ width: 1029, tall: 709 }).height).toBe(441);
     expect(outsideRoom({ width: 0, tall: 800 })).toMatchObject({ wide: false, width: 280, inner: 248 });
   });
 

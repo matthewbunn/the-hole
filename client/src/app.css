@@ -1226,7 +1226,7 @@ svg.perch-owl { width: 26px; height: 26px; color: var(--on-accent); }
      long enough to scroll, so no page's column jumps sideways 7 px. Only
      behind the shell: the sign-in page and the kitchen wall (1200 px, its own
      layout) keep the browser's default, so neither moves a pixel. */
-  html:has(.shell) { scrollbar-gutter: stable; }
+  html:has(.shell) { scrollbar-gutter: stable; scrollbar-color: var(--on-bg-3) var(--bg-2); }
 
   /* ONE FRAME. Every ordinary page's root is one centred column of one width
      on one left edge. The Map and Outside keep their own full-bleed frame,
@@ -2933,7 +2933,7 @@ header.ad-section-head { display: grid; justify-content: start; gap: var(--sp-1)
    plan. Phones keep the full-width floor and scroll. */
 @media (min-width: 981px) {
   .map-plan {
-    --map-fit-gap: var(--sp-4);
+    --map-fit-gap: var(--map-fit-under, var(--sp-4));
     width: min(100%, calc((100dvh - var(--map-fit-top, 18rem) - var(--map-fit-gap)) * var(--map-aspect)));
   }
 }
@@ -3929,6 +3929,45 @@ header.ad-section-head { display: grid; justify-content: start; gap: var(--sp-1)
   /* The flap does not unfold; it fades in with its backdrop, which travels nowhere (the smooth pass,
      contract 10.2: under reduced motion each pop-up fades only). The wall's still flap does neither. */
   .map-room-flap-backdrop:not(.map-room-flap-still) { animation: hearth-enter-fade var(--motion-base) var(--ease-out); }
+}
+
+/* ---------------- a short window ----------------
+   A laptop's browser, or Hearth inside Home Assistant, leaves about 700 px of
+   height. */
+@media (min-width: 1100px) {
+  /* A room's pop-up, like the dialogs above, is centred over the page, not over the menu. */
+  .shell .map-room-flap-backdrop { padding-left: calc(var(--side-width) + var(--sp-5)); }
+}
+/* The whole room fits the window: the sheet is as wide as the room may be at the height there is
+   (--room-aspect, Map.tsx), less the sheet's own title and rims. A card under the room takes its
+   part. The wall fits its rooms itself (wall-views.css). */
+.shell .map-room-flap {
+  --room-tall: calc(min(92dvh, 920px) - 144px);
+  --room-wide: calc(var(--room-tall) * var(--room-aspect, 9));
+  width: min(880px, 100%, max(540px, var(--room-wide) + 2 * var(--sp-5) + 6px));
+}
+.shell .map-room-flap:has(.map-room-flap-card) { --room-tall: calc(min(92dvh, 920px) - 264px); }
+.shell .map-room-flap-plan { width: min(100%, var(--room-wide)); margin-inline: auto; }
+
+@media (min-width: 1100px) {
+  /* The dinner call stands in the Map's own corner, across from the tabs, not in a row over the plan. */
+  .shell .map-screen { padding-top: 20px; padding-bottom: var(--sp-4); }
+  .shell .map-screen .map-dinner {
+    position: absolute; z-index: 3; left: 0; top: -52px;
+    display: flex; align-items: center; gap: var(--sp-3);
+    max-width: 260px; padding: 0;
+  }
+  .shell .map-screen .map-dinner p { min-height: 0; text-align: left; }
+  .shell .map-legend { gap: var(--sp-2) var(--sp-5); margin-top: var(--sp-3); padding-top: var(--sp-3); }
+}
+/* Every door of the menu is in sight. Closer rows are for a mouse only: a finger keeps its 44 px. */
+@media (min-width: 1100px) and (max-height: 860px) and (pointer: fine) {
+  .side { padding-block: var(--sp-4) var(--sp-3); }
+  .side nav a { min-height: 36px; padding-block: 5px; }
+  .side .navgroup { margin-top: var(--sp-3); }
+  .side .perch-desk { margin-top: var(--sp-3); }
+  .side .side-foot { padding-top: var(--sp-2); }
+  .side .side-who { margin-top: var(--sp-2); padding-top: var(--sp-2); }
 }
 
 /* ---------------- Keeper's map editor ---------------- */

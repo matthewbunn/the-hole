@@ -117,6 +117,9 @@ const mapPixelY = (percent: number) => percent * canvas.height / 100;
 const mapPercentX = (pixel: number) => pixel / canvas.width * 100;
 const mapPercentY = (pixel: number) => pixel / canvas.height * 100;
 
+/** The most that may stand under the plan and still be fitted into the window with it, in px. */
+const MAP_UNDER_MAX = 150;
+
 export const MAP_POLL_MS = 4_000;
 export const MAP_CAMERA_SNAPSHOT_REFRESH_MS = 2_000;
 export const MAP_DOG_FLOOR_TRANSFER_MS = 3_600;
@@ -1473,11 +1476,14 @@ export function MapRoomFlapShell({
   planChildren,
   planRef,
   drawing,
+  aspect,
   children,
   onClose,
 }: {
   roomLabel: string;
   art: string;
+  /** The room's width over its height, so the whole of it fits the window (app.css, under .shell). */
+  aspect?: number;
   /** The room drawn from a household's own plan, in place of the sample house's painting. */
   drawing?: ReactNode;
   still?: boolean;
@@ -1523,6 +1529,7 @@ export function MapRoomFlapShell({
         role="dialog"
         aria-modal="true"
         aria-labelledby="map-room-flap-title"
+        style={aspect ? { '--room-aspect': aspect } as CSSProperties : undefined}
         tabIndex={-1}
         onKeyDown={(event) => mapRoomFlapKey(event, onClose)}
       >
@@ -1848,6 +1855,7 @@ export function MapRoomFlap({
       roomLabel={room.label}
       art={roomArt.art}
       drawing={state.plan ? <HousePlanArt plan={state.plan} crop={roomArt.crop} label={`Plan of ${room.label}`} /> : undefined}
+      aspect={roomArt.crop.w / roomArt.crop.h}
       still={still}
       onClose={onClose}
       planRef={pinRef}
@@ -2032,12 +2040,25 @@ export function MapPresentation({
       const scroller = screen.closest<HTMLElement>('.map-panel-full');
       const origin = scroller ? scroller.getBoundingClientRect().top - scroller.scrollTop : -window.scrollY;
       screen.style.setProperty('--map-fit-top', `${Math.round(plan.getBoundingClientRect().top - origin)}px`);
+      // What stands under the plan (the key to its marks) keeps its room too, so nothing is left to
+      // scroll to; a long strip of spells does not, or the plan would have to shrink for it.
+      const sheet = plan.closest<HTMLElement>('.map-parchment');
+      if (!sheet) return;
+      const under = sheet.getBoundingClientRect().bottom - plan.getBoundingClientRect().bottom
+        + (parseFloat(getComputedStyle(screen).paddingBottom) || 0);
+      if (under <= MAP_UNDER_MAX) screen.style.setProperty('--map-fit-under', `${Math.ceil(under)}px`);
+      else screen.style.removeProperty('--map-fit-under');
     };
     measure();
     window.addEventListener('resize', measure);
+    // The key wraps and the spells come and go without the window changing.
+    const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    const sheet = screen.querySelector('.map-parchment');
+    if (sheet) sizes?.observe(sheet);
     void document.fonts?.ready.then(measure);
     return () => {
       live = false;
+      sizes?.disconnect();
       window.removeEventListener('resize', measure);
     };
   }, []);
