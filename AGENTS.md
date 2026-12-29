@@ -17,7 +17,7 @@ The one load-bearing idea across the entire database is: **shared household cont
 - **Groceries & Tonight's Dinner (`grocery`)**: shared shopping list items (`grocery_items`) plus one shared dinner line per house day (`grocery_dinners`).
 - **The Calendar (`calendar`)**: shared household schedule (`calendar_events`) and durable countdowns (`calendar_countdowns`, `calendar_countdown_hidden`), with automatic 60-day birthday and holiday countdowns.
 - **Pensieve & The Daily Hearth (`pensieve`)**: On-This-Day family photo memories, face rings (`pensieve_faces`), and the Harry Potter–style moving-photo front page (`The Daily Hearth`).
-- **The Marauder's Map (`map`)**: two-floor interactive SVG house floorplan (`server/modules/map/rooms.ts`, `server/modules/map/plan-v2.ts`, `client/public/map/plan/rooms/<id>.svg`), room candles (lights), house spells (`map_spells`), timers, and header weather.
+- **The Marauder's Map (`map`)**: two-floor interactive SVG house floorplan (`server/modules/map/rooms.ts`, `server/modules/map/plan-v2.ts`, `client/public/map/plan/rooms/<id>.svg`), or a household's own one-floor plan drawn from the gitignored `data/floor-plan.local.json` (`server/modules/map/house-plan.ts`, `docs/FLOOR-PLAN.md`; **never commit a real one**), room candles (lights), house spells (`map_spells`), timers, and header weather.
 - **Music (`music`)**: shared household favorites (`music_hearts`) and per-person default speakers (`music_home_speakers`).
 
 ### Configurable Family Profile & Zero-Key Demo Mode

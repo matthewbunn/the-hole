@@ -14,5 +14,6 @@ data/family.local.json
 
 data/pets.local.json
 data/house.local.json
+data/floor-plan.local.json
 data/house
 data/together.local.json

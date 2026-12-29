@@ -5,6 +5,7 @@
  */
 import { useState, type ReactNode } from 'react';
 import { Card, Paged, Turn, type SectionProps } from './parts.tsx';
+import { HousePlanSheet } from '../HousePlanArt.tsx';
 import { counted } from './words.ts';
 
 type View = SectionProps<'utility'>['data'];
@@ -56,6 +57,9 @@ function Energy({ data, wall }: { data: View; wall: boolean }) {
   const [picked, setPicked] = useState(0);
   const at = Math.min(picked, Math.max(0, data.rooms.length - 1));
   const room = data.rooms[at];
+  const sparks = data.rooms.filter((one) => one.floor === room?.floor).map((one) => (
+    <span key={one.label} className={`tg-spark${one === room ? ' is-found' : ''}`} style={{ left: `${one.x}%`, top: `${one.y}%` }} aria-hidden="true" />
+  ));
   const cost = data.dailyCost === null ? null : new Intl.NumberFormat('en-US', { style: 'currency', currency: data.currency }).format(data.dailyCost);
   return (
     <Card title="What is drawing power" aside={data.ghosts ? <span className="tg-flag is-warn">{counted(data.ghosts, 'device')} above standby</span> : null}>
@@ -69,10 +73,9 @@ function Energy({ data, wall }: { data: View; wall: boolean }) {
           <div className="tg-meter">
             {room.floor ? (
               <div className="tg-plan">
-                <img src={`/map/plan/f${room.floor}.svg`} alt="" draggable={false} />
-                {data.rooms.filter((one) => one.floor === room.floor).map((one) => (
-                  <span key={one.label} className={`tg-spark${one === room ? ' is-found' : ''}`} style={{ left: `${one.x}%`, top: `${one.y}%` }} aria-hidden="true" />
-                ))}
+                {data.plan
+                  ? <HousePlanSheet plan={data.plan}>{sparks}</HousePlanSheet>
+                  : <><img src={`/map/plan/f${room.floor}.svg`} alt="" draggable={false} />{sparks}</>}
               </div>
             ) : null}
             <div className="tg-stack">

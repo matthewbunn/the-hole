@@ -609,7 +609,28 @@ export class HomeAssistantClient {
     try { return await this.pairingRead; } finally { this.pairingRead = undefined; }
   }
 
-  private async registryRequest(type: 'config/entity_registry/list_for_display' | 'config/device_registry/list'): Promise<unknown> {
+  /**
+   * Which area each entity is in, by the area's name: the entity's own area, else its device's.
+   * Read from the house's registries when asked, never kept.
+   */
+  async entityAreas(): Promise<Record<string, string[]>> {
+    const [rawAreas, rawEntities, rawDevices] = await Promise.all([
+      this.registryRequest('config/area_registry/list'), this.registryRequest('config/entity_registry/list_for_display'), this.registryRequest('config/device_registry/list'),
+    ]);
+    const entries = Array.isArray(rawEntities) ? rawEntities : (rawEntities as { entities?: unknown })?.entities;
+    if (!Array.isArray(rawAreas) || !Array.isArray(entries) || !Array.isArray(rawDevices)) throw new Error('House registries were refused or malformed.');
+    const names = new Map(rawAreas.filter((area) => typeof area?.area_id === 'string' && typeof area.name === 'string').map((area) => [area.area_id as string, area.name as string]));
+    const devices = new Map(rawDevices.filter((device) => typeof device?.id === 'string').map((device) => [device.id as string, device.area_id as unknown]));
+    const out = new Map<string, string[]>();
+    for (const entry of entries) {
+      const id: unknown = entry?.ei ?? entry?.entity_id; // the display registry's short keys: ei, ai, di
+      const name = names.get((entry?.ai ?? entry?.area_id ?? devices.get(entry?.di ?? entry?.device_id)) as string);
+      if (typeof id === 'string' && name) out.set(name, [...(out.get(name) ?? []), id]);
+    }
+    return Object.fromEntries(out);
+  }
+
+  private async registryRequest(type: 'config/area_registry/list' | 'config/entity_registry/list_for_display' | 'config/device_registry/list'): Promise<unknown> {
     // Bootstrap may have returned just before the socket's subscription acknowledgement.
     for (let n = 0; n < 50 && this.activeSubscriptionId === undefined && !this.stopped; n++) await new Promise(resolve => setTimeout(resolve, 20));
     if (!this.socket || this.activeSubscriptionId === undefined || this.stopped) throw new Error('House registries need the connected house socket.');

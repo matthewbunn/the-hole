@@ -20,6 +20,7 @@
  */
 import type { CSSProperties, ReactElement } from 'react';
 import type { MapDevice } from '../../api.ts';
+import { NameTag } from '../../screens/HousePlanArt.tsx';
 import { WALL_MAP_DRAW_MS, WALL_MAP_WIPE_MS, type WallMapFloorProps, type WallMapInk } from './contract.ts';
 import { CandleGlyph, EyeGlyph, GramophoneGlyph, PendingRing, PrintGlyph, SwitchGlyph, type CandleState } from './glyphs.tsx';
 import { RIBBON_REACH_X, RIBBON_REACH_Y, canvasTransform, labelBox, layoutFloor, markBox, meets, ribbonTailBoxes, type Box, type FloorMark, type RoomLabel } from './marks.ts';
@@ -87,7 +88,8 @@ function remember(key: string, drawing: ReactElement[]): ReactElement[] {
 /** One plan shape as an SVG element; `extra` is the ink class (' wmf-draw', ' wmf-wipe' or ''). */
 function planShape(shape: PlanInkShape, i: number, extra: string, style?: CSSProperties): ReactElement {
   const common = {
-    className: `wmf-stroke wmf-tone-${shape.tone}${shape.fill ? ' wmf-filled' : ''}${extra}`,
+    // a tone the made-up house keeps in its still picture is only ever inked for a household's own plan
+    className: `wmf-stroke wmf-${STILL_TONES.has(shape.tone) ? 'own' : 'tone'}-${shape.tone}${shape.fill ? ' wmf-filled' : ''}${extra}`,
     pathLength: 1,
     strokeWidth: strokeWidth(shape),
     ...(shape.cap ? { strokeLinecap: shape.cap as 'square' | 'round' } : {}),
@@ -177,6 +179,7 @@ export function WallMapFloor(props: WallMapFloorProps): ReactElement {
   // Upright, the drawing sits where it always has. Sideways (ISC-19), it is drawn at its own top left
   // inside one turned layer, whose transform is the same quarter turn marks.ts places everything by.
   const turned = orientation === 'sideways';
+  const own = state.plan;
   const side = 1067 * g.s;
   const canvas: CSSProperties = turned ? { left: 0, top: 0, width: side, height: side } : { left: g.ox, top: g.oy, width: side, height: side };
   // inline, as the canvas's own placement is: this layer's place is a layout fact, not a look
@@ -207,18 +210,21 @@ export function WallMapFloor(props: WallMapFloorProps): ReactElement {
 
   // the house's drawn detail, flat etched ink on the old painting's canvas (ISC-17), never wavered, then the strokes.
   // Kept between renders: a poll, a press or a busy candle never rebuilds 600 plan shapes.
-  const drawKey = `${floor}|${ink}|${side}|${canvas.left}|${canvas.top}`;
+  const drawKey = `${own?.version ?? ''}|${floor}|${ink}|${side}|${canvas.left}|${canvas.top}`;
   const drawing = DRAWINGS.get(drawKey) ?? remember(drawKey, [
+        // a household's own plan has no painting to trace: its furniture and rails are strokes below
+        ...(own ? [] : [
         <img key="etch" className="wmf-etch" src={`/map/ink-f${floor}.webp`} alt="" draggable={false} style={canvas} />,
         // The furniture's hair lines and the stair rails: one picture, painted once, coming in with the
         // etch (ISC-22; Alex, 2026-11-23: "it is slow to open and it's not smooth"). plan-still.ts.
         <img key="still" className="wmf-still" src={`/map/plan-still-f${floor}.svg`} alt="" draggable={false} style={canvas} />,
+        ]),
         // the house's own lines (its walls and windows) ink in stroke by stroke
         <svg key="ink" className="wmf-ink wmf-ink-lines" viewBox="0 0 1067 1067" style={canvas}>
           <defs>{waver(`wmf-waver-f${floor}`, WAVER.seed(floor))}</defs>
           <g className="wmf-inkwork" filter={`url(#wmf-waver-f${floor})`}>
-          {PLAN_INK[floor].map((shape, i) => {
-            if (STILL_TONES.has(shape.tone)) return null;
+          {(own?.ink ?? PLAN_INK[floor]).map((shape: PlanInkShape, i) => {
+            if (!own && STILL_TONES.has(shape.tone)) return null;
             const t = strokeTimes(shape, i);
             return planShape(shape, i, inkClass(ink), ink === 'in' ? { '--d': ms(t.d), '--dur': ms(t.dur) } as Vars
               : ink === 'out' ? { '--dx': ms(t.dx), '--dur': ms(t.wipeDur) } as Vars
@@ -229,7 +235,7 @@ export function WallMapFloor(props: WallMapFloorProps): ReactElement {
   ]);
 
   return (
-    <div className={`wmf wmf-ink-${ink}${turned ? ' is-sideways' : ''}`} data-floor={floor} data-wmf-orientation={orientation} style={rootVars}>
+    <div className={`wmf wmf-ink-${ink}${turned ? ' is-sideways' : ''}${own ? ' is-own' : ''}`} data-floor={floor} data-wmf-orientation={orientation} style={rootVars}>
       <div className="wmf-paper" aria-hidden="true">
         {turned ? <div className="wmf-turn" data-wmf-turn="" style={turn}>{drawing}</div> : drawing}
       </div>
@@ -299,6 +305,10 @@ export function WallMapFloor(props: WallMapFloorProps): ReactElement {
           </button>
         );
       })}
+
+      {layout.tags.map((tag) => (
+        <NameTag key={tag.name} tag={tag} roomLabel={tag.roomLabel} className="wmf-tag" x={`${tag.x}px`} y={`${tag.y}px`} />
+      ))}
     </div>
   );
 }

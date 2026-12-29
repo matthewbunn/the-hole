@@ -69,6 +69,10 @@
 .wall-map-left { left: 0; width: 560px; background-position: 0 0; transform-origin: 100% 50%; border-radius: 6px 0 0 6px; }
 .wall-map-floor-1 { left: 560px; width: 664px; background-position: -560px 0; }
 .wall-map-floor-2 { left: 1224px; width: 664px; background-position: -1224px 0; transform-origin: 0 50%; border-radius: 0 6px 6px 0; }
+/* a household's own plan has one floor, so it takes both panels */
+.wall-map-floor-1.is-only { width: 1328px; border-radius: 0 6px 6px 0; }
+.wall-map-key-pet svg { width: 36px; height: 36px; fill: var(--ink); }
+.wall-map-key-pet .tag-line { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; }
 
 /* ── the fold (ISC-18): one tap folds the side panel to the strip, one tap on the strip brings it back ──
    The leaf is wiped from its right edge to the strip's width, the strip fades in over it, and the one

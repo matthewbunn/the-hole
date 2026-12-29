@@ -5,6 +5,7 @@
  */
 import { useRef, useState } from 'react';
 import { Act, Card, Glyph, Paw, type SectionProps } from './parts.tsx';
+import { HousePlanSheet } from '../HousePlanArt.tsx';
 import { moment, sentence, whereabouts } from './words.ts';
 
 type Room = { id: string; label: string; floor: 1 | 2; cx: number; cy: number };
@@ -30,6 +31,11 @@ export function HomeSection({ data, wall, act, busy }: SectionProps<'home'>) {
   const floor = found?.room?.floor ?? floorPick ?? residents.find((one) => one.room)?.room?.floor ?? 1;
   const here = residents.filter((one) => one.room?.floor === floor);
   const rooms = [...new Set(here.map((one) => one.room!.id))].map((id) => here.filter((one) => one.room!.id === id));
+  const pins = rooms.map((group) => (
+    <span className="tg-pin" key={group[0]!.room!.id} style={{ left: `${group[0]!.room!.cx}%`, top: `${group[0]!.room!.cy}%` }}>
+      {group.map((one) => <Glyph key={one.key} found={one.key === found?.key}>{one.glyph ?? <Paw />}</Glyph>)}
+    </span>
+  ));
   const caption = found ? `${found.name} · ${found.words}`
     : !data.configured ? 'Room sensors are optional'
     : !data.connected ? 'Waiting for Home Assistant'
@@ -45,19 +51,16 @@ export function HomeSection({ data, wall, act, busy }: SectionProps<'home'>) {
   return (
     <div className="tg-grid tg-home">
       <Card className="tg-home-map">
-        <div className="tg-seg" role="group" aria-label="Floor">
+        {data.plan ? null : <div className="tg-seg" role="group" aria-label="Floor">
           {FLOORS.map((one) => (
             <Act key={one.id} kind={floor === one.id ? 'main' : 'plain'} pressed={floor === one.id}
               onPress={() => { setChosen(null); setFloorPick(one.id); }}>{one.name}</Act>
           ))}
-        </div>
+        </div>}
         <div className="tg-plan" ref={plan}>
-          <img src={FLOORS[floor - 1]!.art} alt={`${FLOORS[floor - 1]!.name} floor plan`} draggable={false} />
-          {rooms.map((group) => (
-            <span className="tg-pin" key={group[0]!.room!.id} style={{ left: `${group[0]!.room!.cx}%`, top: `${group[0]!.room!.cy}%` }}>
-              {group.map((one) => <Glyph key={one.key} found={one.key === found?.key}>{one.glyph ?? <Paw />}</Glyph>)}
-            </span>
-          ))}
+          {data.plan
+            ? <HousePlanSheet plan={data.plan} label="Floor plan">{pins}</HousePlanSheet>
+            : <><img src={FLOORS[floor - 1]!.art} alt={`${FLOORS[floor - 1]!.name} floor plan`} draggable={false} />{pins}</>}
         </div>
         <p className="tg-caption" aria-live="polite">{caption}</p>
       </Card>

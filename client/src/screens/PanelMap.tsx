@@ -16,6 +16,7 @@ import {
 import type { AnswerOrder } from '../answer-order.ts';
 import { MAP_PLAN } from '../../../server/modules/map/plan.ts';
 import { MAP_HOUSE_BOX, houseCanvasStyle } from './map-house.ts';
+import { HousePlanArt } from './HousePlanArt.tsx';
 import {
   MAP_FOOTPRINT_PATH,
   MAP_POLL_MS,
@@ -258,6 +259,7 @@ function MiniFloor({
   floors,
   devices,
   roomArt,
+  plan,
   assetBase,
   assetSources,
   onExpand,
@@ -267,11 +269,13 @@ function MiniFloor({
   floors: MapPanelBlock['floors'];
   devices: MapDevice[];
   roomArt: MapPanelBlock['roomArt'];
+  plan?: MapPanelBlock['plan'];
   assetBase: string;
   assetSources?: Partial<Record<1 | 2, string>>;
   onExpand: (opener: HTMLButtonElement) => void;
 }) {
-  const floorName = floor.floor === 1 ? 'First floor' : 'Second floor';
+  const box = plan?.box ?? MAP_HOUSE_BOX;
+  const floorName = plan ? 'Ground floor' : floor.floor === 1 ? 'First floor' : 'Second floor';
   const visibleDevices = devices.filter((device) => (
     isMapTopDevice(device) && device.x !== null && device.y !== null
   ));
@@ -284,14 +288,14 @@ function MiniFloor({
       onClick={(event) => onExpand(event.currentTarget)}
     >
       <span className="map-panel-mini-title">{floorName}</span>
-      <span className="map-panel-mini-plan" data-map-floor={floor.floor} style={{ aspectRatio: `${MAP_HOUSE_BOX.w} / ${MAP_HOUSE_BOX.h}` }}>
-        <span className="map-panel-mini-canvas" style={houseCanvasStyle(MAP_PLAN.canvas)}>
-        <img
+      <span className="map-panel-mini-plan" data-map-floor={floor.floor} style={{ aspectRatio: `${box.w} / ${box.h}` }}>
+        <span className="map-panel-mini-canvas" style={houseCanvasStyle(MAP_PLAN.canvas, box)}>
+        {plan ? <HousePlanArt plan={plan} /> : <img
           src={assetSources?.[floor.floor] ?? MAP_PLAN.floors[floor.floor].image}
           alt=""
           width={MAP_PLAN.canvas.width}
           height={MAP_PLAN.canvas.height}
-        />
+        />}
         {floor.rooms.flatMap((room) => {
           const crop = roomArt[room.id]?.crop;
           if (!crop) return [];
@@ -357,13 +361,13 @@ function MiniFloor({
               <MapDeviceGlyph kind={device.kind} />
             </span>
           ))}
-        <MapDogPair
+        {plan ? null : <MapDogPair
           dogs={dogs}
           floors={floors}
           roomArt={roomArt}
           floor={floor.floor}
           compact
-        />
+        />}
         </span>
       </span>
     </button>
@@ -435,6 +439,7 @@ export function PanelMapView({
                 (device) => device.floor === floor.floor,
               )}
               roomArt={state.roomArt}
+              plan={state.plan}
               assetBase={assetBase}
               assetSources={assetSources}
               onExpand={onExpand}

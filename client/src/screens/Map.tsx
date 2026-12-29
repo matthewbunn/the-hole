@@ -45,6 +45,7 @@ import {
   readMapFloor,
   writeMapFloor,
 } from './map-house.ts';
+import { HousePlanArt, NameTag, pageTagSpots, planRoomLabel } from './HousePlanArt.tsx';
 
 const canvas = MAP_PLAN.canvas;
 
@@ -602,7 +603,8 @@ export const MAP_SCRIBBLES: Record<1 | 2, readonly MapScribble[]> = {
 // Painted-floor label positions. These move only the printed names; room
 // polygons, device coordinates, crops, and touch regions stay on the plan.
 const labelAt = scribbleAt;
-export const MAP_ROOM_LABEL_OVERRIDES: Record<string, { x: number; y: number; rotate?: number; size?: 'tight' | 'tiny'; lines?: readonly string[] }> = {
+type RoomLabelPlace = { x: number; y: number; rotate?: number; size?: 'tight' | 'tiny'; lines?: readonly string[]; px?: number };
+export const MAP_ROOM_LABEL_OVERRIDES: Record<string, RoomLabelPlace> = {
   dining: { ...labelAt(diningTable.x, diningTable.z), size: 'tight' },
   kitchen: { ...MAP_PLAN.rooms.kitchen.center },
   living: { ...MAP_PLAN.rooms.living.center },
@@ -950,6 +952,8 @@ export function FloorPlan({
   dogs,
   floors,
   roomArt,
+  plan,
+  tags = [],
   assetSources,
   renderLabelsAsHtml,
   busyDevices,
@@ -967,6 +971,9 @@ export function FloorPlan({
   dogs: MapLiveState['dogs'];
   floors: MapLiveState['floors'];
   roomArt: MapLiveState['roomArt'];
+  /** The household's own plan; absent, the sample house's painting. */
+  plan?: MapLiveState['plan'];
+  tags?: MapLiveState['tags'];
   assetSources?: Partial<Record<1 | 2, string>>;
   renderLabelsAsHtml: boolean;
   busyDevices: ReadonlySet<string>;
@@ -998,25 +1005,32 @@ export function FloorPlan({
   });
   const fans = (pinBounds ? fitMapPins(pins, pinBounds) : null) ?? fanMapPins(pins, MAP_FLOOR_PIN_GAP);
   const roomLabels = floor.rooms.filter(
-    (room) => room.id !== 'entry' && room.id !== 'hallway',
+    (room) => plan || (room.id !== 'entry' && room.id !== 'hallway'),
   );
+  const box = plan?.box ?? MAP_HOUSE_BOX;
+  const labelFor = (room: MapLiveState['floors'][number]['rooms'][number]): RoomLabelPlace | undefined => {
+    if (!plan) return MAP_ROOM_LABEL_OVERRIDES[room.id];
+    const own = planRoomLabel(plan, room);
+    return { x: own.x, y: own.y, ...(own.lines.length > 1 ? { lines: own.lines } : {}), px: own.size };
+  };
+  const scribbles = plan ? [] : MAP_SCRIBBLES[floor.floor];
 
   return (
     <section className="map-floor">
-      <h2>{floor.floor === 1 ? 'The First Floor' : 'The Second Floor'}</h2>
+      <h2>{plan ? 'The Ground Floor' : floor.floor === 1 ? 'The First Floor' : 'The Second Floor'}</h2>
       <div className={`map-plan map-plan-f${floor.floor}`} style={{
-        aspectRatio: `${MAP_HOUSE_BOX.w} / ${MAP_HOUSE_BOX.h}`,
-        maxWidth: `${MAP_NATIVE_ART_WIDTH * MAP_HOUSE_BOX.w / canvas.width}px`,
-        '--map-aspect': MAP_HOUSE_BOX.w / MAP_HOUSE_BOX.h,
+        aspectRatio: `${box.w} / ${box.h}`,
+        maxWidth: `${MAP_NATIVE_ART_WIDTH * box.w / canvas.width}px`,
+        '--map-aspect': box.w / box.h,
       } as CSSProperties}>
-        <div ref={pinRef} className="map-plan-canvas" style={houseCanvasStyle(canvas)}>
-        <img
+        <div ref={pinRef} className="map-plan-canvas" style={houseCanvasStyle(canvas, box)}>
+        {plan ? <HousePlanArt plan={plan} label={`Floor plan. Rooms: ${floor.rooms.map((room) => room.label).join(', ')}.`} /> : <img
           className="map-floor-art"
           src={assetSources?.[floor.floor] ?? MAP_PLAN.floors[floor.floor].image}
           alt={`Illustrated ${floor.floor === 1 ? 'first' : 'second'} floor plan. Rooms: ${floor.rooms.map((room) => room.label).join(', ')}.`}
           width={canvas.width}
           height={canvas.height}
-        />
+        />}
         {floor.rooms.flatMap((room) => {
           const crop = roomArt[room.id]?.crop;
           if (!crop) return [];
@@ -1041,15 +1055,16 @@ export function FloorPlan({
         {renderLabelsAsHtml ? (
           <div className="map-label-layer map-html-label-layer" aria-hidden="true">
             {roomLabels.map((room) => {
-              const label = MAP_ROOM_LABEL_OVERRIDES[room.id];
+              const label = labelFor(room);
               return (
                 <span
                   key={room.id}
                   className={[
                     'map-room-label',
-                    room.label.length > 9 ? 'map-room-label-small' : '',
+                    !plan && room.label.length > 9 ? 'map-room-label-small' : '',
                     label?.size ? `map-room-label-${label.size}` : '',
                     room.id === 'porch' ? 'map-on-parch' : '',
+                    plan ? 'is-own' : '',
                   ].filter(Boolean).join(' ')}
                   style={{
                     ...position(label ? mapPercentX(label.x) : room.cx, label ? mapPercentY(label.y) : room.cy),
@@ -1062,7 +1077,7 @@ export function FloorPlan({
                 </span>
               );
             })}
-            {MAP_SCRIBBLES[floor.floor].map((scribble) => (
+            {scribbles.map((scribble) => (
               <span
                 key={scribble.text}
                 className={`map-scribble${scribble.onParch ? ' map-on-parch' : ''}`}
@@ -1083,7 +1098,7 @@ export function FloorPlan({
             aria-hidden="true"
           >
             {roomLabels.map((room) => {
-              const label = MAP_ROOM_LABEL_OVERRIDES[room.id];
+              const label = labelFor(room);
               const x = label?.x ?? mapPixelX(room.cx);
               const y = label?.y ?? mapPixelY(room.cy);
               return (
@@ -1091,12 +1106,14 @@ export function FloorPlan({
                   key={room.id}
                   className={[
                     'map-room-label',
-                    room.label.length > 9 ? 'map-room-label-small' : '',
+                    !plan && room.label.length > 9 ? 'map-room-label-small' : '',
                     label?.size ? `map-room-label-${label.size}` : '',
                     room.id === 'porch' ? 'map-on-parch' : '',
+                    plan ? 'is-own' : '',
                   ].filter(Boolean).join(' ')}
                   x={x}
                   y={y}
+                  style={label?.px ? { '--own-size': `${label.px}px` } as CSSProperties : undefined}
                   transform={label?.rotate ? `rotate(${label.rotate} ${x} ${y})` : undefined}
                   textAnchor="middle"
                   dominantBaseline="middle"
@@ -1109,7 +1126,7 @@ export function FloorPlan({
                 </text>
               );
             })}
-            {MAP_SCRIBBLES[floor.floor].map((scribble) => (
+            {scribbles.map((scribble) => (
               <text
                 key={scribble.text}
                 className={`map-scribble${scribble.onParch ? ' map-on-parch' : ''}`}
@@ -1201,12 +1218,16 @@ export function FloorPlan({
             )];
           })}
 
-        <MapDogPair
+        {plan ? null : <MapDogPair
           dogs={dogs}
           floors={floors}
           roomArt={roomArt}
           floor={floor.floor}
-        />
+        />}
+        {plan ? pageTagSpots(plan, tags, topDevices.map((device) => ({ x: mapPixelX(device.x!), y: mapPixelY(device.y!) }))).map(({ tag, x, y }) => (
+          <NameTag key={tag.name} tag={tag} className="is-page" x={`${mapPercentX(x)}%`} y={`${mapPercentY(y)}%`}
+            roomLabel={floor.rooms.find((room) => room.id === tag.room)?.label ?? ''} />
+        )) : null}
 
         {topDevices.map((device) => (
           <MapDeviceControl
@@ -1443,11 +1464,14 @@ export function MapRoomFlapShell({
   closeLabel = 'Fold the room',
   planChildren,
   planRef,
+  drawing,
   children,
   onClose,
 }: {
   roomLabel: string;
   art: string;
+  /** The room drawn from a household's own plan, in place of the sample house's painting. */
+  drawing?: ReactNode;
   still?: boolean;
   planClassName?: string;
   planFineTuneId?: string;
@@ -1509,7 +1533,7 @@ export function MapRoomFlapShell({
           data-map-room-art={art}
           data-map-room-fine-tune={planFineTuneId}
         >
-          <img src={art} alt={`Illustrated plan of ${roomLabel}`} />
+          {drawing ?? <img src={art} alt={`Illustrated plan of ${roomLabel}`} />}
           {planChildren}
         </div>
         {children}
@@ -1815,6 +1839,7 @@ export function MapRoomFlap({
     <MapRoomFlapShell
       roomLabel={room.label}
       art={roomArt.art}
+      drawing={state.plan ? <HousePlanArt plan={state.plan} crop={roomArt.crop} label={`Plan of ${room.label}`} /> : undefined}
       still={still}
       onClose={onClose}
       planRef={pinRef}
@@ -1977,9 +2002,10 @@ export function MapPresentation({
   dinnerControl,
 }: MapPresentationProps) {
   const [localRoomId, setLocalRoomId] = useState<string | null>(null);
-  const [selectedFloor, setSelectedFloor] = useState<1 | 2>(() => {
+  const [pickedFloor, setSelectedFloor] = useState<1 | 2>(() => {
     try { return readMapFloor(window.localStorage); } catch { return 1; }
   });
+  const selectedFloor = state.plan ? 1 : pickedFloor;
   const [hasSwitched, setHasSwitched] = useState(false);
   const floorSwitchRef = useRef<HTMLDivElement>(null);
   const floorsRef = useRef<HTMLDivElement>(null);
@@ -2063,11 +2089,11 @@ export function MapPresentation({
 
       <div className="map-parchment">
         {dinnerControl}
-        <div ref={floorSwitchRef} className="map-floor-switch" role="group" aria-label="Map floor">
+        {state.plan ? null : <div ref={floorSwitchRef} className="map-floor-switch" role="group" aria-label="Map floor">
           <button type="button" aria-pressed={selectedFloor === 1} onClick={() => chooseFloor(1)}>First floor</button>
           <span aria-hidden="true">·</span>
           <button type="button" aria-pressed={selectedFloor === 2} onClick={() => chooseFloor(2)}>Second floor</button>
-        </div>
+        </div>}
         <div ref={floorsRef} className="map-floors">
           {floors.map((floor) => (
             <div
@@ -2081,6 +2107,8 @@ export function MapPresentation({
                 dogs={state.dogs}
                 floors={state.floors}
                 roomArt={state.roomArt}
+                plan={state.plan}
+                tags={state.tags}
                 assetSources={assetSources}
                 renderLabelsAsHtml={renderLabelsAsHtml}
                 busyDevices={busyDevices}

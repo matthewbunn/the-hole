@@ -9,6 +9,7 @@
  *   2. Every room in ROOMS (server/modules/map/rooms.ts) has matching geometry
  *      in MAP_PLAN (server/modules/map/plan.ts) and an SVG file at
  *      client/public/map/plan/rooms/<id>.svg.
+ *      A household's own floor plan (data/floor-plan.local.json) must be readable.
  *   3. All CSS files under client/src/ contain zero `transition:[^;]*background`
  *      rules and zero raw hex color literals outside design/tokens.css.
  *   4. AGENTS.md references existing file paths (including
@@ -32,6 +33,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, relative, resolve } from 'node:path';
 import { ROOMS } from '../server/modules/map/rooms.ts';
 import { MAP_PLAN } from '../server/modules/map/plan.ts';
+import { parseHousePlan } from '../server/modules/map/house-plan.ts';
 import { normalizeFamilyRole } from '../server/seed.ts';
 
 const REPO_ROOT = resolve(import.meta.dir, '..');
@@ -188,6 +190,27 @@ export function verifyMapRooms(extraRoomIds: string[] = [], rootDir = REPO_ROOT)
     }
   }
 
+  return issues;
+}
+
+/** The household's own floor plan, when there is one, and the example it is copied from. */
+export function verifyFloorPlans(rootDir = REPO_ROOT): VerifyIssue[] {
+  const issues: VerifyIssue[] = [];
+  for (const name of ['floor-plan.example.json', 'floor-plan.local.json']) {
+    const path = join(rootDir, 'data', name);
+    if (!existsSync(path)) continue;
+    let raw: { rooms?: unknown; tags?: unknown };
+    try { raw = JSON.parse(readFileSync(path, 'utf8')); } catch (error) {
+      issues.push({ check: 'map', message: `data/${name} is not valid JSON: ${(error as Error).message}` });
+      continue;
+    }
+    const plan = parseHousePlan(raw);
+    if (!plan) { issues.push({ check: 'map', message: `data/${name} has no room Hearth can read (docs/FLOOR-PLAN.md)` }); continue; }
+    for (const [what, given, read] of [['room', raw.rooms, plan.rooms], ['tag', raw.tags, plan.tags]] as const) {
+      const wanted = Array.isArray(given) ? given.length : 0;
+      if (wanted > read.length) issues.push({ check: 'map', message: `data/${name}: ${wanted - read.length} ${what} entries could not be read (docs/FLOOR-PLAN.md)` });
+    }
+  }
   return issues;
 }
 
@@ -445,6 +468,7 @@ export function verifyAgentsDoc(
     if (
       /^(client|server|tools|data|docs)\/[A-Za-z0-9._/-]+\.(ts|tsx|css|json|md|sql|svg)$/.test(token) &&
       !token.endsWith('family.local.json')
+      && !token.endsWith('floor-plan.local.json')
     ) {
       const targetPath = join(rootDir, token);
       if (!existsSync(targetPath)) {
@@ -526,6 +550,7 @@ if (import.meta.main) {
   } else {
     issues.push(...verifyFamilyJson(opts.familyFile ? resolve(opts.familyFile) : undefined, REPO_ROOT));
     issues.push(...verifyMapRooms(opts.checkRoomIds, REPO_ROOT));
+    issues.push(...verifyFloorPlans(REPO_ROOT));
     issues.push(...verifyClientCss(opts.checkCssFiles, REPO_ROOT));
     issues.push(...verifyAgentsDoc(REPO_ROOT));
     if (opts.mediaClean) {

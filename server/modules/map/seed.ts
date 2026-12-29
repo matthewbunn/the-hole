@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { DB } from '../../db.ts';
 import type { HAState } from './ha.ts';
 import { ROOMS, type MapRoom } from './rooms.ts';
+import { firstSpot, roomForArea, type HousePlan } from './house-plan.ts';
 import { reprojectMapEntity } from './placement-migration.ts';
 
 export type MapKind =
@@ -200,6 +201,12 @@ function areaPlacement(area: string | null | undefined, entityId: string): Place
   };
 }
 
+function planPlacement(plan: HousePlan, area: string | null | undefined, entityId: string): Placement | undefined {
+  const room = area ? roomForArea(plan, area) : null;
+  const spot = room ? firstSpot(plan.view, room, entityId) : null;
+  return room && spot ? { room, floor: 1, ...spot } : undefined;
+}
+
 /** The name the house itself would give this entity, friendly_name first. */
 export function houseDisplayName(state: HAState): string {
   const friendlyName = state.attributes.friendly_name;
@@ -219,6 +226,7 @@ export function seedMapEntities(
   states: readonly HAState[],
   areas: HAAreas,
   at = new Date(),
+  plan: HousePlan | null = null,
 ): MapSeedResult {
   const entityAreas = areaByEntity(areas);
   const updatedAt = at.toISOString();
@@ -234,6 +242,10 @@ export function seedMapEntities(
        FROM map_entities
       WHERE entity_id = ?`,
   );
+  const settle = db.query(
+    `UPDATE map_entities SET room = ?, floor = ?, x = ?, y = ?, updated_at = ?
+      WHERE entity_id = ? AND placed_by IS NULL`,
+  );
   const result: MapSeedResult = {
     eligible: 0,
     inserted: 0,
@@ -247,7 +259,7 @@ export function seedMapEntities(
       const kind = deriveMapKind(state);
       if (!kind) continue;
       result.eligible += 1;
-      const placement = kind === 'camera'
+      const placement = plan ? planPlacement(plan, entityAreas.get(state.entity_id), state.entity_id) : kind === 'camera'
         ? cameraPlacement(state.entity_id)
           ?? areaPlacement(entityAreas.get(state.entity_id), state.entity_id)
         : areaPlacement(entityAreas.get(state.entity_id), state.entity_id);
@@ -263,7 +275,13 @@ export function seedMapEntities(
         updatedAt,
       ).changes;
       if (changes > 0) result.inserted += 1;
-      else result.existing += 1;
+      else {
+        result.existing += 1;
+        // Only in a household's own plan: a mark no Keeper ever placed goes to its area's room.
+        if (plan && placement && !Object.hasOwn(plan.view.rooms, persistedPlacement.get(state.entity_id)?.room ?? '')) {
+          settle.run(placement.room, placement.floor, placement.x, placement.y, updatedAt, state.entity_id);
+        }
+      }
 
       const persisted = persistedPlacement.get(state.entity_id);
       if (!persisted) {

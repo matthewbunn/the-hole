@@ -31,4 +31,5 @@ data/together.local.json
 # Claude Code harness scratch (agent worktrees live here) — never tracked
 .claude/
 data/house.local.json
+data/floor-plan.local.json
 data/house/
