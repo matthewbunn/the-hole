@@ -353,6 +353,7 @@ function scopeOptions() {
   labels.set('calendar:keeper', "The Calendar · keeper's desk (acts for a Keeper)");
   labels.set('music:keeper', "Music · home speakers (acts for a Keeper)");
   labels.set('pensieve:keeper', "Pensieve · who is who in the photos (acts for a Keeper)");
+  labels.set('projects:keeper', 'Projects · create and configure boards (acts for a Keeper)');
   labels.set('tasks:keeper', "Tasks · keeper's desk (acts for a Keeper); never a PIN");
   labels.set('map:keeper', "The Marauder's Map · keeper's desk (acts for a Keeper)");
   return mintableScopes().map((scope) => ({

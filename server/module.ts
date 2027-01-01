@@ -13,6 +13,7 @@ import type { JsonBodyOptions } from './lib/request-body.ts';
  * screen, the wall panel and the export, with no other edit anywhere. (ISC-41/42)
  */
 type ModuleParts = {
+  projectLinks?: typeof import('./modules/projects/links.ts').links;
   /** URL and table namespace. Lowercase, no spaces. */
   id: string;
   title: string;
@@ -158,7 +159,7 @@ export type PanelApiCtx = {
  * is theirs, but a widget may keep back what is private to them.
  * Absent on the wall and for an agent.
  */
-export type ViewCtx = { db: DB; userId: string; today: Date; seenAs?: boolean; ip?: string };
+export type ViewCtx = { projects?: boolean; db: DB; userId: string; today: Date; seenAs?: boolean; ip?: string };
 
 /**
  * One file in the durable export. Text for anything a human should be able to

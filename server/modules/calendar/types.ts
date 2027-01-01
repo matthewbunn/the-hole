@@ -33,6 +33,7 @@ export type CalendarFeed = {
 };
 
 export type CalendarEvent = {
+  project?: string;
   /** `${feed}:${googleEventId}` */
   id: string;
   feed: CalendarFeedId;

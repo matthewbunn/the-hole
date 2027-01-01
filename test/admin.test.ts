@@ -837,7 +837,7 @@ describe("the Keeper's Desk — sessions, audit, and agent keys", () => {
     ].map((option) => ({
       ...option,
       // Keepers-only implies family-only, including both explicit keeper lanes.
-      family_only: ['music:read', 'music:write', 'music:keeper', 'tasks:read', 'tasks:write', 'tasks:keeper', 'pensieve:read', 'pensieve:write', 'pensieve:keeper'].includes(option.scope),
+      family_only: ['projects:read', 'projects:write', 'projects:keeper', 'music:read', 'music:write', 'music:keeper', 'tasks:read', 'tasks:write', 'tasks:keeper', 'pensieve:read', 'pensieve:write', 'pensieve:keeper'].includes(option.scope),
     }));
     expect([...scopes].sort((a, b) => a.scope.localeCompare(b.scope))).toEqual(
       expected.sort((a, b) => a.scope.localeCompare(b.scope)),

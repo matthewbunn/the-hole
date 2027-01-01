@@ -31,6 +31,7 @@ const MEMBER_NAV = [
   { label: "Marauder's Map", glyph: '🗺', href: '/map', order: 60 },
   { label: 'Music', glyph: '♫', href: '/music', order: 61 },
   { label: 'Tasks', glyph: '✅', href: '/tasks', order: 72 },
+  { label: 'Projects', glyph: '📋', href: '/projects', order: 73 },
   { label: 'Groceries', glyph: '🧺', href: '/grocery', order: 74 },
   { label: 'Pensieve', glyph: '🌀', href: '/pensieve', order: 77 },
   { label: 'Family', glyph: '🃏', href: '/family', order: 90 },
@@ -43,6 +44,7 @@ const BRANDING = {
 };
 
 const MEMBER_WIDGETS = {
+  projects: { open: 0, overdue: 0 },
   owlery: { sealed: 0 },
   map: { candles: 0, quiet: true },
   music: { room: null },

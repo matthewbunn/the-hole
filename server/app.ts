@@ -473,7 +473,8 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
     for (const m of MODULES) {
       if (m.keepersOnly && !isAdmin(actor) && !keeperByProxy(db, actor, m.id)) continue;
       if (hasScope(actor, `${m.id}:read`)) {
-        widgets[m.id] = await m.widget(seenAs ? { db, userId, today, seenAs } : { db, userId, today });
+        widgets[m.id] = await m.widget({ db, userId, today, ...(seenAs ? { seenAs } : {}),
+          ...(hasScope(actor, 'projects:read') && MODULES.some(m=>m.id==='projects') ? {projects:true} : {}) });
       }
     }
     return json({

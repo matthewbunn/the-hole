@@ -32,6 +32,7 @@ import { Panel } from './screens/Panel.tsx';
 import { Admin } from './screens/Admin.tsx';
 import { MapBuilder } from './screens/map-builder/MapBuilder.tsx';
 import { MapDoor } from './screens/MapDoor.tsx';
+import { Projects } from './screens/Projects.tsx';
 import { Tasks } from './screens/Tasks.tsx';
 import { TasksKeeperArea } from './screens/TasksKeeper.tsx';
 import { TasksFamily } from './screens/TasksFamily.tsx';
@@ -72,7 +73,7 @@ export function navHrefIsActive(href: string, path: string): boolean {
   return (
     href === path ||
     (href === '/family' && path.startsWith('/family/')) ||
-    (['/calendar', '/tasks', '/wall-settings'].includes(href) && path.startsWith(`${href}/`))
+    (['/calendar', '/tasks', '/projects', '/wall-settings'].includes(href) && path.startsWith(`${href}/`))
   );
 }
 
@@ -385,6 +386,8 @@ export function App() {
       <TasksKeeperArea key={new URLSearchParams(window.location.search).get('user') ?? ''} initialUser={new URLSearchParams(window.location.search).get('user') ?? ''} onLeave={() => back('/tasks/family', go)} />
     ) : wallSettings !== null ? (
       <WallSettings key={me.id} me={me} page={wallSettings} go={go} />
+    ) : (path === '/projects' || path.startsWith('/projects/')) && me.role !== 'guest' ? (
+      <Projects me={me} initial={path.slice('/projects/'.length)} />
     ) : path === '/tasks' && me.role !== 'guest' ? (
       <Tasks me={me} go={go} />
     ) : path === '/grocery' ? (

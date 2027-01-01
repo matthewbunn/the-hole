@@ -39,7 +39,7 @@ export function TaskRow({item,actions,links=true}:{item:TaskItem;actions:TaskLis
     <div className="tasks-row">
       {ticksItself(item)?<KeptBox item={item} links={links}/>:<button className="btn btn-quiet tasks-check" aria-label={`${item.done?'Untick':'Tick'} ${item.name} · ${TASK_PART_LABEL[item.part]}`} aria-pressed={item.done} data-saving={savingMark(actions,item)} onClick={event=>actions.onMark(item,undefined,tapPoint(event))}><span className="tasks-box" data-tick={item.done?'':undefined} aria-hidden="true"/></button>}
       <TaskPicture item={item}/>
-      <div className="tasks-text"><span className="tasks-name">{item.name}</span><span className="tasks-meta">{item.done?'Done · ':''}{TASK_PART_LABEL[item.part]}{item.your_turn?' · your turn':''}</span></div>
+      <div className="tasks-text"><span className="tasks-name">{item.project ? <a href={item.project}>{item.name}</a> : item.name}</span><span className="tasks-meta">{item.done?'Done · ':''}{TASK_PART_LABEL[item.part]}{item.your_turn?' · your turn':''}{item.due?' · Due '+item.due:''}</span></div>
       <TaskStreak item={item} drawn={!links}/>
     </div>
     {item.state==='sent_back'?<p className="tasks-note">{links?'↩ ':''}Have another look{item.note?`: ${item.note}`:'.'}</p>:null}
@@ -62,7 +62,8 @@ export function TasksListView({today,actions,title='Yours today',phoneTitle,desk
     {next?<section className="card tasks-next" aria-label="Up next">
       <p className="label">Up next · {TASK_PART_LABEL[next.part]}{next.part===today.current_part?' · now':''}</p>
       <TaskPicture item={next}/>
-      <h2 className="page-title">{next.name}</h2><TaskStreak item={next}/>
+      <h2 className="page-title">{next.project ? <a href={next.project}>{next.name}</a> : next.name}</h2><TaskStreak item={next}/>
+      {next.due?<p>Due {next.due}</p>:null}
       {next.your_turn?<span className="chip">Your turn</span>:null}
       {next.state==='sent_back'?<p className="tasks-note">↩ Have another look{next.note?`: ${next.note}`:'.'}</p>:null}
       <TaskSteps item={next} actions={actions}/>
