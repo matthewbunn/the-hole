@@ -33,6 +33,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { audit } from '../../audit.ts';
+import { projectLinks, projectWidgets } from '../../project-links.ts';
 import { actorPerson } from '../../actor.ts';
 import type { DB } from '../../db.ts';
 import { badRequest, notFound } from '../../lib/http.ts';
@@ -97,6 +98,11 @@ function mergeDemoEvents<T extends { events: CalendarEvent[] }>(
   return { ...view, events: sortEvents([...view.events, ...demoEvents]) };
 }
 
+function withDeadlines<T extends {events:CalendarEvent[]}>(ctx:Ctx, view:T, from:string, to:string):T {
+  const due=projectLinks(ctx.actor)?.calendar(ctx.db,from,to);
+  return due?.length ? {...view, events:sortEvents([...view.events,...due])} : view;
+}
+
 function rangeHandler(ctx: Ctx) {
   const at = nowMs();
   const from = validDay(ctx.url.searchParams.get('from') ?? undefined, 'from');
@@ -106,7 +112,7 @@ function rangeHandler(ctx: Ctx) {
   if (span > MAX_RANGE_DAYS) {
     throw badRequest(`that is ${span} days; ask for ${MAX_RANGE_DAYS} or fewer`);
   }
-  return mergeDemoEvents(ctx.db, rangeView(ctx.db, from, to, at, actorPerson(ctx.actor)), from, to, at);
+  return withDeadlines(ctx, mergeDemoEvents(ctx.db, rangeView(ctx.db, from, to, at, actorPerson(ctx.actor)), from, to, at), from, to);
 }
 
 /**
@@ -237,7 +243,7 @@ export const calendar: HearthModule = {
     { method: 'GET', path: '/today', scope: 'calendar:read', handler: (ctx) => {
       const at = nowMs();
       const day = dayOf(at, tz());
-      return mergeDemoEvents(ctx.db, todayView(ctx.db, at, actorPerson(ctx.actor)), day, day, at);
+      return withDeadlines(ctx, mergeDemoEvents(ctx.db, todayView(ctx.db, at, actorPerson(ctx.actor)), day, day, at), day, day);
     } },
     {
       method: 'GET',
@@ -252,7 +258,11 @@ export const calendar: HearthModule = {
     ...laneList(countdowns, countdowns.ROUTES),
     ...laneList(wallWrite, wallWrite.ROUTES),
   ],
-  widget: todayFor,
+  widget: ctx=>{
+    const view=todayFor(ctx);
+    const due=ctx.projects && projectWidgets()?.calendar(ctx.db,view.date,view.date);
+    return due && due.length ? {...view, events:sortEvents([...view.events,...due])} : view;
+  },
   panel: panelFor,
   /** The kitchen wall's month behind THE DAY, then the lanes' wall routes (`wall.ts`); LAN only. */
   panelApi: calendarPanelApi,

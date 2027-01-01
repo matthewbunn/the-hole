@@ -35,7 +35,7 @@ describe('ISC-18 the desk sidebar, grouped', () => {
     const { groups, keeper } = groupNavigation(ADMIN_NAV);
     expect(groups.map((group) => group.title)).toEqual([null, 'The house', 'Together']);
     expect(groups[0]!.items.map(navLabel)).toEqual(['Today']);
-    expect(groups[1]!.items.map(({ href }) => href)).toEqual(['/calendar', '/map', '/music', '/tasks', '/grocery', '/wall-settings']);
+    expect(groups[1]!.items.map(({ href }) => href)).toEqual(['/calendar', '/map', '/music', '/tasks', '/projects', '/grocery', '/wall-settings']);
     expect(groups[2]!.items.map(({ href }) => href)).toEqual(['/owlery', '/pensieve', '/family']);
     expect(keeper?.href).toBe(KEEPER_HREF);
     expect(groups.flatMap((group) => group.items).some(({ href }) => href === KEEPER_HREF)).toBe(false);
@@ -112,7 +112,7 @@ describe('ISC-19 the phone bar: five slots, short words, the same for everyone',
 
 describe('ISC-20 every module in the registry keeps a door', () => {
   test('every registry module hangs in the sidebar groups, and in the More sheet', () => {
-    expect(MODULES.length).toBe(7);
+    expect(MODULES.length).toBe(8);
     const desk = groupNavigation(ADMIN_NAV);
     const deskHrefs = new Set([...desk.groups.flatMap((group) => group.items), ...(desk.keeper ? [desk.keeper] : [])].map(({ href }) => href));
     const sheet = renderToStaticMarkup(createElement(MobileNavigation, {

@@ -76,6 +76,10 @@ test('ISC-377: registry GET route walk hides an active guest from family people 
     function row(module: string, table: string, column: string) { evidence.push([module, table, column]); }
 
     const fixtures: Record<string, () => Promise<void>> = {
+      projects: async () => {
+        await call(guest.id, '/api/m/projects/boards/ZZTEST', {}, 'PATCH', 403);
+        await call(guest.id, '/api/m/projects/state', undefined, 'GET', 403);
+      },
       music: async () => {
         app.db.query('INSERT INTO module_grants(user_id,module_id,created_at) VALUES(?,?,?)').run(guest.id, 'music', at);
         const musicWrites = moduleRoutes().filter(route => route.group === 'music' && !route.admin && route.method !== 'GET');
@@ -153,7 +157,7 @@ test('ISC-377: registry GET route walk hides an active guest from family people 
       },
     };
     const writableModules = MODULES.filter((module) => module.routes.some((route) => !route.admin && !['GET', 'HEAD'].includes(route.method)));
-    expect(writableModules.length).toBe(6);
+    expect(writableModules.length).toBe(7);
     expect(Object.keys(fixtures).sort()).toEqual(writableModules.map((module) => module.id).sort());
     for (const module of writableModules) await fixtures[module.id]!();
     expect([...writes].sort(), 'every guest write route has a fixture action or an explicit refusal').toEqual(writeRoutes.map((route) => `${route.method} ${route.path}`).sort());

@@ -5,6 +5,8 @@ import type { DB } from '../../server/db.ts';
 import { classifyMedia, MEDIA_DIR } from '../../server/media.ts';
 import { feedOwl, preenOwl } from '../../server/modules/owlery/care.ts';
 import { claimOwl, sendLetter } from '../../server/modules/owlery/index.ts';
+import { insert } from '../../server/modules/projects/store.ts';
+import { newBoard, changeBoard } from '../../server/modules/projects/model.ts';
 import { seedUsers, userId } from '../../server/seed.ts';
 
 /**
@@ -22,6 +24,9 @@ export function populateEveryModule(db: DB): void {
   populateTasks(db);
   populateMap(db);
   populateCalendarWall(db);
+  const board=newBoard({key:'ZZTEST',name:'__roundtrip_projects__'},alex());
+  changeBoard(board,{op:'issue',fields:{title:'__fixture_card__',assignee:nora()}},alex(),[nora()]);
+  insert(db,board);
 }
 
 const AT = '2026-09-01T10:00:00.000Z';

@@ -303,7 +303,9 @@ const NOTE_CARRIED: Record<string, readonly string[]> = {
  * deliberately explicit: SELECTing a new default-valued column from both
  * databases does not prove the exporter carries it.
  */
+import { portable as portableBoards } from './modules/projects/store.ts';
 const CARRIED_COLUMNS: Record<string, readonly string[]> = {
+  projects_boards: ['code','data'],
   tasks_tasks: ['id','name','picture','parts','rule','anchor','mode','who','steps','habit','worth','turn_anchor','turn_offset','archived_at','created_at'],
   tasks_versions: ['seq','task_id','day','definition'],
   tasks_events: ['seq','task_id','version_seq','user_id','day','part','kind','step_id','done','note','by_person','actor','at'],
@@ -491,7 +493,7 @@ function taskRowsOf(db:DB,table:string,columns:string[]):Map<string,Fields> {
 export function contentDifferences(a: DB, b: DB, sides: Sides = LIVE_AND_RESTORED): string[] {
   for (const db of [a, b]) {
     for (const table of new Set([...Object.keys(RESTORE_TIME_COLUMNS), ...Object.keys(NOT_COMPARED_COLUMNS), ...Object.keys(CARRIED_COLUMNS)])) {
-      if ((table in NOTE_CARRIED || table in CALENDAR_WALL_CARRIED) && !hasTable(db, table)) continue;
+      if ((table === 'projects_boards' || table in NOTE_CARRIED || table in CALENDAR_WALL_CARRIED) && !hasTable(db, table)) continue;
       comparedColumns(db, table);
     }
   }
@@ -502,6 +504,8 @@ export function contentDifferences(a: DB, b: DB, sides: Sides = LIVE_AND_RESTORE
   };
   return [
     ...both('users', peopleOf, true),
+    ...(hasTable(a, 'projects_boards') && hasTable(b, 'projects_boards') ? both('projects_boards', db =>
+      keyed(portableBoards(db).map(board=>({ code:board.key, data:JSON.stringify(board) })), row=>String(row.code))) : []),
     ...both('grocery_dinners', dinnersOf),
     ...(hasTable(a, 'map_together') && hasTable(b, 'map_together') ? both('map_together', (db, columns) =>
       keyed(namedPeople(db, db.query<Row, []>(`SELECT ${selected('t', columns)} FROM map_together t`).all(),

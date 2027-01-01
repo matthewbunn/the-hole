@@ -42,6 +42,7 @@ Eight holidays bring their own colors, a visitor, and one hidden thing to find e
 | **Home Assistant app** | Hearth on every phone, with lists, buttons and alerts<br>[Install it](docs/HOME-ASSISTANT.md#set-it-up) |
 | **Together** | Nine private pages for two people<br>[`together.local.json`](docs/together/README.md#turn-it-on) |
 | **Holiday looks** | Colors, decorations and visitors<br>On by itself |
+| **Projects** | Kanban boards, sprints and issue tracking linked to Tasks and Calendar<br>[Guide](docs/PROJECTS.md) |
 | **Nextcloud calendars** | Every calendar, in its Nextcloud color<br>`BURROW_CAL_FAMILY_*` |
 | **Pet care** | Fed and Walk: green when done, red when due<br>`pets.local.json` |
 | **New tonight** | Today's episodes and new movies<br>`BURROW_SONARR_*` `BURROW_RADARR_*` |

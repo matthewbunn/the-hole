@@ -85,6 +85,9 @@ export function Home({ me, houseName, go }: Props) {
           <div className="home-right">
             {widgets.map?.together ? <TogetherDoor go={go} /> : null}
             {widgets.tasks ? <TasksTodayCard key={me.id} initial={widgets.tasks} phoneTitle="Tasks" /> : null}
+            {widgets.projects && widgets.projects.open>0 ? (
+              <button className="btn card" onClick={()=>go('/projects')}>Projects · {widgets.projects.open} open · {widgets.projects.overdue} overdue</button>
+            ) : null}
             {widgets.music ? (
               <MusicHomeCard initial={widgets.music} go={go} measure={(el) => recordFootprint('today.music', el)} />
             ) : withheld.has('widgets.music') ? (

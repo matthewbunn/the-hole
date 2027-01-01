@@ -448,6 +448,7 @@ export type CalendarFeed = {
   stale: boolean;
 };
 export type CalendarEvent = {
+  project?: string;
   /** `${feed}:${googleEventId}` */
   id: string;
   feed: CalendarFeedId;
@@ -550,6 +551,8 @@ export type CalendarRange = {
 };
 export type TaskPart = 'anytime' | 'morning' | 'afternoon' | 'evening';
 export type TaskItem = {
+  project?: string;
+  due?: string|null;
   id: string; name: string; picture: string; part: TaskPart; day: string;
   done: boolean; state: 'done' | 'sent_back' | 'to_do';
   steps: { id: string; name: string; done: boolean }[]; note: string | null;
@@ -698,6 +701,7 @@ export type PensieveWallYearDay = { status: PensieveStatus; date: string; year: 
 
 /** Every module's home widget, keyed by module id. A missing key is a module this person cannot read. */
 export type HomeWidgets = {
+  projects?: {open:number; overdue:number};
   pensieve?: PensieveWidget;
   music?: { room: MusicRoom | null };
   owlery?: OwleryWidget;
@@ -1034,7 +1038,13 @@ export type PerchChannel = 'letters';
 
 export type PensieveMapping = { people: PensievePerson[]; users: { id: string; name: string }[] };
 
+import type { ProjectsState } from '../../server/modules/projects/index.ts';
+import type { Change } from '../../server/modules/projects/model.ts';
+export type { ProjectsState, Change };
 export const api = {
+  projects: () => call<ProjectsState>('/api/m/projects/state'),
+  createProject: (name:string,key:string) => call<ProjectsState>('/api/m/projects/boards',{method:'POST',body:JSON.stringify({name,key})}),
+  updateProject: (key:string,revision:number,action:Change) => call<ProjectsState>('/api/m/projects/boards/'+encodeURIComponent(key),{method:'PATCH',body:JSON.stringify({revision,action})}),
   markPerchSeen: (channel: PerchChannel) =>
     call<{ ok: true }>('/api/perch/seen', {
       method: 'POST',

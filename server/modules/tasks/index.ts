@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { HearthModule, Ctx, PanelApiCtx } from '../../module.ts';
 import type { DB } from '../../db.ts';
+import { projectLinks, projectWidgets } from '../../project-links.ts';
 import { actorPerson, actorRef, boundKeeper, getUser, keeperPerson } from '../../actor.ts';
 import { audit } from '../../audit.ts';
 import { namePeople } from '../../lib/guests.ts';
@@ -41,6 +42,11 @@ function publicTask(task: ReturnType<typeof taskById>) {
   return rest;
 }
 function todayPayload(db: DB, user: string, at = Date.now()) { const day = dayOf(at); return { day, current_part: currentPart(at), user_id: user, items: listFor(db, user, day, at) }; }
+function personalList(ctx:Ctx, user:string) {
+  const today=todayPayload(ctx.db,user);
+  const linked=projectLinks(ctx.actor)?.tasks(ctx.db,user,today.day) ?? [];
+  return {...today, items:[...today.items,...linked].sort((a,b)=>Number(a.done)-Number(b.done))};
+}
 function keeperPayload(ctx: Ctx) {
   const keeper = parent(ctx);
   const people = namePeople(ctx.db, family(ctx.db), keeper), user = person(ctx.db, ctx.url.searchParams.get('user') || (people.find(p => p.role === 'member')?.id ?? keeper));
@@ -51,12 +57,12 @@ function familyPayload(ctx: Ctx) {
   const keeper = parent(ctx);
   const at = Date.now(), day = dayOf(at);
   const all = namePeople(ctx.db, family(ctx.db), keeper).map(({ id, name, glyph, role }) => ({
-    id, name, glyph, role, items: listFor(ctx.db, id, day, at),
+    id, name, glyph, role, items: [...listFor(ctx.db, id, day, at), ...(projectLinks(ctx.actor)?.tasks(ctx.db,id,day) ?? [])],
   }));
   const listed = [...all.filter(p => p.role === 'member'), ...all.filter(p => p.role !== 'member' && p.items.length > 0)];
   return { day, current_part: currentPart(at), lists: listed.map(({ id, name, glyph, items }) => {
     type Item = typeof items[number];
-    const isZone = (item: Item) => / zone$/i.test(item.name);
+    const isZone = (item: Item) => !('project' in item) && / zone$/i.test(item.name);
     const group = (selected: Item[]) => {
       const groups = new Map<string, { id: string; name: string; picture: string; parts: { part: Part; state: Item['state'] }[] }>();
       // listFor prioritises open/current parts; restore chronological order within a task.
@@ -77,7 +83,7 @@ function familyPayload(ctx: Ctx) {
         return { ...task, streak: 'streak' in item ? item.streak ?? 0 : 0, href: item.href };
       }),
       zones: group(items.filter(isZone)),
-      open: items.filter(item => !item.done && !item.habit && !isZone(item)).map(item => ({ id: item.id, name: item.name, picture: item.picture, part: item.part, sent_back: item.state === 'sent_back' })),
+      open: items.filter(item => !item.done && !item.habit && !isZone(item)).map(item => ({ id: item.id, name: item.name, picture: item.picture, part: item.part, sent_back: item.state === 'sent_back', ...('project' in item && typeof item.project==='string' ? {project:item.project} : {}) })),
     };
   }) };
 }
@@ -149,6 +155,13 @@ function announceMark(ctx: Ctx, marked: { user: string; task_id: string }, b: Re
   });
 }
 function mark(ctx: Ctx, b: Record<string, unknown>, kind: 'mark' | 'step' | 'send_back') {
+  if (typeof b.task_id==='string' && b.task_id.startsWith('project:')) {
+    const links=projectLinks(ctx.actor);
+    if (!links || kind!=='mark' || b.step_id!==undefined || (b.part??'anytime')!=='anytime') throw forbidden();
+    const user=viewer(ctx,b.user_id);
+    links.mark(ctx,b.task_id,user,b.day??todayKey(),b.done);
+    return {user,task_id:b.task_id,...personalList(ctx,user)};
+  }
   if (kind === 'send_back')
     parent(ctx);
   const { task, version_seq, user, day, part, by } = markTarget(ctx, b, kind === 'send_back');
@@ -159,10 +172,10 @@ function mark(ctx: Ctx, b: Record<string, unknown>, kind: 'mark' | 'step' | 'sen
   if (b.note !== undefined && (typeof b.note !== 'string' || b.note.length > 240))
     throw badRequest('keep the note under 240 characters');
   ctx.db.query('INSERT INTO tasks_events(task_id,version_seq,user_id,day,part,kind,step_id,done,note,by_person,actor,at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').run(task.id,version_seq, user, day, part, kind, typeof b.step_id === 'string' ? b.step_id : null, kind === 'send_back' ? 0 : Number(b.done), kind === 'send_back' && typeof b.note === 'string' ? b.note : null, by, actorRef(ctx.actor), now());
-  return { user, task_id: task.id, ...todayPayload(ctx.db, user) };
+  return { user, task_id: task.id, ...personalList(ctx, user) };
 }
 const routes: HearthModule['routes'] = [
-  { method: 'GET', path: '/today', scope: 'tasks:read', handler: ctx => todayPayload(ctx.db, viewer(ctx, ctx.url.searchParams.get('user'))) },
+  { method: 'GET', path: '/today', scope: 'tasks:read', handler: ctx => personalList(ctx, viewer(ctx, ctx.url.searchParams.get('user'))) },
   { method: 'GET', path: '/keeper', scope: 'tasks:read', admin: true, handler: keeperPayload },
   { method: 'GET', path: '/family', scope: 'tasks:read', admin: true, handler: familyPayload },
   { method: 'GET', path: '/record', scope: 'tasks:read', admin: true, handler: recordPayload },
@@ -191,7 +204,7 @@ const routes: HearthModule['routes'] = [
       const b = objectBody(await ctx.body());
       const marked = ctx.db.transaction(() => { const result = mark(ctx, b, kind); audit(ctx.db, ctx.actor, `tasks.${kind}`, result.task_id, { for: result.user, day: b.day ?? todayKey(), part: b.part ?? 'anytime' }); return result; }).immediate();
       // Committed: tell Home Assistant, for a phone alert (`server/house-events.ts`). Never awaited.
-      if (kind === 'mark') announceMark(ctx, marked, b);
+      if (kind === 'mark' && !marked.task_id.startsWith('project:')) announceMark(ctx, marked, b);
       return marked;
     } })),
   { method: 'POST', path: '/pardons', scope: 'tasks:write', admin: true, handler: async (ctx) => {
@@ -295,7 +308,11 @@ export const tasks: HearthModule = { id: 'tasks', title: 'Tasks', nav: { label: 
   db.query("DELETE FROM module_grants WHERE module_id='chores'").run();
   seedTasks(db);
 } }],
-  routes, widget: ({ db, userId, today }) => todayPayload(db, userId, today.getTime()), panel: ({ db, today }) => board(db, today.getTime()), panelApi, exportContent: exportTasks, restore: restoreTasks };
+  routes, widget: ({ db, userId, today, projects }) => {
+    const list=todayPayload(db,userId,today.getTime());
+    const linked=projects ? projectWidgets()?.tasks(db,userId,list.day) ?? [] : [];
+    return {...list,items:[...list.items,...linked].sort((a,b)=>Number(a.done)-Number(b.done))};
+  }, panel: ({ db, today }) => board(db, today.getTime()), panelApi, exportContent: exportTasks, restore: restoreTasks };
 export type TasksKeeperPayload = ReturnType<typeof keeperPayload>;
 export type TasksFamilyPayload = ReturnType<typeof familyPayload>;
 export type TasksRecordPayload = ReturnType<typeof recordPayload>;

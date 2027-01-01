@@ -55,6 +55,7 @@ export const KEEPER_SCOPES: readonly string[] = [
   'owlery:keeper', // The Owlery — a person's owl, tended for them.
   'grocery:keeper', // Groceries — no Keeper routes today; parity.
   'calendar:keeper', // The Calendar — pause, resume, sync a feed.
+  'projects:keeper',
   'tasks:keeper', // Tasks: the family lists and their Keeper controls; never a PIN.
   'map:keeper', // The Marauder's Map — the mapping and the spells.
   'music:keeper', // Music — each person's home speaker, set by a Keeper.
@@ -63,7 +64,7 @@ export const KEEPER_SCOPES: readonly string[] = [
 
 export const KEEPERS_ONLY_MODULES: ReadonlySet<string> = new Set();
 // Keepers-only always implies family-only, including stale guest grants.
-export const FAMILY_ONLY_MODULES: ReadonlySet<string> = new Set(['music', 'pensieve', 'tasks']);
+export const FAMILY_ONLY_MODULES: ReadonlySet<string> = new Set(['music', 'pensieve', 'tasks', 'projects']);
 
 /** Grants a guest may retain; family-only modules never enter this lane. */
 export function familyGrants(ids: readonly string[]): string[] {

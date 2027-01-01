@@ -384,7 +384,9 @@ export function DayDetail({
   events,
   feeds,
   onClose,
+  projects,
 }: {
+  projects?: boolean;
   day: string;
   events: CalendarEvent[];
   feeds: CalendarFeed[];
@@ -418,6 +420,7 @@ export function DayDetail({
           <Icon name="close" />
         </button>
       </div>
+      {projects && <a className="btn btn-quiet" href={'/projects?due='+day}>＋ Issue due this day</a>}
       {events.length === 0 ? (
         <p className="cal-detail-empty">Nothing on this day.</p>
       ) : (
@@ -429,7 +432,7 @@ export function DayDetail({
                 {event.feed === 'work' ? (
                   <span className="cal-detail-feed">{feedLabel(feeds, 'work')} · </span>
                 ) : null}
-                {event.title}
+                {event.project ? <a href={event.project}>{event.title}</a> : event.title}
               </span>
               {event.location ? (
                 <span className="cal-detail-where">{event.location}</span>
@@ -458,6 +461,7 @@ export type CalendarViewProps = {
   onToday?: () => void;
   onOpenDay: (day: string) => void;
   onCloseDay: () => void;
+  projects?: boolean;
   onKeeper: () => void;
 };
 
@@ -478,6 +482,7 @@ export function CalendarView({
   onOpenDay,
   onCloseDay,
   onKeeper,
+  projects,
 }: CalendarViewProps) {
   const feeds = range?.feeds ?? [];
   const grid = monthGrid(cursor);
@@ -661,6 +666,7 @@ export function CalendarView({
                 onClick={onCloseDay}
               />
               <DayDetail
+                projects={projects}
                 day={selected}
                 events={byDay.get(selected) ?? []}
                 feeds={feeds}
@@ -738,6 +744,7 @@ export function Calendar({ me, go }: { me: Person; go: (href: string) => void })
       range={range}
       reachable={reachable}
       now={new Date()}
+      projects={me.role !== 'guest'}
       keeper={me.role === 'admin'}
       view={view}
       week={week}
