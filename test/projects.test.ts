@@ -1,3 +1,7 @@
+import { previewCsv } from '../client/src/screens/projects/import.ts';
+import { searchIssues } from '../client/src/screens/projects/search.ts';
+import type { Rule } from '../server/modules/projects/model.ts';
+
 import { afterEach, expect, test, setSystemTime } from 'bun:test';
 import { mintToken } from '../server/auth.ts';
 import { userId } from '../server/seed.ts';
@@ -178,4 +182,183 @@ test('shared filters and bulk moves are durable and respect column limits atomic
   const target = house().app.db;
   restoreBoards(target, exportBoards(app.db), peopleInDb(target));
   expect(load(target, 'ZZTEST')).toEqual(read());
+});
+
+const stateUrl = '/api/m/projects/state';
+const rule: Rule = {
+  name: '__fixture_rule__',
+  enabled: true,
+  kind: 'Bug',
+  trigger: 'created',
+  status: null,
+  assignee: nora,
+  priority: 'Highest',
+  dueIn: 0,
+  addLabel: 'triage',
+};
+
+test('restricted access is applied to reads, writes, attachments, Home, Tasks, Calendar and restore', async () => {
+  const { app, call, read, change, json, tasks, events } = await setup();
+  await change({ op: 'issue', fields: { title: '__private_card__', assignee: nora, due: today } });
+  const config = { op: 'settings' as const, name: read().name, columns: read().columns, archived: false, access: [] };
+  await change(config, 403);
+  await change(config, 200, 'Sam');
+  const upload = {
+    op: 'attach' as const,
+    number: 1,
+    name: '__fixture__.pdf',
+    data: Buffer.from('%PDF-1.4\n%%EOF').toString('base64'),
+  };
+  const revision = read().revision;
+  await change(upload, 404);
+  await change({ ...upload, data: 'not a file' }, 400, 'Alex');
+  await change({ ...upload, name: '../a.pdf' }, 400, 'Alex');
+  await change({ ...upload, data: Buffer.from('<html>').toString('base64') }, 400, 'Alex');
+  expect(read().revision).toBe(revision);
+  await change(upload, 200, 'Sam');
+  const state = await json(stateUrl, 'Sam');
+  const id = state.files[0].id;
+  const url = '/api/m/projects/files/' + id;
+  expect((await call('Nora', url)).status).toBe(404);
+  expect(await json(stateUrl)).toMatchObject({ boards: [], files: [] });
+  expect(await tasks()).toEqual([]);
+  expect(await events()).toEqual([]);
+  expect(JSON.stringify(await json('/api/home'))).not.toContain('__private_card__');
+  expect((await call('Nora', '/api/m/tasks/marks', 'POST', { task_id: issue, done: true, day: today })).status).toBe(
+    403,
+  );
+  await change({ op: 'comment', number: 1, text: '__no_access__' }, 404);
+  await change({ ...config, rules: [rule] }, 400, 'Alex');
+  await change({ ...config, access: [nora], rules: [rule] }, 200, 'Alex');
+  expect(await tasks()).toHaveLength(1);
+  expect(await events()).toHaveLength(1);
+  const file = await call('Nora', url);
+  expect(file.headers.get('cache-control')).toContain('no-store');
+  expect(file.headers.get('content-type')).toBe('application/pdf');
+  expect(await file.text()).toBe('%PDF-1.4\n%%EOF');
+  const target = house().app.db;
+  const files = exportBoards(app.db);
+  const damaged = files.map((f) =>
+    f.path.endsWith('attachments.json') ? { ...f, content: f.content!.replace('"issue":1', '"issue":7') } : f,
+  );
+  expect(() => restoreBoards(target, damaged, peopleInDb(target))).toThrow('Orphaned');
+  expect(target.query('SELECT * FROM projects_boards').all()).toEqual([]);
+  restoreBoards(target, files, peopleInDb(target));
+  expect(exportBoards(target)).toEqual(files);
+  expect(load(target, 'ZZTEST')).toEqual(read());
+  await change({ op: 'detach', id, number: 1 });
+  expect((await call('Sam', url)).status).toBe(404);
+});
+
+test('rules affect the linked task and deadline, run on moves from Tasks and preserve explicit dates', async () => {
+  const { call, change, read, events, tasks } = await setup();
+  const rules: Rule[] = [
+    rule,
+    { ...rule, name: '__comment__', trigger: 'commented', priority: 'Low', dueIn: 7, addLabel: 'noted' },
+    { ...rule, name: '__finish__', trigger: 'moved', status: 'done', addLabel: 'closed', priority: null },
+    { ...rule, name: '__disabled__', enabled: false, addLabel: 'never' },
+  ];
+  await change({ op: 'settings', name: read().name, columns: read().columns, archived: false, rules }, 200, 'Sam');
+  await change({ op: 'issue', fields: { title: '__bug__', kind: 'Bug' } });
+  expect(read().issues[0]).toMatchObject({ assignee: nora, due: today, priority: 'Highest', labels: ['triage'] });
+  expect(await tasks()).toHaveLength(1);
+  expect(await events()).toHaveLength(1);
+  await change({ op: 'comment', number: 1, text: '__note__' });
+  expect(read().issues[0]).toMatchObject({ due: today, priority: 'Low', labels: ['triage', 'noted'] });
+  expect((await call('Nora', '/api/m/tasks/marks', 'POST', { task_id: issue, day: today, done: true })).status).toBe(
+    200,
+  );
+  expect(read().issues[0]!.labels).toContain('closed');
+  expect(await events()).toEqual([]);
+  expect(read().history.filter((h) => h.text.startsWith('Rule ·'))).toHaveLength(3);
+  await change({ op: 'issue', fields: { title: '__other__' } });
+  expect(read().issues[1]!.assignee).toBeNull();
+});
+
+test('Jira CSV handles repeated columns, quoted newlines and forward parent references atomically', async () => {
+  const { read, change, json } = await setup();
+  const { people } = await json(stateUrl);
+  const csv =
+    '\uFEFFIssue key,Issue id,Summary,Parent,Description,Labels,Labels,Issue Type,Status,Priority,Due Date,Assignee,Story Points\r\n' +
+    'SRC-9,90,"Test, ""one""",10,"a\nb",red,blue,Sub-task,In progress,High,25/Oct/26,Nora,3\r\n' +
+    'SRC-1,10,__epic__,,,,,Epic,Open,Low,,__unknown__,0';
+  const { rows, warnings } = previewCsv(csv, read(), people);
+  expect(warnings).toHaveLength(1);
+  expect(rows[0]!.fields).toMatchObject({
+    title: 'Test, "one"',
+    labels: ['red', 'blue'],
+    kind: 'Subtask',
+    due: tomorrow,
+    assignee: nora,
+    description: 'a\nb',
+    points: 3,
+    status: 'doing',
+  });
+  const before = read();
+  await change({ op: 'import', rows }, 403);
+  await change({ op: 'import', rows: [rows[1]!, { ...rows[0]!, parent: 'SRC-99' }] }, 400, 'Sam');
+  expect(read()).toEqual(before);
+  await change({ op: 'import', rows }, 200, 'Sam');
+  expect(read().issues[0]).toMatchObject({ external: 'SRC-9', parent: 2 });
+  expect(read().revision).toBe(before.revision + 1);
+  await change({ op: 'import', rows }, 400, 'Sam');
+  expect(read().issues).toHaveLength(2);
+  expect(() => previewCsv(csv, read(), people)).toThrow('Duplicate');
+  expect(() => previewCsv('Key,Summary\nSRC-5,"open', read(), people)).toThrow('Unclosed quote');
+});
+
+test('local JQL supports nested predicates, dates, sorting, empty fields and errors', async () => {
+  const { change, read, json } = await setup();
+  await change({
+    op: 'issue',
+    fields: {
+      title: '__one__',
+      assignee: nora,
+      due: tomorrow,
+      priority: 'Low',
+      labels: ['one'],
+      points: 2,
+      status: 'doing',
+    },
+  });
+  await change({ op: 'issue', fields: { title: '__two__', priority: 'Highest', labels: ['two'], points: 10 } });
+  const state = await json(stateUrl);
+  const search = (q: string) => searchIssues(read(), state, 'jql: ' + q);
+  const ids = (q: string) => search(q).items.map((i) => i.number);
+  expect(ids('assignee != currentUser()')).toEqual([]);
+  expect(ids('assignee NOT IN (currentUser()) OR assignee IS EMPTY')).toEqual([2]);
+  expect(ids('assignee=currentUser() AND due > today() AND due <= 1d')).toEqual([1]);
+  expect(ids('NOT (status="In progress" OR labels IN (a, one)) AND assignee IS EMPTY')).toEqual([2]);
+  expect(ids('labels IN (one,two) ORDER BY priority DESC')).toEqual([2, 1]);
+  expect(ids('points>=10 OR (text ~ one AND due IS NOT EMPTY) ORDER BY points ASC')).toEqual([1, 2]);
+  for (const q of [
+    '',
+    'foo = 1',
+    '__proto__ = 1',
+    'status IN ()',
+    '(labels = a',
+    'labels ~ "oops',
+    'summary = a extra',
+  ])
+    expect(search(q).error).toBeTruthy();
+  expect(searchIssues(read(), state, '__one__').items).toHaveLength(1);
+  expect(read().issues[0]!.number).toBe(1);
+});
+
+test('existing SQLite boards and backups without access metadata retain household visibility', async () => {
+  const { app, json, read, change } = await setup();
+  const [{ content, path }] = exportBoards(app.db) as [{ content: string; path: string }];
+  const legacy = (board: object) => {
+    const copy = { ...board } as Record<string, unknown>;
+    delete copy.rules;
+    delete copy.access;
+    return copy;
+  };
+  app.db.query('UPDATE projects_boards SET data=? WHERE code=?').run(JSON.stringify(legacy(read())), 'ZZTEST');
+  expect((await json(stateUrl)).boards[0]).toMatchObject({ access: null, rules: [] });
+  const target = house().app.db;
+  restoreBoards(target, [{ path, content: JSON.stringify([legacy(JSON.parse(content)[0])]) }], peopleInDb(target));
+  expect(load(target, 'ZZTEST')).toEqual(read());
+  await change({ op: 'issue', fields: { title: '__legacy__', assignee: nora } });
+  expect(read().issues[0]!.assignee).toBe(nora);
 });

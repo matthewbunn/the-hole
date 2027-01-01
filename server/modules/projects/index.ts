@@ -2,11 +2,12 @@ import type { Ctx, HearthModule } from '../../module.ts';
 import { actorPerson, getUser, keeperPerson } from '../../actor.ts';
 import { audit } from '../../audit.ts';
 import { namePeople } from '../../lib/guests.ts';
-import { forbidden, HttpError } from '../../lib/http.ts';
+import { badRequest, forbidden, HttpError, notFound } from '../../lib/http.ts';
 import { family, person } from '../tasks/model.ts';
 import { dayOf } from '../calendar/time.ts';
 import { changeBoard, changeSchema, createSchema, newBoard, parse } from './model.ts';
-import { boards, exportBoards, insert, load, restoreBoards, save } from './store.ts';
+import { download, listFiles, updateFiles } from './files.ts';
+import { allowed, boards, exportBoards, insert, load, restoreBoards, save } from './store.ts';
 import { links } from './links.ts';
 
 function viewer(ctx: Ctx) {
@@ -21,10 +22,25 @@ function requireKeeper(ctx: Ctx) {
   if (ctx.actor.kind === 'agent' && !ctx.actor.scopes.includes('projects:keeper')) throw forbidden();
 }
 
+function visible(ctx: Ctx, user: string) {
+  return boards(ctx.db).filter((board) => allowed(ctx.db, board).includes(user));
+}
+
 function state(ctx: Ctx) {
   const user = viewer(ctx);
-  const people = namePeople(ctx.db, family(ctx.db), user).map(({ id, name }) => ({ id, name }));
-  return { user, people, today: dayOf(Date.now()), boards: boards(ctx.db) };
+  const people = namePeople(ctx.db, family(ctx.db), user).map(({ id, name, role }) => ({
+    id,
+    name,
+    keeper: role === 'admin',
+  }));
+  const boards = visible(ctx, user);
+  return {
+    user,
+    people,
+    today: dayOf(Date.now()),
+    boards,
+    files: listFiles(ctx.db, new Set(boards.map((b) => b.key))),
+  };
 }
 export type ProjectsState = ReturnType<typeof state>;
 
@@ -41,8 +57,25 @@ export const projects: HearthModule = {
       data TEXT NOT NULL CHECK(json_valid(data) AND json_extract(data,'$.key')=code)
     );`,
     },
+    {
+      name: 'projects/002_files.sql',
+      sql: `
+      CREATE TABLE projects_files (
+        id TEXT PRIMARY KEY, code TEXT NOT NULL REFERENCES projects_boards(code),
+        issue INTEGER NOT NULL, name TEXT NOT NULL, data TEXT NOT NULL
+      );`,
+    },
   ],
   routes: [
+    {
+      method: 'GET',
+      path: '/files/:id',
+      scope: 'projects:read',
+      handler: (ctx) => {
+        const user = viewer(ctx);
+        return download(ctx.db, ctx.params.id!, new Set(visible(ctx, user).map((b) => b.key)));
+      },
+    },
     { method: 'GET', path: '/state', scope: 'projects:read', handler: state },
     {
       method: 'POST',
@@ -71,18 +104,18 @@ export const projects: HearthModule = {
         return ctx.db
           .transaction(() => {
             const by = viewer(ctx);
-            if (action.op === 'settings') {
+            if (action.op === 'settings' || action.op === 'import') {
               requireKeeper(ctx);
             }
             const board = load(ctx.db, ctx.params.key!);
+            if (!allowed(ctx.db, board).includes(by)) throw notFound('Project not found');
+            if (action.op === 'settings' && action.access?.some((id) => !family(ctx.db).some((p) => p.id === id)))
+              throw badRequest('Choose active household members');
+            const access = action.op === 'settings' && action.access !== undefined ? action.access : board.access;
             if (board.revision !== revision)
               throw new HttpError(409, 'This project changed. Refresh before saving.', 'conflict');
-            changeBoard(
-              board,
-              action,
-              by,
-              family(ctx.db).map((p) => p.id),
-            );
+            changeBoard(board, action, by, allowed(ctx.db, { access }));
+            updateFiles(ctx.db, board.key, action);
             save(ctx.db, board);
             audit(ctx.db, ctx.actor, 'projects.' + action.op, board.key, {
               revision: board.revision,

@@ -1043,7 +1043,7 @@ import type { Change } from '../../server/modules/projects/model.ts';
 export type { ProjectsState, Change };
 export const api = {
   projects: () => call<ProjectsState>('/api/m/projects/state'),
-  createProject: (name:string,key:string) => call<ProjectsState>('/api/m/projects/boards',{method:'POST',body:JSON.stringify({name,key})}),
+  createProject: (name:string,key:string,isPrivate=false) => call<ProjectsState>('/api/m/projects/boards',{method:'POST',body:JSON.stringify({name,key,private:isPrivate})}),
   updateProject: (key:string,revision:number,action:Change) => call<ProjectsState>('/api/m/projects/boards/'+encodeURIComponent(key),{method:'PATCH',body:JSON.stringify({revision,action})}),
   markPerchSeen: (channel: PerchChannel) =>
     call<{ ok: true }>('/api/perch/seen', {

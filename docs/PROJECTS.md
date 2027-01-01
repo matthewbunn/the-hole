@@ -7,7 +7,7 @@ Open **Projects** in the sidebar or **More → Projects** on a phone. A Keeper c
 1. Use **＋ Issue** or add directly to a column. Give it a summary, an assignee and an optional due date. To start with a date, open a day in Calendar and choose **Issue due this day**.
 2. Drag a card onto another card to put it before that card, or onto a column to put it last. On a phone, swipe across the board, tap a card, and use **Status** and **Place before**.
 3. In the editor, link a parent or blockers, add a checklist, record estimates, and attach web links. **Save changes** saves these fields. A separate **Post** sends a comment or logs work in minutes. **Copy link** gives a direct address such as `/projects/WKS-1`.
-4. Use **Mine** or search by key, title, description, release or label. **Filters** includes saved household filters, archived issues and bulk changes to assignee, status or sprint. Bulk changes affect up to 100 matching issues on the current tab. The entire edit fails if a work limit would be exceeded.
+4. Use **Mine** or search by key, title, description, release or label. **Filters** includes saved project filters, archived issues and bulk changes to assignee, status or sprint. Bulk changes affect up to 100 matching issues on the current tab. The entire edit fails if a work limit would be exceeded.
 
 A Keeper can rename columns, add or reorder intermediate steps, set limits, and archive or restore the project in **Settings**. A zero limit is unlimited. The first and last columns keep their To do and Done meanings when renamed. Move all cards, including archived cards, out of a column before removing it. Blockers flag a card for attention. They do not prevent a move.
 
@@ -28,16 +28,53 @@ Deadlines and tasks are views of one local issue. No Google or Nextcloud event i
 
 Plan dates and a goal under **Sprints**, then assign issues to the sprint from their editor or with a bulk edit. Starting a sprint moves its backlog items to the first column. Only one sprint can be active on a board. Closing a sprint snapshots delivered points and scope at close, keeping finished issues and returning unfinished work to the backlog. **Reports** shows workload, release progress, velocity and recent changes.
 
+## Limit access and attach files
+
+For a sensitive project, check **Keepers only for now** during creation. In **Settings → Project access**, add the household members who should have access. Every Keeper retains access. Removing someone hides the project from their next read, including on Home, Tasks and Calendar. Their existing assignments stay on the board until reassigned. Already downloaded files cannot be revoked.
+
+Open an existing issue and expand **Attachments** to upload or download a PDF, PNG, JPEG, GIF, WebP or supported audio file. Each file can be up to 5 MiB. Uploads and removals take effect immediately. Members with write access can remove attachments. Each download checks current board access.
+
+## Automate work
+
+In **Settings → Automation**, choose **＋ Rule**. For example, when an issue is created, match type **Bug**, assign a member, set **High** priority, add the label `triage` and set a deadline in two days. Save settings. A new matching bug will appear in Tasks and Calendar.
+
+- Up to 30 rules run in order on creation, status change or comment. A rule can restrict the issue type and current status. Only changed values are recorded in Activity. Rules do not trigger other rules.
+- Status changes include bulk edits, sprint transitions and checking or unchecking in Tasks. A work log is separate from a comment. Imported and archived issues skip automation during import or while archived.
+- Later matching rules can replace priority and assignee. An unavailable assignee is skipped. Labels are added once, up to 24. A due date fills only if missing, counted from today or the start date, whichever is later.
+
+## Search the current board
+
+Use plain text or start with `jql:` for a local subset of Jira-style search. Filters combine with the expression. The Board and Backlog tabs show their own matching cards. Save a search under **Filters** to share it with project members.
+
+| Find | Query |
+|---|---|
+| My unfinished work by priority | `jql: assignee = currentUser() AND resolved IS EMPTY ORDER BY priority DESC` |
+| Unassigned bugs and stories | `jql: type IN (Bug, Story) AND assignee IS EMPTY` |
+| Deadlines in the next week | `jql: due >= today() AND due <= 7d ORDER BY due` |
+| Imported issues in progress | `jql: external IS NOT EMPTY AND status = "In progress"` |
+
+Fields include `project`, `key`, `external`, `summary`, `description`, `text`, `labels`, `type`, `priority`, `status`, `assignee`, `reporter`, `points`, `parent`, `sprint`, `fixVersion`, `created`, `start`, `due` and `resolved`. Match people by display name. Use ISO dates or relative days such as `-7d`. The search accepts parentheses, AND, OR, NOT, comparisons, substring matches with `~` and `!~`, IN, NOT IN and IS [NOT] EMPTY. Use one ORDER BY field per search. Sorting is within each column. Clear sorting to drag cards.
+
+## Bring in Jira issues
+
+1. Export a UTF-8 comma-separated CSV. Include **Issue key** and **Summary**. Use at most 500 issues and 2 MiB per batch. Create the target project, save its access settings and match its workflow columns first.
+2. As a Keeper, open **Settings → Import Jira CSV**. Select the file and review the issues and mapping warnings locally. Check the target board and who can see it before pressing **Import**.
+3. Hearth assigns new numbers and keeps the original keys in `external`. Duplicate keys, missing required parents and workflow limit violations reject the entire batch. Parent keys can reference earlier batches. Numeric Parent values require the parent’s Issue id in the same file.
+4. The importer reads issue type, description, status, priority, whole story points, labels, first fix version, assignee by unique member name, parent and due date (`YYYY-MM-DD` or `25/Oct/26`). Unmatched names stay unassigned. Review fallback values for unknown types, priorities and statuses. It skips other fields, files, comments, reporter identity, work logs and past history. The importer becomes the reporter. Imported dates and assignments immediately affect Calendar and Tasks.
+
+This is a one-time copy. There is no ongoing Jira synchronization, full JQL engine, scheduled automation, per-issue security scheme or marketplace integration.
+
 ## Access, storage and API
 
-All signed-in family members can see all projects and collaborate on issues, shared filters and sprints. Only Keepers can create or configure boards. Guests have no project access. A person's bound token needs `projects:read` for visibility, `projects:write` as well for changes, and `projects:keeper` with a live Keeper for administration. Reading or marking through Tasks also requires the corresponding Tasks permission. Existing calendar-only and task-only keys gain no project visibility.
+Projects default to all signed-in household members, including older boards. Members of a project can collaborate on issues, shared filters and sprints. Only Keepers can create or configure boards or import issues. Guests have no project access. A person's bound token needs `projects:read` for visibility, `projects:write` as well for changes, and `projects:keeper` with a live Keeper for administration. Reading or marking through Tasks also requires the corresponding Tasks permission. Existing calendar-only and task-only keys gain no project visibility.
 
-The SQLite migration runs when the updated server starts. Each board is a versioned document in `projects_boards`. Its array order is the card order. The API returns all boards including activity and is sized for a household. The existing backup includes `projects/boards.json`. Older exports without this file open with no projects.
+The SQLite migration runs when the updated server starts. Each board is a versioned document in `projects_boards`. Its array order is the card order. The API returns visible boards including activity and is sized for a household. Attachment bytes are stored separately in `projects_files`. Protect household backups because they contain every board in `projects/boards.json` and all attachment bytes in `projects/attachments.json` when files exist. Older exports without this file open with no projects.
 
 | Route under `/api/m/projects` | Purpose |
 |---|---|
-| `GET /state` | Read boards, people, viewer ID and household date. |
-| `POST /boards` | Create with `name` and `key`. |
+| `GET /state` | Read visible boards, attachment metadata, people, viewer ID and household date. |
+| `POST /boards` | Create with `name`, `key` and optional `private` boolean. |
+| `GET /files/:id` | Download an attachment as a project member. |
 | `PATCH /boards/:key` | Submit the current `revision` and one `action`. Stale revisions return HTTP 409. |
 
-See [the server schemas](../server/modules/projects/model.ts) for request types and [integration tests](../test/projects.test.ts) for examples. The module has no Jira account dependency, migration importer, JQL interpreter, automation builder, file uploads or per-project access lists.
+See [the server schemas](../server/modules/projects/model.ts) for request types and [integration tests](../test/projects.test.ts) for examples. No Jira account is required.
