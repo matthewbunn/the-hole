@@ -745,7 +745,10 @@ describe('C42 · the year rail spans the library; a year opens its photos', () =
     expect(lib.asOf).toBe((await h.json(`${P}/today`)).body.asOf);
     expect(lib.first).toBe(1999);
     expect(lib.last).toBe(y);
-    expect(lib.years.map((e: { year: number }) => e.year)).toEqual([y, 2024, 2020, 2016, 2012, 2009, 2008, 1999]);
+    // The neighbouring-day fixtures cross into 2019 on Jan 1 and 2021 on Dec 31.
+    const years = new Set([y, 2024, 2020, 2016, 2012, 2009, 2008, 1999,
+      thisYear(h.lib.before.localDateTime), thisYear(h.lib.after.localDateTime)]);
+    expect(lib.years.map((e: { year: number }) => e.year)).toEqual([...years].sort((a,b) => b-a));
     expect(lib.years.find((e: { year: number }) => e.year === 2009).count).toBe(131); // Immich's own bucket count
     // The bucket read the sync already makes is the only one: once per sync.
     expect(h.fake.seen.filter((s) => s.path === '/api/timeline/buckets')).toHaveLength(1);
