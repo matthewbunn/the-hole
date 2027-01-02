@@ -32,7 +32,7 @@ Plan dates and a goal under **Sprints**, then assign issues to the sprint from t
 
 **Reports → Timeline** shows four weeks at a time. Choose a starting day, step through the weeks, or jump to today. Each bar spans the issue's start and due dates. A lone date occupies one day. Select a row to reschedule it in the editor. Unresolved blockers are listed by issue key. Expand **Outside these weeks** to jump to another date, or **Unscheduled** to give a card its first date.
 
-**Reports → Sprint burndown** compares remaining work with a steady pace to the planned end. Choose points or issue count. The change log records scope and remaining work when a sprint starts, whenever totals change and at close. Changes made on the same day share one horizontal position. Checking and reopening a task updates the chart. Closing freezes it before incomplete cards return to the backlog. An older active sprint starts recording at the next edit. Past activity has no reconstructed estimates.
+**Reports → Sprint burndown** compares remaining work with a steady pace to the planned end. Choose points or issue count. The change log records the starting scope and remaining work, then tracks changes to those totals. Use the issue count when the team does not estimate points. Changes made on the same day share one horizontal position. Checking and reopening a task updates the chart. Closing freezes it before incomplete cards return to the backlog. An older active sprint starts recording at the next edit. Past activity has no reconstructed estimates.
 
 ## Custom fields and repeating work
 
@@ -75,7 +75,7 @@ Use plain text or start with `jql:` for a local subset of Jira-style search. Fil
 | Weekly repeats | `jql: repeat = weekly AND resolved IS EMPTY` |
 | Imported issues in progress | `jql: external IS NOT EMPTY AND status = "In progress"` |
 
-Fields include `project`, `key`, `external`, `summary`, `description`, `text`, `labels`, `type`, `priority`, `status`, `assignee`, `reporter`, `points`, `parent`, `sprint`, `fixVersion`, `created`, `start`, `due` `resolved` and `repeat`. Use double quotes around custom field names. Match people by display name. Use ISO dates or relative days such as `-7d`. The search accepts parentheses, AND, OR, NOT, comparisons, substring matches with `~` and `!~`, IN, NOT IN and IS [NOT] EMPTY. Use one ORDER BY field per search. Sorting is within each column. Clear sorting to drag cards.
+Fields include `project`, `key`, `external`, `summary`, `description`, `text`, `labels`, `type`, `priority`, `status`, `assignee`, `reporter`, `points`, `parent`, `sprint`, `fixVersion`, `created`, `start`, `due`, `resolved` and `repeat`. Use double quotes around custom field names. Match people by display name. Use ISO dates or relative days such as `-7d`. The search accepts parentheses, AND, OR, NOT, comparisons, substring matches with `~` and `!~`, IN, NOT IN and IS [NOT] EMPTY. Use one ORDER BY field per search. Sorting is within each column. Clear sorting to drag cards.
 
 ## Bring in Jira issues
 
@@ -90,7 +90,7 @@ This is a one-time copy. There is no ongoing Jira synchronization, full JQL engi
 
 Projects default to all signed-in household members, including older boards. Members of a project can collaborate on issues, shared filters and sprints. Only Keepers can create or configure boards or import issues. Guests have no project access. A person's bound token needs `projects:read` for visibility, `projects:write` as well for changes, and `projects:keeper` with a live Keeper for administration. Reading or marking through Tasks also requires the corresponding Tasks permission. Existing calendar-only and task-only keys gain no project visibility.
 
-The SQLite migration runs when the updated server starts. Each board is a versioned document in `projects_boards`. Its array order is the card order. Sprint snapshots, field definitions, recurring links and per-person notification state travel with the project in backups. Watch and read actions use the current revision without advancing it. The API returns visible boards including activity and is sized for a household. Attachment bytes are stored separately in `projects_files`. Protect household backups because they contain every board in `projects/boards.json` and all attachment bytes in `projects/attachments.json` when files exist. Older exports without this file open with no projects.
+The SQLite migration runs when the updated server starts. Each board is a versioned document in `projects_boards`. Its array order is the card order. Sprint snapshots, field definitions, recurring links and per-person notification state travel with the project in backups. Watch and read actions use the current revision without advancing it. The API returns visible boards including activity and is sized for a household. Attachment bytes are stored separately in `projects_files`. Protect household backups because they contain every board in `projects/boards.json` and all attachment bytes in `projects/attachments.json` when files exist. Older exports without `projects/boards.json` open with no projects. Existing boards without tracking data start with empty custom fields, no repeat rules and no unread notifications.
 
 | Route under `/api/m/projects` | Purpose |
 |---|---|
