@@ -1,3 +1,4 @@
+import { Timeline, Burndown } from './Charts.tsx';
 import type { Board, Issue } from '../../../../server/modules/projects/model.ts';
 import type { ProjectsState } from '../../api.ts';
 import { personName, type Submit } from './Editor.tsx';
@@ -100,7 +101,15 @@ export function Sprints({ board, submit, open }: { board: Board; submit: Submit;
   );
 }
 
-export function Reports({ board, state }: { board: Board; state: ProjectsState }) {
+export function Reports({
+  board,
+  state,
+  editIssue,
+}: {
+  board: Board;
+  state: ProjectsState;
+  editIssue: (item: Issue) => void;
+}) {
   const all = board.issues.filter((i) => !i.archived);
   const open = all.filter((i) => i.status !== 'done');
   const closed = board.sprints.filter((s) => s.result);
@@ -118,6 +127,8 @@ export function Reports({ board, state }: { board: Board; state: ProjectsState }
           {all.reduce((sum, i) => sum + i.estimate, 0)} estimated on current issues
         </p>
       </section>
+      <Timeline board={board} today={state.today} editIssue={editIssue} />
+      <Burndown board={board} today={state.today} />
       <section className="pj-paper">
         <h2>Workload</h2>
         {[...new Set(all.map((i) => i.assignee))].map((id) => (

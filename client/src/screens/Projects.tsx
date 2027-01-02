@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, isRefusal, type ProjectsState, type Person } from '../api.ts';
 import type { Issue } from '../../../server/modules/projects/model.ts';
 import { Editor, Settings, Modal, kinds, priorities, personName, type Submit } from './projects/Editor.tsx';
+import { Notifications } from './projects/Tracking.tsx';
 import { blocked, Reports, Sprints } from './projects/Planning.tsx';
 import { searchIssues } from './projects/search.ts';
 import '../projects.css';
@@ -323,6 +324,7 @@ export function Projects({ me, initial }: { me: Person; initial: string }) {
             {state.boards.map((b) => (
               <option key={b.key} value={b.key}>
                 {b.name}
+                {b.inboxes?.[0]?.unread.length ? ' (' + b.inboxes[0].unread.length + ' unread)' : ''}
                 {b.archived ? ' (archived)' : ''}
               </option>
             ))}
@@ -356,8 +358,9 @@ export function Projects({ me, initial }: { me: Person; initial: string }) {
             ))}
           </nav>
           <fieldset disabled={busy}>
+            <Notifications board={board} state={state} open={open} submit={submit} />
             {tab === 'Reports' ? (
-              <Reports board={board} state={state} />
+              <Reports key={board.key} board={board} state={state} editIssue={open} />
             ) : tab === 'Sprints' ? (
               <Sprints board={board} submit={submit} open={open} />
             ) : (
@@ -406,7 +409,8 @@ export function Projects({ me, initial }: { me: Person; initial: string }) {
                       </button>
                       <p>
                         Search key, external, summary, text, status, labels, type, priority, assignee, reporter, points,
-                        sprint, fixVersion, parent, created, resolved, start or due. For example,{' '}
+                        sprint, fixVersion, parent, created, resolved, repeat, start or due. Put custom field names in
+                        double quotes, such as <code>"Cost" &gt; 25</code>. For example,{' '}
                         <code>jql: due &lt;= 7d AND labels IN (home, shop)</code>.
                       </p>
                     </details>

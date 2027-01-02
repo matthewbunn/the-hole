@@ -1,3 +1,4 @@
+import { inbox, notify, nextDates, snapshot } from './tracking.ts';
 import { z } from 'zod';
 import { badRequest, HttpError, notFound } from '../../lib/http.ts';
 import { now, rid } from '../../lib/ids.ts';
@@ -13,7 +14,22 @@ const person = z.string().min(1);
 const column = z.strictObject({ id, name: title.max(32), limit: z.int().min(0).max(999) });
 const columns = z.array(column).min(2).max(12);
 const sprintInput = z.strictObject({ name: title, goal: z.string().max(500), start: day, end: day });
+const count = z.int().nonnegative();
+const sample = z
+  .strictObject({ day, total: count, open: count, points: count, remaining: count })
+  .refine((v) => v.open <= v.total && v.remaining <= v.points);
+const definitions = z
+  .array(
+    z.strictObject({
+      id: z.string().regex(/^cf_[a-z0-9_]{1,35}$/),
+      name: title.max(40).regex(/^[^"\\]+$/),
+      type: z.enum(['text', 'number', 'date', 'choice']),
+      choices: z.array(title.max(60)).max(40),
+    }),
+  )
+  .max(24);
 const sprint = sprintInput.extend({
+  samples: z.array(sample).optional(),
   id,
   state: z.enum(['planned', 'active', 'closed']),
   result: z
@@ -21,6 +37,8 @@ const sprint = sprintInput.extend({
     .nullable(),
 });
 const fields = z.strictObject({
+  custom: z.record(z.string().regex(/^cf_[a-z0-9_]{1,35}$/), title.max(240)).optional(),
+  repeat: z.enum(['daily', 'weekly', 'monthly']).nullable().optional(),
   title,
   description: z.string().max(12000),
   kind: z.enum(['Epic', 'Story', 'Task', 'Bug', 'Subtask']),
@@ -47,6 +65,8 @@ const externalKey = z
   .regex(/^[A-Z][A-Z0-9_]{0,63}-[1-9]\d{0,11}$/);
 const issue = fields.extend({
   external: externalKey.optional(),
+  anchor: z.int().min(1).max(31).optional(),
+  next: number.optional(),
   number,
   reporter: person,
   created: z.iso.datetime(),
@@ -89,6 +109,10 @@ const rules = z
 export type Rule = z.infer<typeof rules>[number];
 
 export const boardSchema = z.strictObject({
+  definitions: definitions.default([]),
+  inboxes: z
+    .array(z.strictObject({ user: person, watching: z.array(number), unread: z.array(count).max(100) }))
+    .optional(),
   access: access.default(null),
   rules: rules.default([]),
   filters: z.array(z.strictObject({ name: title.max(48), values: filter })).max(40),
@@ -113,6 +137,7 @@ export const createSchema = z.strictObject({
 const action = z.discriminatedUnion('op', [
   z.strictObject({
     op: z.literal('settings'),
+    definitions: definitions.optional(),
     name: title,
     columns,
     archived: z.boolean(),
@@ -146,6 +171,8 @@ const action = z.discriminatedUnion('op', [
       .min(1)
       .max(500),
   }),
+  z.strictObject({ op: z.literal('watch'), number, enabled: z.boolean() }),
+  z.strictObject({ op: z.literal('seen'), number: number.optional() }),
   z.strictObject({ op: z.literal('attach'), number, name: title, data: z.string().max(6990508) }),
   z.strictObject({ op: z.literal('detach'), number, id }),
   z.strictObject({ op: z.literal('sprint'), input: sprintInput }),
@@ -185,6 +212,7 @@ export function newBoard(input: z.infer<typeof createSchema>, by: string): Board
     name: input.name,
     access: input.private ? [] : null,
     rules: [],
+    definitions: [],
     revision: 1,
     archived: false,
     columns: [
@@ -236,6 +264,21 @@ export function checkBoard(board: Board) {
     if (!r.priority && !r.assignee && !r.addLabel && r.dueIn === null)
       throw badRequest('Choose an action for ' + r.name);
   }
+  distinct(
+    board.definitions.map((d) => d.id),
+    'custom field',
+  );
+  distinct(
+    board.definitions.map((d) => d.name.toLowerCase()),
+    'field name',
+  );
+  for (const d of board.definitions) {
+    if (d.type === 'choice' && !d.choices.length) throw badRequest('Add options for ' + d.name);
+    distinct(
+      d.choices.map((c) => c.toLowerCase()),
+      'field option',
+    );
+  }
   const byNumber = new Map(issues.map((i) => [i.number, i]));
   distinct(
     issues.map((i) => i.number),
@@ -261,7 +304,30 @@ export function checkBoard(board: Board) {
     if (i.start && i.due && i.start > i.due) throw badRequest('Due date is before the start');
     if (i.sprint && !sprints.some((s) => s.id === i.sprint)) throw badRequest('Unknown sprint');
     if (i.kind === 'Subtask' && !i.parent) throw badRequest('Choose a parent issue');
+    if (i.repeat && !i.due) throw badRequest('Set a due date for repeating work');
+    if (i.next && (!byNumber.has(i.next) || i.next <= i.number)) throw badRequest('Invalid next occurrence');
+    for (const [id, value] of Object.entries(i.custom ?? {})) {
+      const d = board.definitions.find((d) => d.id === id);
+      if (!d) throw badRequest('Clear the field on all issues before removing it');
+      if (
+        d.type === 'number' &&
+        (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value) || !Number.isFinite(Number(value)))
+      )
+        throw badRequest('Enter a number for ' + d.name);
+      if (d.type === 'date' && !validDay(value)) throw badRequest('Choose a date for ' + d.name);
+      if (d.type === 'choice' && !d.choices.includes(value))
+        throw badRequest('Keep or replace the option used on ' + board.key + '-' + i.number + ' for ' + d.name);
+    }
     distinct(i.blockedBy, 'dependency');
+  }
+  distinct(
+    (board.inboxes ?? []).map((e) => e.user),
+    'inbox',
+  );
+  for (const entry of board.inboxes ?? []) {
+    distinct(entry.watching, 'watch');
+    if (entry.watching.some((n) => !byNumber.has(n)) || entry.unread.some((index) => !board.history[index]?.issue))
+      throw badRequest('Invalid project notification');
   }
   for (const event of board.history)
     if (event.issue && !byNumber.has(event.issue)) throw badRequest('Unknown history item');
@@ -330,9 +396,28 @@ function automate(board: Board, item: Issue, trigger: Rule['trigger'], by: strin
   }
 }
 
-export function changeBoard(board: Board, op: Change, by: string, members: string[], importing = false) {
+export function changeBoard(board: Board, op: Change, by: string, members: string[]) {
   if (board.archived && op.op !== 'settings') throw new HttpError(409, 'Restore the project first');
   const at = now();
+  if (op.op === 'watch' || op.op === 'seen') {
+    if (op.number) issueOf(board, op.number);
+    const entry = inbox(board, by);
+    if (op.op === 'watch') {
+      entry.watching = entry.watching.filter((n) => n !== op.number);
+      if (op.enabled) entry.watching.push(op.number);
+    } else entry.unread = entry.unread.filter((index) => op.number && board.history[index]?.issue !== op.number);
+    return;
+  }
+  const from = board.history.length;
+  snapshot(board, at, op.op === 'close');
+  apply(board, op, by, members, at);
+  snapshot(board, at);
+  notify(board, from, members);
+  checkBoard(board);
+  board.revision++;
+}
+
+function apply(board: Board, op: Change, by: string, members: string[], at: string, importing = false) {
   function record(
     text: string,
     issue: number | null = null,
@@ -354,23 +439,32 @@ export function changeBoard(board: Board, op: Change, by: string, members: strin
         if (keys.has(row.key)) throw badRequest('Already imported or duplicate key ' + row.key);
         keys.set(row.key, ++last);
       }
-      const revision = board.revision;
+
       for (const row of op.rows) {
         if (row.parent && !keys.has(row.parent)) throw badRequest('Unknown parent ' + row.parent + ' for ' + row.key);
-        changeBoard(
+        apply(
           board,
           { op: 'issue', fields: { ...row.fields, parent: row.parent ? keys.get(row.parent)! : null } },
           by,
           members,
+          at,
           true,
         );
         board.issues.at(-1)!.external = row.key;
       }
-      board.revision = revision;
+
       record('Imported ' + op.rows.length + ' issues');
       break;
     }
     case 'settings':
+      if (op.definitions) {
+        for (const field of op.definitions) {
+          const current = board.definitions.find((d) => d.id === field.id);
+          if (current && current.type !== field.type && board.issues.some((i) => i.custom?.[field.id]))
+            throw badRequest('Clear values before changing the type of ' + current.name);
+        }
+        board.definitions = op.definitions;
+      }
       if (op.access !== undefined) board.access = op.access;
       if (op.rules) {
         for (const rule of op.rules)
@@ -430,9 +524,8 @@ export function changeBoard(board: Board, op: Change, by: string, members: strin
     case 'bulk': {
       // The route saves only after every change succeeds, under one revision.
       distinct(op.numbers, 'issue');
-      const before = board.revision;
-      for (const number of op.numbers) changeBoard(board, { op: 'issue', number, fields: op.fields }, by, members);
-      board.revision = before;
+
+      for (const number of op.numbers) apply(board, { op: 'issue', number, fields: op.fields }, by, members, at);
       record('Bulk edit · ' + op.numbers.length + ' issues');
       break;
     }
@@ -483,6 +576,11 @@ export function changeBoard(board: Board, op: Change, by: string, members: strin
         item.finished = item.status === 'done' ? dayOf(Date.parse(at)) : null;
         item.resume = item.finished ? (old?.status ?? 'todo') : null;
       }
+      if (item.repeat === 'monthly' && item.due) {
+        if (old?.repeat !== 'monthly' || item.due !== old.due || !item.anchor) item.anchor = Number(item.due.slice(-2));
+      } else delete item.anchor;
+      if (item.repeat && old?.status === 'done' && item.status === 'done' && !old.repeat)
+        throw badRequest('Reopen the issue to start a repeat');
       const changed = (Object.keys(op.fields) as (keyof Fields)[]).filter(
         (k) => JSON.stringify(old?.[k]) !== JSON.stringify(item[k]),
       );
@@ -497,12 +595,44 @@ export function changeBoard(board: Board, op: Change, by: string, members: strin
       }
       const label = (id: string) => board.columns.find((c) => c.id === id)?.name ?? 'Backlog';
       const changes = changed.map((k) => (k === 'status' && old ? label(old.status) + ' → ' + label(item.status) : k));
-      record(!old ? 'Created ' + item.title : changes.length ? 'Updated ' + changes.join(', ') : 'Reordered issue', n);
+      if (!old || changes.length || op.before !== undefined)
+        record(
+          !old ? 'Created ' + item.title : changes.length ? 'Updated ' + changes.join(', ') : 'Reordered issue',
+          n,
+        );
       if (!importing && (!old || old.status !== item.status))
         automate(board, item, old ? 'moved' : 'created', by, at, members);
+      if (item.repeat && item.status === 'done' && old?.status !== 'done' && !item.next && !item.archived) {
+        if (!item.due) throw badRequest('Set a due date for repeating work');
+        const dates = nextDates(item, dayOf(Date.parse(at)));
+        const limit = board.columns[0]!.limit;
+        const full = limit && board.issues.filter((i) => !i.archived && i.status === 'todo').length >= limit;
+        const copy = fields.strip().parse(item);
+        apply(
+          board,
+          {
+            op: 'issue',
+            fields: {
+              ...copy,
+              ...dates,
+              status: full ? 'backlog' : 'todo',
+              sprint: null,
+              blockedBy: [],
+              assignee: item.assignee && members.includes(item.assignee) ? item.assignee : null,
+              checklist: item.checklist.map((step) => ({ ...step, done: false })),
+            },
+          },
+          by,
+          members,
+          at,
+        );
+        const next = board.issues.at(-1)!;
+        if (item.anchor) next.anchor = item.anchor;
+        item.next = next.number;
+        record('Scheduled ' + board.key + '-' + next.number + ' for ' + next.due + (full ? ' in backlog' : ''), n);
+        record('Repeats ' + board.key + '-' + n, next.number);
+      }
       break;
     }
   }
-  if (!importing) checkBoard(board);
-  board.revision++;
 }

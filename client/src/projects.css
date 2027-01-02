@@ -382,3 +382,53 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.pj-ticks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  font-size: 14px;
+  font-weight: bold;
+}
+.pj .pj-paper button.pj-period {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  padding: 9px 0;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.pj-period:hover {
+  text-decoration: underline;
+}
+.pj-track {
+  display: block;
+  position: relative;
+  margin-top: 6px;
+  height: 12px;
+  background: repeating-linear-gradient(to right, var(--ink-2) 0 1px, var(--surface-3) 1px 25%);
+}
+.pj-track span {
+  position: absolute;
+  height: 100%;
+  background: var(--accent-ink);
+  border-radius: 3px;
+}
+.pj-track span[data-blocked='true'] {
+  background: repeating-linear-gradient(45deg, var(--ink) 0 4px, var(--ink-2) 4px 8px);
+}
+.pj-track i {
+  position: absolute;
+  top: -3px;
+  height: 18px;
+  border-left: 2px solid var(--ink);
+  outline: 1px solid var(--surface);
+}
+.pj-burn {
+  display: block;
+  width: 100%;
+  max-height: 240px;
+  pointer-events: none;
+}
