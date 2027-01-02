@@ -362,3 +362,141 @@ test('existing SQLite boards and backups without access metadata retain househol
   await change({ op: 'issue', fields: { title: '__legacy__', assignee: nora } });
   expect(read().issues[0]!.assignee).toBe(nora);
 });
+
+test('typed custom fields validate, survive rename and cannot silently discard values', async () => {
+  const { read, change, json } = await setup();
+  const definitions = [
+    { id: 'cf_budget', name: 'Part cost', type: 'number' as const, choices: [] },
+    { id: 'cf_area', name: 'Area', type: 'choice' as const, choices: ['Shop', 'House'] },
+    { id: 'cf_day', name: 'Inspect', type: 'date' as const, choices: [] },
+  ];
+  const config = { op: 'settings' as const, name: read().name, columns: read().columns, archived: false, definitions };
+  await change(config, 403);
+  await change(config, 200, 'Sam');
+  const custom = { cf_budget: '100.50', cf_area: 'Shop', cf_day: tomorrow };
+  for (const bad of [
+    { cf_budget: '123a' },
+    { cf_area: 'Hall' },
+    { cf_day: '2026-02-29' },
+    { cf_unknown: 'test' },
+  ] as Record<string, string>[]) {
+    await change({ op: 'issue', fields: { title: '__field__', custom: bad } }, 400);
+  }
+  await change({ op: 'issue', fields: { title: '__field__', custom } });
+  await change({ ...config, definitions: [] }, 400, 'Sam');
+  await change({ ...config, definitions: definitions.map((d) => ({ ...d, type: 'text' as const })) }, 400, 'Sam');
+  definitions[0]!.name = 'Unit cost';
+  await change(config, 200, 'Sam');
+  expect(read().issues[0]!.custom).toEqual(custom);
+  const state = await json(stateUrl);
+  expect(searchIssues(read(), state, 'jql: "Unit cost" > 98 AND "Area" = Shop AND "Inspect" = 1d').items).toHaveLength(
+    1,
+  );
+  expect(searchIssues(read(), state, 'jql: "Unit cost" < 98').items).toHaveLength(0);
+  expect(searchIssues(read(), state, 'shop').items).toHaveLength(1);
+});
+
+test('sprint snapshots capture scope changes, task completion and reopening, then freeze at close', async () => {
+  const { read, change, call, app } = await setup();
+  await change({ op: 'sprint', input: { name: '__track__', goal: '', start: today, end: tomorrow } });
+  const sprint = read().sprints[0]!.id;
+  const samples = () => read().sprints[0]!.samples!;
+  await change({ op: 'issue', fields: { title: '__first__', assignee: nora, sprint, points: 3 } });
+  await change({ op: 'start', id: sprint });
+  expect(samples()).toEqual([{ day: today, total: 1, open: 1, points: 3, remaining: 3 }]);
+  await change({ op: 'issue', fields: { title: '__second__', sprint, points: 5 } });
+  expect(samples().at(-1)).toMatchObject({ total: 2, remaining: 8 });
+  for (const done of [true, false]) {
+    expect((await call('Nora', '/api/m/tasks/marks', 'POST', { task_id: issue, done, day: today })).status).toBe(200);
+    expect(samples().at(-1)!.remaining).toBe(done ? 5 : 8);
+  }
+  setSystemTime(new Date(tomorrow + 'T16:00:00Z'));
+  await change({ op: 'bulk', fields: { status: 'done' }, numbers: [2] });
+  await change({ op: 'close', id: sprint });
+  const frozen = samples();
+  expect(frozen.at(-1)).toMatchObject({ day: tomorrow, remaining: 3, open: 1 });
+  await change({ op: 'issue', number: 2, fields: { points: 12, status: 'todo' } });
+  expect(samples()).toEqual(frozen);
+  const target = house().app.db;
+  restoreBoards(target, exportBoards(app.db), peopleInDb(target));
+  expect(load(target, 'ZZTEST')).toEqual(read());
+});
+
+test('monthly repeat from Tasks preserves month end, resets checklist, and does not duplicate after undo', async () => {
+  const { read, change, call, json } = await setup();
+  setSystemTime(new Date('2027-01-31T16:00:00Z'));
+  await change({
+    op: 'issue',
+    fields: {
+      title: '__repeat__',
+      due: '2027-01-31',
+      start: '2027-01-30',
+      assignee: nora,
+      repeat: 'monthly',
+      checklist: [{ name: '__step__', done: true }],
+    },
+  });
+  for (const done of [true, false, true])
+    expect((await call('Nora', '/api/m/tasks/marks', 'POST', { task_id: issue, done, day: '2027-01-31' })).status).toBe(
+      200,
+    );
+  expect(read().issues).toHaveLength(2);
+  expect(read().issues[0]!.next).toBe(2);
+  expect(read().issues[1]).toMatchObject({
+    due: '2027-02-28',
+    start: '2027-02-27',
+    assignee: nora,
+    status: 'todo',
+    checklist: [{ name: '__step__', done: false }],
+  });
+  expect(JSON.stringify(await json(taskPath))).not.toContain('project:ZZTEST-2');
+  expect(JSON.stringify(await json('/api/m/calendar/events?from=2027-02-27&to=2027-03-01'))).toContain(
+    'project:ZZTEST-2',
+  );
+  setSystemTime(new Date('2027-02-27T16:00:00Z'));
+  expect(JSON.stringify(await json(taskPath))).toContain('project:ZZTEST-2');
+  await change({ op: 'issue', number: 2, fields: { status: 'done' } });
+  expect(read().issues[2]!.due).toBe('2027-03-31');
+});
+
+test('overdue repeat skips missed weeks and respects work limits', async () => {
+  const { read, change } = await setup();
+  await change({ op: 'issue', fields: { title: '__repeat__', repeat: 'weekly' } }, 400);
+  const columns = read().columns;
+  columns[0]!.limit = 1;
+  await change({ op: 'settings', name: read().name, columns, archived: false }, 200, 'Sam');
+  await change({ op: 'issue', fields: { title: '__full__' } });
+  await change({ op: 'issue', fields: { title: '__repeat__', repeat: 'weekly', due: '2026-10-03', status: 'doing' } });
+  await change({ op: 'issue', number: 2, fields: { status: 'done' } });
+  expect(read().issues[2]).toMatchObject({ due: '2026-10-31', start: '2026-10-31', status: 'backlog' });
+});
+
+test('notifications are per member, portable, and removed when project access is revoked', async () => {
+  const { read, change, app, json } = await setup();
+  const entry = async (who: string) => (await json(stateUrl, who)).boards[0].inboxes?.[0];
+  await change({ op: 'issue', fields: { title: '__notice__', assignee: userId('Maya') } });
+  expect((await entry('Maya')).unread).toHaveLength(1);
+  expect(await entry('Nora')).toBeUndefined();
+  const revision = read().revision;
+  await change({ op: 'watch', number: 1, enabled: true }, 200, 'Leo');
+  expect(read().revision).toBe(revision);
+  await change({ op: 'comment', number: 1, text: '__comment__' });
+  const leo = await entry('Leo');
+  expect(leo.unread).toHaveLength(1);
+  expect(leo.watching).toEqual([1]);
+  expect((await entry('Maya')).unread).toHaveLength(2);
+  expect((await json(stateUrl, 'Maya')).boards[0].inboxes).toHaveLength(1);
+  await change({ op: 'seen', number: 1 }, 200, 'Maya');
+  expect((await entry('Maya')).unread).toEqual([]);
+  expect((await entry('Leo')).unread).toHaveLength(1);
+  const target = house().app.db;
+  restoreBoards(target, exportBoards(app.db), peopleInDb(target));
+  expect(load(target, 'ZZTEST')).toEqual(read());
+  await change(
+    { op: 'settings', name: read().name, archived: false, columns: read().columns, access: [nora] },
+    200,
+    'Sam',
+  );
+  expect(read().inboxes).toEqual([]);
+  await change({ op: 'watch', number: 1, enabled: true }, 404, 'Leo');
+});

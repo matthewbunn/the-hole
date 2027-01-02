@@ -34,6 +34,7 @@ function state(ctx: Ctx) {
     keeper: role === 'admin',
   }));
   const boards = visible(ctx, user);
+  for (const board of boards) board.inboxes = board.inboxes?.filter((entry) => entry.user === user);
   return {
     user,
     people,
@@ -119,7 +120,7 @@ export const projects: HearthModule = {
             save(ctx.db, board);
             audit(ctx.db, ctx.actor, 'projects.' + action.op, board.key, {
               revision: board.revision,
-              issue: board.history.at(-1)?.issue,
+              issue: 'number' in action ? action.number : board.history.at(-1)?.issue,
             });
             return state(ctx);
           })

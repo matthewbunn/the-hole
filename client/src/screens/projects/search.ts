@@ -21,7 +21,15 @@ export function searchIssues(board: Board, state: ProjectsState, query: string) 
     return {
       items: board.issues.filter((i) =>
         fold(
-          [board.key + '-' + i.number, i.external, i.title, i.description, i.release, ...i.labels].join(' '),
+          [
+            board.key + '-' + i.number,
+            i.external,
+            i.title,
+            i.description,
+            i.release,
+            ...i.labels,
+            ...Object.values(i.custom ?? {}),
+          ].join(' '),
         ).includes(text),
       ),
       error: '',
@@ -74,8 +82,17 @@ export function searchIssues(board: Board, state: ProjectsState, query: string) 
       sprint: one((i) => board.sprints.find((s) => s.id === i.sprint)?.name),
       fixversion: one((i) => i.release),
       parent: one((i) => (i.parent ? board.key + '-' + i.parent : null)),
+      repeat: one((i) => i.repeat),
       external: one((i) => i.external),
     };
+    const numeric = new Set(['points']);
+    const dates = new Set(['start', 'due', 'created', 'resolved']);
+    for (const d of board.definitions) {
+      const key = '"' + fold(d.name) + '"';
+      sources[key] = one((i) => i.custom?.[d.id]);
+      if (d.type === 'number') numeric.add(key);
+      if (d.type === 'date') dates.add(key);
+    }
     function field() {
       let name = fold(take());
       if (name === 'issuetype') name = 'type';
@@ -83,7 +100,7 @@ export function searchIssues(board: Board, state: ProjectsState, query: string) 
       if (!Object.hasOwn(sources, name)) throw new Error('Unknown field ' + name);
       const source = sources[name]!;
       const compare = (a: string, b: string) => {
-        if (name === 'points') return Number(a) - Number(b);
+        if (numeric.has(name)) return Number(a) - Number(b);
         if (name === 'priority') return priorities.indexOf(fold(a)) - priorities.indexOf(fold(b));
         return fold(a).localeCompare(fold(b), 'en', { numeric: true });
       };
@@ -98,7 +115,7 @@ export function searchIssues(board: Board, state: ProjectsState, query: string) 
         if (['startofday', 'today'].includes(fold(t))) return state.today;
         throw new Error('Unsupported function ' + t);
       }
-      if (['start', 'due', 'created', 'resolved'].includes(name) && /^[+-]?\d{1,4}d$/i.test(t)) {
+      if (dates.has(name) && /^[+-]?\d{1,4}d$/i.test(t)) {
         const date = new Date(state.today + 'T00:00:00Z');
         date.setUTCDate(date.getUTCDate() + Number(t.slice(0, -1)));
         return date.toISOString().slice(0, 10);
@@ -140,12 +157,12 @@ export function searchIssues(board: Board, state: ProjectsState, query: string) 
       const b = value(name);
       if (name === 'priority' && ['>', '<', '>=', '<='].includes(op) && !priorities.includes(fold(b)))
         throw new Error('Choose a priority from Lowest to Highest');
-      if (name === 'points' && !Number.isFinite(Number(b))) throw new Error('Use a number for points');
+      if (numeric.has(name) && !Number.isFinite(Number(b))) throw new Error('Use a number for ' + name);
       return (i) => {
         const values = source(i);
         if (!values.length) return false;
         const found = values.some((a) => {
-          if (op === '=' || op === '!=') return fold(a) === fold(b);
+          if (op === '=' || op === '!=') return numeric.has(name) ? compare(a, b) === 0 : fold(a) === fold(b);
           if (op === '~' || op === '!~') return fold(a).includes(fold(b));
           const order = compare(a, b);
           return op === '<' ? order < 0 : op === '>' ? order > 0 : op === '<=' ? order <= 0 : order >= 0;

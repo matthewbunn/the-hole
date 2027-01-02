@@ -14,7 +14,7 @@ export function allowed(db: DB, board: Pick<Board, 'access'>) {
 
 // Old SQLite rows predate rules and project membership.
 function unpack(data: string): Board {
-  return { rules: [], access: null, ...JSON.parse(data) };
+  return { definitions: [], rules: [], access: null, ...JSON.parse(data) };
 }
 export function boards(db: DB): Board[] {
   return db
@@ -45,6 +45,7 @@ export function save(db: DB, board: Board) {
 // A restored person's id can change. Carry their name with each id, keeping
 // former accounts distinct even if a person has since left the household.
 function remap(board: Board, map: (id: string) => string) {
+  for (const entry of board.inboxes ?? []) entry.user = map(entry.user);
   if (board.access) board.access = board.access.map(map);
   for (const rule of board.rules) if (rule.assignee) rule.assignee = map(rule.assignee);
   for (const issue of board.issues) {

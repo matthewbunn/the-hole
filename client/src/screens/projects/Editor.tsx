@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { CustomFields, CustomValues, Watch } from './Tracking.tsx';
 import { Attachments, ImportIssues } from './Transfer.tsx';
 import { placed } from '../../base.ts';
 import type { ProjectsState, Change } from '../../api.ts';
@@ -58,6 +59,7 @@ export function Settings({ board, state, submit }: { board: Board; state: Projec
   const [access, setAccess] = useState(
     board.access?.filter((id) => state.people.some((p) => p.id === id && !p.keeper)) ?? null,
   );
+  const [definitions, setDefinitions] = useState(board.definitions);
   const [rules, setRules] = useState(board.rules);
   const members = state.people.filter((p) => p.keeper || !access || access.includes(p.id));
   const [columns, set] = useState(board.columns);
@@ -79,6 +81,7 @@ export function Settings({ board, state, submit }: { board: Board; state: Projec
             columns,
             access,
             rules,
+            definitions: definitions.map((d) => ({ ...d, choices: d.choices.map((c) => c.trim()).filter(Boolean) })),
             archived: data.has('archived'),
           });
         }}
@@ -116,6 +119,7 @@ export function Settings({ board, state, submit }: { board: Board; state: Projec
             Access covers attachments, Tasks, Home and Calendar. Removing access keeps past assignments on the board.
           </p>
         </details>
+        <CustomFields values={definitions} set={setDefinitions} board={board} />
         <h3>Workflow</h3>
         <p>First is To do. Last is Done. Set a work limit of 0 for unlimited issues.</p>
         {columns.map((c, index) => (
@@ -315,7 +319,7 @@ export function Settings({ board, state, submit }: { board: Board; state: Projec
         <button className="pj-cta">Save settings</button>
       </form>
       {!board.archived &&
-        (dirty || columns !== board.columns || rules !== board.rules ? (
+        (dirty || definitions !== board.definitions || columns !== board.columns || rules !== board.rules ? (
           <p>Save settings before importing a Jira CSV.</p>
         ) : (
           <ImportIssues board={board} state={state} submit={submit} />
@@ -363,6 +367,14 @@ export function Editor({
           const value = (key: string) => String(data.get(key) ?? '');
           const fields: Fields = {
             title: value('title'),
+            custom: board.definitions.length
+              ? Object.fromEntries(
+                  board.definitions.map((d) => [d.id, value(d.id).trim()] as const).filter(([, v]) => v),
+                )
+              : undefined,
+            repeat: item?.next
+              ? item.repeat
+              : ((value('repeat') || (item?.repeat ? null : undefined)) as Fields['repeat']),
             description: value('description'),
             kind: value('kind') as Fields['kind'],
             priority: value('priority') as Fields['priority'],
@@ -473,6 +485,32 @@ export function Editor({
             <input type="number" name="points" min={0} max={999} defaultValue={item?.points ?? 0} />
           </label>
         </div>
+        {item?.next ? (
+          <p>
+            Next occurrence ·{' '}
+            <a href={'/projects/' + board.key + '-' + item.next}>
+              {board.key}-{item.next}
+            </a>
+          </p>
+        ) : (
+          <details open={!!item?.repeat}>
+            <summary>Repeat on completion</summary>
+            <label>
+              Repeat
+              <select name="repeat" defaultValue={item?.repeat ?? ''}>
+                <option value="">Never</option>
+                <option value="daily">Daily</option>
+                <option value="weekly">Weekly</option>
+                <option value="monthly">Monthly</option>
+              </select>
+            </label>
+            <p>
+              Choose a due date. Completing the issue schedules the next one, skipping missed dates. Reopening keeps the
+              scheduled copy.
+            </p>
+          </details>
+        )}
+        <CustomValues board={board} item={item} />
         <label>
           Description
           <textarea rows={4} name="description" defaultValue={item?.description} maxLength={12000} />
@@ -600,6 +638,7 @@ export function Editor({
         <>
           {item.external && <p>Imported from {item.external}</p>}
           <Attachments board={board} state={state} issue={item.number} submit={submit} />
+          <Watch board={board} state={state} submit={submit} item={item} />
           <h3>Activity</h3>
           <p>
             Reported by {personName(state, item.reporter)} · {history.reduce((sum, e) => sum + e.minutes, 0)} min logged
