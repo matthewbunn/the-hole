@@ -9,7 +9,7 @@ import {
   type Person,
   type SessionPayload,
 } from './api.ts';
-import { pathNow, placed } from './base.ts';
+import { BASE, pathNow, placed } from './base.ts';
 import { Icon } from './icons.tsx';
 import { identify, currentVisit, onRefusedCopy } from './kept.ts';
 import { install, push, popped, ownReturn, back, restamp, showingAlready } from './navigation.ts';
@@ -233,6 +233,8 @@ export function App() {
   const [screenGen, setScreenGen] = useState(0);
   const [signOutFailed, setSignOutFailed] = useState(false);
 
+  const insideHA = BASE === '/api/hearth/ui';
+  const kiosk = insideHA && (path === '/kiosk' || path === '/kiosk/');
   const wallPage = path === '/panel' || path.startsWith('/panel/');
   usePaintedSeason(wallPage || !seasonHeard ? null : season);
 
@@ -272,6 +274,7 @@ export function App() {
   }, [moreOpen]);
 
   useEffect(() => {
+    if (kiosk) return;
     const refresh = () => { void loadSession(); };
     refresh();
     window.addEventListener('focus', refresh);
@@ -293,7 +296,7 @@ export function App() {
   }, [me, path]);
 
   useEffect(() => {
-    if (!me) {
+    if (kiosk || !me) {
       setPerch(null);
       setPerchOpen(false);
       return;
@@ -346,6 +349,13 @@ export function App() {
 
   if (path === '/panel') return <Panel />;
   if (path === '/panel/tasks') return <TasksWall />;
+
+  if (kiosk || (insideHA && me === null && (path === '/' || path === '/calendar'))) {
+    return <div className="app">
+      <div className="weave" />
+      <Calendar key="family-calendar" me={null} go={go} portal={!kiosk} />
+    </div>;
+  }
 
   if (me === undefined) {
     return <div className="app"><div className="weave" /></div>;

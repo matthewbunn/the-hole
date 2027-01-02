@@ -20,7 +20,7 @@ You need Home Assistant 2026.10 or newer, and a Hearth of the same age as this p
 
 1. **Install.** Open **[this link](https://my.home-assistant.io/redirect/marketplace_repository/?owner=matthewbunn&repository=the-hole&category=integration)**. It leads to Hearth in the Marketplace of your own Home Assistant. Tap **Add**, then **Install**. The first time, the Marketplace shows a warning and asks you to connect a GitHub account.
 2. **Connect.** The form opens by itself. Fill in the address you use for Hearth at home, such as `http://192.168.1.20:7780`, and a Keeper's name and password. The password is used once and not kept.
-3. **Open it.** Hearth is in the menu now. Each person signs in to Hearth there once on each phone.
+3. **Open it.** Open Hearth in the Home Assistant menu. Without a personal Hearth session the family calendar opens. Select **Sign in to the full Hearth** for personal pages.
 4. **Choose the alerts.** **Settings > Devices & services > Hearth**, then the gear: which phones, about what, and the quiet hours.
 
 <details>
@@ -31,6 +31,14 @@ You need Home Assistant 2026.10 or newer, and a Hearth of the same age as this p
 - No Marketplace (before 2026.11): copy the folder `custom_components/hearth` of this repository into the folder `custom_components` beside Home Assistant's `configuration.yaml`, restart, and add the integration as above.
 
 </details>
+
+## Calendar without a second password
+
+Bookmark `/hearth/kiosk` on your Home Assistant address for a shared tablet. In Home Assistant kiosk mode, opening Hearth from the menu also selects this view. The calendar uses the existing Home Assistant session and requires read access to the Hearth calendar entity. The kiosk never needs a Hearth password. It shows only the family feed, including titles, times and locations. It excludes work events, project deadlines, account details and edit controls. The calendar refreshes every minute while visible and on return to the page.
+
+Update both Hearth and the Home Assistant integration (1.1.0 or later), then restart Home Assistant. A previous integration cannot serve the kiosk data. The personal portal still uses its own cookie. Signing into Home Assistant alone does not sign anyone into a personal Hearth account.
+
+For a directly connected kitchen display, the existing LAN-only `/panel` remains separate. Keep the wall network allowlist narrow.
 
 ## What you get
 

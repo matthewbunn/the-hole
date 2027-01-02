@@ -137,6 +137,38 @@ class HearthCoordinator(DataUpdateCoordinator[HearthData]):
         )
         return answer["events"]
 
+    async def family_calendar(self, first: date, last: date) -> dict[str, Any]:
+        """Project the existing calendar onto a read-only kiosk response."""
+        data = await self._api.ask(
+            "GET", f"/api/m/calendar/events?from={first}&to={last}"
+        )
+        fields = (
+            "id", "feed", "title", "location", "all_day", "start", "end",
+            "start_date", "end_date", "days", "start_label", "end_label",
+        )
+        events = [
+            {key: event[key] for key in fields}
+            for event in data["events"]
+            if event["feed"] == "family"
+            and not event.get("project")
+            and not event["id"].startswith("project:")
+        ]
+        feed = next(f for f in data["feeds"] if f["id"] == "family")
+        return {
+            "from": first.isoformat(),
+            "to": last.isoformat(),
+            "tz": data["tz"],
+            "events": events,
+            "synced_at": feed["last_synced_at"],
+            "stale": feed["stale"],
+            "feeds": [{
+                "id": "family", "label": "Family", "person": None,
+                "account_email": None, "last_error": None,
+                "state": feed["state"], "stale": feed["stale"],
+                "last_synced_at": feed["last_synced_at"],
+            }],
+        }
+
     async def change(self, method: str, path: str, body: Any = None) -> None:
         """Change something in Hearth, and show at once what came of it."""
         try:

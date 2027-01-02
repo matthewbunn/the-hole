@@ -13,6 +13,7 @@ without a second address or a door of its own to the internet.
   the addresses of the house, and through here everybody would have one.
 """
 
+from datetime import date
 import hashlib
 import hmac
 from http import HTTPStatus
@@ -26,6 +27,8 @@ from aiohttp.helpers import must_be_empty_body
 from multidict import CIMultiDict
 from yarl import URL
 
+from homeassistant.auth.permissions.const import POLICY_READ
+from homeassistant.helpers import entity_registry as er
 from homeassistant.components.http import (
     KEY_HASS,
     KEY_HASS_REFRESH_TOKEN_ID,
@@ -36,6 +39,7 @@ from homeassistant.const import CONF_TOKEN, CONF_URL
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 
+from .api import HearthError
 from .const import DOMAIN, KEY_PATH, UI_PATH
 from .coordinator import HearthConfigEntry
 
@@ -174,6 +178,8 @@ class HearthProxyView(HomeAssistantView):
         if not _holds_key(self._hass, entry, request):
             # Not a 401: Hearth's page would take that for a sign-out from Hearth.
             return _notice(request, "Open Hearth from the menu of Home Assistant.")
+        if request.path == UI_PATH + "/api/kiosk-calendar":
+            return await self._calendar(request, entry)
         try:
             return await self._pass_on(request, entry.data[CONF_URL], target)
         except (aiohttp.ClientError, TimeoutError) as err:
@@ -186,6 +192,39 @@ class HearthProxyView(HomeAssistantView):
     put = _handle
     patch = _handle
     delete = _handle
+
+    async def _calendar(
+        self, request: web.Request, entry: HearthConfigEntry
+    ) -> web.Response:
+        """Read only the family feed for an authorized HA calendar reader."""
+        if request.method != "GET":
+            raise web.HTTPMethodNotAllowed(request.method, ["GET"])
+        # _holds_key already verified the signed cookie against this HA session.
+        token = self._hass.auth.async_get_refresh_token(
+            request.cookies[KEY_COOKIE].partition(".")[0]
+        )
+        entity = er.async_get(self._hass).async_get_entity_id(
+            "calendar", DOMAIN, f"{entry.entry_id}_calendar"
+        )
+        if (
+            token is None
+            or not entity
+            or self._hass.states.get(entity) is None
+            or not token.user.permissions.check_entity(entity, POLICY_READ)
+        ):
+            raise web.HTTPForbidden
+        try:
+            first = date.fromisoformat(request.query["from"])
+            last = date.fromisoformat(request.query["to"])
+        except (KeyError, ValueError) as err:
+            raise web.HTTPBadRequest from err
+        if not 0 <= (last - first).days < 42:
+            raise web.HTTPBadRequest
+        try:
+            data = await entry.runtime_data.family_calendar(first, last)
+        except HearthError as err:
+            raise web.HTTPBadGateway from err
+        return web.json_response(data, headers={hdrs.CACHE_CONTROL: "private, no-store"})
 
     async def _pass_on(
         self, request: web.Request, base: str, target: str
