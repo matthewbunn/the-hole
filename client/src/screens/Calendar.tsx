@@ -8,6 +8,7 @@ import {
   type Person,
   isRefusal,
 } from '../api.ts';
+import { placed } from '../base.ts';
 import { kept } from '../kept.ts';
 import { LONG_DATE, Masthead, plural, SHORT_DATE } from '../ui.tsx';
 import { lockBodyScroll } from '../App.tsx';
@@ -360,8 +361,8 @@ export function DayCell({
   );
 }
 
-export function CalendarLegend({ feeds }: { feeds: CalendarFeed[] }) {
-  const rows: CalendarFeedId[] = ['family', 'work'];
+export function CalendarLegend({ feeds, familyOnly }: { feeds: CalendarFeed[]; familyOnly?: boolean }) {
+  const rows: CalendarFeedId[] = familyOnly ? ['family'] : ['family', 'work'];
   return (
     <ul className="cal-legend">
       {rows.map((id) => {
@@ -453,6 +454,8 @@ export type CalendarViewProps = {
   reachable: boolean;
   now: Date;
   keeper: boolean;
+  kiosk?: boolean;
+  portal?: boolean;
   view?: CalendarViewMode;
   week?: string;
   onMonth: (delta: number) => void;
@@ -473,6 +476,8 @@ export function CalendarView({
   reachable,
   now,
   keeper,
+  kiosk,
+  portal,
   view = 'month',
   week = sundayOf(today),
   onMonth,
@@ -498,12 +503,13 @@ export function CalendarView({
   });
 
   return (
-    <main className="cal-page">
+    <main className="cal-page" data-kiosk={kiosk || undefined}>
       <Masthead title="The Calendar" sub={sync.text} />
       <div className="cal-stack">
-        <CalendarLegend feeds={feeds} />
+        <CalendarLegend feeds={feeds} familyOnly={kiosk} />
+        {portal && <a className="cal-keeper-link" href="/portal">Sign in to the full Hearth</a>}
 
-        {sync.kind === 'none' ? (
+        {kiosk && !range ? <p className="cal-quiet" role="status">{reachable ? 'Opening family calendar…' : 'Family calendar unavailable. Check the Hearth integration and your calendar access in Home Assistant.'}</p> : sync.kind === 'none' && !kiosk ? (
           <p className="cal-quiet" role="status" data-cal-state="not-connected">
             The Calendar isn&apos;t connected yet. Once the Keeper drops the Google
             credentials in, the family and work months appear here on their own.
@@ -686,14 +692,26 @@ export function CalendarView({
   );
 }
 
-export function Calendar({ me, go }: { me: Person; go: (href: string) => void }) {
+// This endpoint exists only in Home Assistant. Never load a personal
+// calendar from the portal cache into a shared display.
+async function kioskRange(from: string, to: string, signal: AbortSignal): Promise<CalendarRange> {
+  const response = await fetch(placed('/api/kiosk-calendar?' + new URLSearchParams({ from, to })), {
+    signal, cache: 'no-store', credentials: 'same-origin',
+  });
+  if (!response.ok) throw new Error('Calendar unavailable');
+  return response.json();
+}
+
+export function Calendar({ me, go, portal }: { me: Person | null; go: (href: string) => void; portal?: boolean }) {
+  const kiosk = me === null;
   const [cursor, setCursor] = useState<MonthCursor>(() => monthOf(todayIn(null)));
   const [view, setView] = useState<CalendarViewMode>(() => readCalendarView());
   const [week, setWeek] = useState(() => sundayOf(todayIn(null)));
-  const [range, setRange] = useState<CalendarRange | null>(() => keptRange(view, cursor, week));
+  const [range, setRange] = useState<CalendarRange | null>(() => kiosk ? null : keptRange(view, cursor, week));
   const [reachable, setReachable] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
   const correctedWeekToHouseTime = useRef(false);
+  const kioskDay = useRef<string | null>(null);
   const fetchRange = useMemo(
     () => fetchWindow(view, cursor, week),
     [view, cursor.year, cursor.month, week],
@@ -702,29 +720,59 @@ export function Calendar({ me, go }: { me: Person; go: (href: string) => void })
 
   useEffect(() => {
     let live = true;
-    api.calendarRange(fetchRange.from, fetchRange.to)
-      .then((next) => {
-        if (!live) return;
-        setRange(next);
-        setReachable(true);
-        if (!correctedWeekToHouseTime.current) {
-          correctedWeekToHouseTime.current = true;
-          setWeek(sundayOf(todayIn(next.tz)));
-        }
-      })
-      .catch((error: unknown) => {
-        // 404 while the server side is still being wired, a dropped
-        // connection, a refused feed — all of them read the same to the
-        // family: the Calendar is not connected yet. Never a crash.
-        if (!live) return;
-        // A copy of this same window stays on screen when the re-read failed; the shell's line says it is an earlier
-        // copy (ISC-36). A refused re-read (401/403) takes it down (ruling iv, ISC-94).
-        if (!isRefusal(error) && range !== null && range.from === fetchRange.from && range.to === fetchRange.to) return;
-        setRange(null);
-        setReachable(false);
-      });
-    return () => { live = false; };
-  }, [fetchRange.from, fetchRange.to]);
+    let request: AbortController | undefined;
+    const refresh = () => {
+      request?.abort();
+      const current = new AbortController();
+      request = current;
+      (kiosk ? kioskRange(fetchRange.from, fetchRange.to, current.signal) : api.calendarRange(fetchRange.from, fetchRange.to))
+        .then((next) => {
+          if (!live || current.signal.aborted) return;
+          if (kiosk) {
+            const houseToday = todayIn(next.tz);
+            if (kioskDay.current !== houseToday) {
+              const prior = kioskDay.current;
+              kioskDay.current = houseToday;
+              if (!prior || isInMonth(prior, cursor)) setCursor(monthOf(houseToday));
+              if (prior && week === sundayOf(prior)) setWeek(sundayOf(houseToday));
+            }
+          }
+          setRange(next);
+          setReachable(true);
+          if (!correctedWeekToHouseTime.current) {
+            correctedWeekToHouseTime.current = true;
+            setWeek(sundayOf(todayIn(next.tz)));
+          }
+        })
+        .catch((error: unknown) => {
+          // 404 while the server side is still being wired, a dropped
+          // connection, a refused feed — all of them read the same to the
+          // family: the Calendar is not connected yet. Never a crash.
+          if (!live || current.signal.aborted) return;
+          if (kiosk) {
+            setRange(null);
+            setSelected(null);
+            setReachable(false);
+            return;
+          }
+          // A copy of this same window stays on screen when the re-read failed; the shell's line says it is an earlier
+          // copy (ISC-36). A refused re-read (401/403) takes it down (ruling iv, ISC-94).
+          if (!isRefusal(error) && range !== null && range.from === fetchRange.from && range.to === fetchRange.to) return;
+          setRange(null);
+          setReachable(false);
+        });
+    };
+    refresh();
+    const resume = () => { if (!document.hidden) refresh(); };
+    const timer = kiosk ? window.setInterval(resume, 60000) : undefined;
+    if (kiosk) document.addEventListener('visibilitychange', resume);
+    return () => {
+      live = false;
+      request?.abort();
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', resume);
+    };
+  }, [fetchRange.from, fetchRange.to, kiosk]);
 
   useEffect(() => {
     if (!selected) return;
@@ -744,8 +792,10 @@ export function Calendar({ me, go }: { me: Person; go: (href: string) => void })
       range={range}
       reachable={reachable}
       now={new Date()}
-      projects={me.role !== 'guest'}
-      keeper={me.role === 'admin'}
+      projects={!!me && me.role !== 'guest'}
+      keeper={me?.role === 'admin'}
+      kiosk={kiosk}
+      portal={portal}
       view={view}
       week={week}
       onMonth={(delta) => {

@@ -194,3 +194,42 @@ async def test_an_answer_that_breaks_off(browser: TestClient) -> None:
     answer = await browser.get(f"{UI}/breaks-off")
     with pytest.raises(ClientPayloadError):
         await answer.read()
+
+
+async def test_calendar_without_hearth_login(
+    browser: TestClient, hass_client_no_auth: ClientSessionGenerator
+) -> None:
+    """An HA calendar reader sees family dates, without acquiring a Hearth session."""
+    from datetime import date, timedelta
+
+    day = date.today()
+    route = f"{UI}/api/kiosk-calendar?from={day}&to={day + timedelta(days=41)}"
+    stranger = await hass_client_no_auth()
+    assert (await stranger.get(route)).status == HTTPStatus.SERVICE_UNAVAILABLE
+    assert (await browser.get(f"{UI}/kiosk")).status == HTTPStatus.OK
+    answer = await browser.get(route)
+    assert answer.status == HTTPStatus.OK
+    assert "no-store" in answer.headers["Cache-Control"]
+    result = await answer.json()
+    assert [feed["id"] for feed in result["feeds"]] == ["family"]
+    assert result["feeds"][0]["account_email"] is None
+    assert result["events"]
+    for event in result["events"]:
+        assert event["feed"] == "family"
+        assert "project" not in event and "added_by" not in event
+    assert (await (await browser.get(f"{UI}/api/session")).json())["user"] is None
+    assert (await browser.get(f"{UI}/api/m/projects/state")).status == 401
+    assert (await browser.post(route)).status == HTTPStatus.METHOD_NOT_ALLOWED
+    assert (await browser.get(f"{UI}/api/kiosk-calendar?from={day}&to=bad")).status == 400
+    long = f"{UI}/api/kiosk-calendar?from={day}&to={day + timedelta(days=42)}"
+    assert (await browser.get(long)).status == HTTPStatus.BAD_REQUEST
+
+
+async def test_calendar_requires_entity_access(
+    hass: HomeAssistant, browser: TestClient, hass_admin_user: MockUser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A valid HA session alone does not grant access to the calendar."""
+    permissions = type(hass_admin_user.permissions)
+    monkeypatch.setattr(permissions, "check_entity", lambda *_: False)
+    route = f"{UI}/api/kiosk-calendar?from=2027-01-01&to=2027-01-31"
+    assert (await browser.get(route)).status == HTTPStatus.FORBIDDEN

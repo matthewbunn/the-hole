@@ -105,7 +105,8 @@ class HearthPanel extends HTMLElement {
   }
 
   #asked() {
-    return this.#route.path || '/';
+    const path = this.#route.path || '/';
+    return path === '/' && this.#hass?.kioskMode ? '/kiosk' : path;
   }
 
   /** The page in the frame. None, when the browser has its own page there because nothing answered. */
