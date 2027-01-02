@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { badRequest, HttpError, notFound } from '../../lib/http.ts';
 import { now, rid } from '../../lib/ids.ts';
 import { validDay } from '../../lib/restore.ts';
-import { dayOf } from '../calendar/time.ts';
+import { dayOf, shiftDay } from '../calendar/time.ts';
 
 const title = z.string().trim().min(1).max(160);
 const day = z.string().refine(validDay, 'Choose a real date');
@@ -40,7 +40,13 @@ const fields = z.strictObject({
   checklist: z.array(z.strictObject({ name: title, done: z.boolean() })).max(60),
   links: z.array(z.url({ protocol: /^https?$/ }).max(2000)).max(30),
 });
+const externalKey = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z][A-Z0-9_]{0,63}-[1-9]\d{0,11}$/);
 const issue = fields.extend({
+  external: externalKey.optional(),
   number,
   reporter: person,
   created: z.iso.datetime(),
@@ -64,7 +70,27 @@ const filter = z.strictObject({
   due: z.string().max(15),
   archived: z.boolean(),
 });
+const access = z.array(person).max(200).nullable();
+const rules = z
+  .array(
+    z.strictObject({
+      name: title.max(64),
+      enabled: z.boolean(),
+      trigger: z.enum(['created', 'moved', 'commented']),
+      status: id.nullable(),
+      kind: fields.shape.kind.nullable(),
+      priority: fields.shape.priority.nullable(),
+      assignee: person.nullable(),
+      addLabel: title.max(40).nullable(),
+      dueIn: z.int().min(0).max(3650).nullable(),
+    }),
+  )
+  .max(30);
+export type Rule = z.infer<typeof rules>[number];
+
 export const boardSchema = z.strictObject({
+  access: access.default(null),
+  rules: rules.default([]),
   filters: z.array(z.strictObject({ name: title.max(48), values: filter })).max(40),
   key,
   name: title,
@@ -79,9 +105,49 @@ export type Board = z.infer<typeof boardSchema>;
 export type Issue = z.infer<typeof issue>;
 export type Fields = z.infer<typeof fields>;
 
-export const createSchema = z.strictObject({ key: z.string().trim().toUpperCase().pipe(key), name: title });
+export const createSchema = z.strictObject({
+  private: z.boolean().optional(),
+  key: z.string().trim().toUpperCase().pipe(key),
+  name: title,
+});
 const action = z.discriminatedUnion('op', [
-  z.strictObject({ op: z.literal('settings'), name: title, columns, archived: z.boolean() }),
+  z.strictObject({
+    op: z.literal('settings'),
+    name: title,
+    columns,
+    archived: z.boolean(),
+    access: access.optional(),
+    rules: rules.optional(),
+  }),
+  z.strictObject({
+    op: z.literal('import'),
+    rows: z
+      .array(
+        z.strictObject({
+          key: externalKey,
+          parent: externalKey.nullable(),
+          fields: fields
+            .pick({
+              title: true,
+              kind: true,
+              description: true,
+              status: true,
+              priority: true,
+              due: true,
+              assignee: true,
+              labels: true,
+              points: true,
+              release: true,
+            })
+            .partial()
+            .required({ title: true }),
+        }),
+      )
+      .min(1)
+      .max(500),
+  }),
+  z.strictObject({ op: z.literal('attach'), number, name: title, data: z.string().max(6990508) }),
+  z.strictObject({ op: z.literal('detach'), number, id }),
   z.strictObject({ op: z.literal('sprint'), input: sprintInput }),
   z.strictObject({ op: z.literal('start'), id }),
   z.strictObject({ op: z.literal('close'), id }),
@@ -115,7 +181,10 @@ export function parse<T>(schema: z.ZodType<T>, value: unknown): T {
 
 export function newBoard(input: z.infer<typeof createSchema>, by: string): Board {
   return {
-    ...input,
+    key: input.key,
+    name: input.name,
+    access: input.private ? [] : null,
+    rules: [],
     revision: 1,
     archived: false,
     columns: [
@@ -153,6 +222,20 @@ export function checkBoard(board: Board) {
   if (columns[0]?.id !== 'todo' || columns.at(-1)?.id !== 'done' || columns.some((c) => c.id === 'backlog'))
     throw badRequest('Keep To do first and Done last');
   const statuses = new Set(['backlog', ...columns.map((c) => c.id)]);
+  distinct(
+    issues.flatMap((i) => (i.external ? [i.external] : [])),
+    'source key',
+  );
+  if (board.access) distinct(board.access, 'member');
+  distinct(
+    board.rules.map((r) => r.name.toLowerCase()),
+    'rule name',
+  );
+  for (const r of board.rules) {
+    if (r.status && !statuses.has(r.status)) throw badRequest('Choose an existing workflow status for ' + r.name);
+    if (!r.priority && !r.assignee && !r.addLabel && r.dueIn === null)
+      throw badRequest('Choose an action for ' + r.name);
+  }
   const byNumber = new Map(issues.map((i) => [i.number, i]));
   distinct(
     issues.map((i) => i.number),
@@ -206,7 +289,48 @@ export function issueOf(board: Board, number: number): Issue {
   return issue;
 }
 
-export function changeBoard(board: Board, op: Change, by: string, members: string[]) {
+// Local actions only. A matching rule never emits another trigger.
+function automate(board: Board, item: Issue, trigger: Rule['trigger'], by: string, at: string, members: string[]) {
+  if (item.archived) return;
+  for (const rule of board.rules) {
+    if (
+      !rule.enabled ||
+      rule.trigger !== trigger ||
+      (rule.status && item.status !== rule.status) ||
+      (rule.kind && item.kind !== rule.kind)
+    )
+      continue;
+    const changes: string[] = [];
+    if (rule.priority && item.priority !== rule.priority) {
+      item.priority = rule.priority;
+      changes.push('priority');
+    }
+    if (rule.assignee && item.assignee !== rule.assignee && members.includes(rule.assignee)) {
+      item.assignee = rule.assignee;
+      changes.push('assignee');
+    }
+    if (rule.addLabel && !item.labels.includes(rule.addLabel) && item.labels.length < 24) {
+      item.labels.push(rule.addLabel);
+      changes.push('label');
+    }
+    if (rule.dueIn !== null && !item.due) {
+      const today = dayOf(Date.parse(at));
+      item.due = shiftDay(item.start && item.start > today ? item.start : today, rule.dueIn);
+      changes.push('due date');
+    }
+    if (changes.length)
+      board.history.push({
+        by,
+        at,
+        issue: item.number,
+        type: 'change',
+        minutes: 0,
+        text: 'Rule · ' + rule.name + ' · ' + changes.join(', '),
+      });
+  }
+}
+
+export function changeBoard(board: Board, op: Change, by: string, members: string[], importing = false) {
   if (board.archived && op.op !== 'settings') throw new HttpError(409, 'Restore the project first');
   const at = now();
   function record(
@@ -218,7 +342,42 @@ export function changeBoard(board: Board, op: Change, by: string, members: strin
     board.history.push({ by, at, issue, text, type, minutes });
   }
   switch (op.op) {
+    case 'attach':
+    case 'detach':
+      issueOf(board, op.number);
+      record(op.op === 'attach' ? 'Attached ' + op.name : 'Removed attachment', op.number);
+      break;
+    case 'import': {
+      const keys = new Map(board.issues.flatMap((i) => (i.external ? [[i.external, i.number] as const] : [])));
+      let last = board.issues.reduce((largest, i) => Math.max(largest, i.number), 0);
+      for (const row of op.rows) {
+        if (keys.has(row.key)) throw badRequest('Already imported or duplicate key ' + row.key);
+        keys.set(row.key, ++last);
+      }
+      const revision = board.revision;
+      for (const row of op.rows) {
+        if (row.parent && !keys.has(row.parent)) throw badRequest('Unknown parent ' + row.parent + ' for ' + row.key);
+        changeBoard(
+          board,
+          { op: 'issue', fields: { ...row.fields, parent: row.parent ? keys.get(row.parent)! : null } },
+          by,
+          members,
+          true,
+        );
+        board.issues.at(-1)!.external = row.key;
+      }
+      board.revision = revision;
+      record('Imported ' + op.rows.length + ' issues');
+      break;
+    }
     case 'settings':
+      if (op.access !== undefined) board.access = op.access;
+      if (op.rules) {
+        for (const rule of op.rules)
+          if (rule.assignee && !members.includes(rule.assignee))
+            throw badRequest('Choose a project member for ' + rule.name);
+        board.rules = op.rules;
+      }
       board.columns = op.columns;
       board.name = op.name;
       board.archived = op.archived;
@@ -238,7 +397,11 @@ export function changeBoard(board: Board, op: Change, by: string, members: strin
       const scope = board.issues.filter((i) => i.sprint === sprint.id && !i.archived);
       if (op.op === 'start') {
         sprint.state = 'active';
-        for (const i of scope) if (i.status === 'backlog') i.status = 'todo';
+        for (const i of scope)
+          if (i.status === 'backlog') {
+            i.status = 'todo';
+            automate(board, i, 'moved', by, at, members);
+          }
         record('Started ' + sprint.name);
       } else {
         sprint.state = 'closed';
@@ -249,6 +412,7 @@ export function changeBoard(board: Board, op: Change, by: string, members: strin
           if (i.status !== 'done') {
             i.sprint = null;
             i.status = 'backlog';
+            automate(board, i, 'moved', by, at, members);
           }
         record('Closed ' + sprint.name + ' · ' + done.length + ' of ' + scope.length + ' done');
       }
@@ -276,6 +440,7 @@ export function changeBoard(board: Board, op: Change, by: string, members: strin
     case 'work':
       issueOf(board, op.number);
       record(op.text, op.number, op.op, op.op === 'work' ? op.minutes : 0);
+      if (op.op === 'comment') automate(board, issueOf(board, op.number), 'commented', by, at, members);
       break;
     case 'issue': {
       const old = op.number ? issueOf(board, op.number) : null;
@@ -333,9 +498,11 @@ export function changeBoard(board: Board, op: Change, by: string, members: strin
       const label = (id: string) => board.columns.find((c) => c.id === id)?.name ?? 'Backlog';
       const changes = changed.map((k) => (k === 'status' && old ? label(old.status) + ' → ' + label(item.status) : k));
       record(!old ? 'Created ' + item.title : changes.length ? 'Updated ' + changes.join(', ') : 'Reordered issue', n);
+      if (!importing && (!old || old.status !== item.status))
+        automate(board, item, old ? 'moved' : 'created', by, at, members);
       break;
     }
   }
-  checkBoard(board);
+  if (!importing) checkBoard(board);
   board.revision++;
 }

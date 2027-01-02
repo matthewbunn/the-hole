@@ -5,7 +5,8 @@ import { badRequest, forbidden } from '../../lib/http.ts';
 import { dayOf, shiftDay } from '../calendar/time.ts';
 import type { CalendarEvent } from '../calendar/types.ts';
 import { changeBoard, issueOf, type Issue } from './model.ts';
-import { load, save } from './store.ts';
+import { family } from '../tasks/model.ts';
+import { allowed, load, save } from './store.ts';
 
 function onList(item: Issue, user: string, day: string) {
   return (
@@ -17,14 +18,19 @@ function onList(item: Issue, user: string, day: string) {
 }
 
 // Read just the current issues. Comments and history never travel with a task.
-function active(db: DB) {
+function active(db: DB, user: string) {
+  const person = family(db).find((p) => p.id === user);
+  if (!person) return [];
   return db
-    .query<{ code: string; items: string }, []>(
+    .query<{ code: string; items: string; access: string | null }, []>(
       `
-    SELECT code,json_extract(data,'$.issues') AS items FROM projects_boards
+    SELECT code,json_extract(data,'$.access') AS access,json_extract(data,'$.issues') AS items FROM projects_boards
     WHERE json_extract(data,'$.archived')=0 ORDER BY code`,
     )
     .all()
+    .filter(
+      (row) => person.role === 'admin' || row.access === null || (JSON.parse(row.access) as string[]).includes(user),
+    )
     .flatMap((row) =>
       (JSON.parse(row.items) as Issue[])
         .filter((i) => !i.archived)
@@ -37,7 +43,7 @@ function active(db: DB) {
 
 export const links = {
   tasks(db: DB, user: string, day: string) {
-    return active(db)
+    return active(db, user)
       .filter(({ item }) => onList(item, user, day))
       .map(({ item, key, href }) => {
         const done = item.status === 'done';
@@ -61,8 +67,8 @@ export const links = {
         };
       });
   },
-  calendar(db: DB, from: string, to: string): CalendarEvent[] {
-    return active(db).flatMap(({ item, key, href }) => {
+  calendar(db: DB, from: string, to: string, user: string): CalendarEvent[] {
+    return active(db, user).flatMap(({ item, key, href }) => {
       const day = item.due;
       if (!day || day < from || day > to || item.status === 'done') return [];
       return [
@@ -91,6 +97,8 @@ export const links = {
     if (!parts || typeof done !== 'boolean' || day !== dayOf(Date.now()))
       throw badRequest('Choose a project task for today');
     const board = load(ctx.db, parts[1]!);
+    const members = allowed(ctx.db, board);
+    if (!members.includes(who) || !members.includes(user)) throw forbidden();
     const item = issueOf(board, Number(parts[2]));
     if (board.archived || !onList(item, user, day)) throw badRequest('That issue is no longer on this list');
     if ((item.status === 'done') !== done) {
@@ -98,7 +106,7 @@ export const links = {
         board,
         { op: 'issue', number: item.number, fields: { status: done ? 'done' : (item.resume ?? 'todo') } },
         who,
-        [],
+        members,
       );
       save(ctx.db, board);
     }

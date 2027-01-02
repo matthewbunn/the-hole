@@ -99,7 +99,7 @@ function mergeDemoEvents<T extends { events: CalendarEvent[] }>(
 }
 
 function withDeadlines<T extends {events:CalendarEvent[]}>(ctx:Ctx, view:T, from:string, to:string):T {
-  const due=projectLinks(ctx.actor)?.calendar(ctx.db,from,to);
+  const due=projectLinks(ctx.actor)?.calendar(ctx.db,from,to,actorPerson(ctx.actor)!);
   return due?.length ? {...view, events:sortEvents([...view.events,...due])} : view;
 }
 
@@ -260,7 +260,7 @@ export const calendar: HearthModule = {
   ],
   widget: ctx=>{
     const view=todayFor(ctx);
-    const due=ctx.projects && projectWidgets()?.calendar(ctx.db,view.date,view.date);
+    const due=ctx.projects && projectWidgets()?.calendar(ctx.db,view.date,view.date,ctx.userId);
     return due && due.length ? {...view, events:sortEvents([...view.events,...due])} : view;
   },
   panel: panelFor,

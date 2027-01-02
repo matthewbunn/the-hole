@@ -3,6 +3,7 @@ import { api, isRefusal, type ProjectsState, type Person } from '../api.ts';
 import type { Issue } from '../../../server/modules/projects/model.ts';
 import { Editor, Settings, Modal, kinds, priorities, personName, type Submit } from './projects/Editor.tsx';
 import { blocked, Reports, Sprints } from './projects/Planning.tsx';
+import { searchIssues } from './projects/search.ts';
 import '../projects.css';
 
 type Popup = { type: 'new' | 'settings' } | { type: 'issue'; number?: number; status: string };
@@ -32,7 +33,7 @@ export function Projects({ me, initial }: { me: Person; initial: string }) {
   const active = board?.issues.filter((i) => !i.archived) ?? [];
 
   function failed(error: unknown) {
-    if (isRefusal(error)) {
+    if (isRefusal(error) || (error instanceof Error && 'status' in error && error.status === 404)) {
       setState(null);
       setPopup(null);
     }
@@ -149,7 +150,8 @@ export function Projects({ me, initial }: { me: Person; initial: string }) {
             e.preventDefault();
             const data = new FormData(e.currentTarget);
             const code = String(data.get('code')).trim().toUpperCase();
-            if (await write(() => api.createProject(String(data.get('name')), code))) switchTo(code);
+            if (await write(() => api.createProject(String(data.get('name')), code, data.has('private'))))
+              switchTo(code);
           }}
         >
           <label>
@@ -161,14 +163,18 @@ export function Projects({ me, initial }: { me: Person; initial: string }) {
             <input name="code" required pattern="[a-zA-Z][a-zA-Z0-9]{1,9}" placeholder="WKS" maxLength={10} />
           </label>
           <p>
-            Use 2 to 10 letters or digits, starting with a letter. Everyone in the household can see and edit issues.
+            Use 2 to 10 letters or digits, starting with a letter. By default the household can see and edit issues.
           </p>
+          <label className="pj-check">
+            <input name="private" type="checkbox" />
+            Keepers only for now
+          </label>
           <button className="pj-cta">Create project</button>
         </form>
       ) : (
         board &&
         (popup.type === 'settings' ? (
-          <Settings board={board} submit={submit} />
+          <Settings state={state} board={board} submit={submit} />
         ) : popup.type === 'issue' ? (
           <Editor
             due={editing ? undefined : fromCalendar}
@@ -202,7 +208,8 @@ export function Projects({ me, initial }: { me: Person; initial: string }) {
       </div>
     );
 
-  const visible = board.issues.filter(
+  const search = searchIssues(board, state, filters.query);
+  const visible = search.items.filter(
     (i) =>
       i.archived === filters.archived &&
       (!filters.who || (i.assignee ?? 'none') === filters.who) &&
@@ -210,10 +217,7 @@ export function Projects({ me, initial }: { me: Person; initial: string }) {
       (!filters.priority || i.priority === filters.priority) &&
       (!filters.sprint || (i.sprint ?? 'none') === filters.sprint) &&
       (!filters.due ||
-        (filters.due === 'blocked' ? blocked(i, board) : i.due && i.due < state.today && i.status !== 'done')) &&
-      (board.key + '-' + i.number + ' ' + [i.title, i.description, i.release, ...i.labels].join(' '))
-        .toLowerCase()
-        .includes(filters.query.trim().toLowerCase()),
+        (filters.due === 'blocked' ? blocked(i, board) : i.due && i.due < state.today && i.status !== 'done')),
   );
   const columns = tab === 'Backlog' ? [{ id: 'backlog', name: 'Backlog', limit: 0 }] : board.columns;
   const matches = visible.filter((i) => columns.some((c) => c.id === i.status));
@@ -249,7 +253,7 @@ export function Projects({ me, initial }: { me: Person; initial: string }) {
             <button
               key={code}
               className="pj-ticket"
-              draggable={!i.archived}
+              draggable={!i.archived && !search.sorted}
               onDragStart={(e) => {
                 e.dataTransfer.setData('text/plain', code);
                 e.dataTransfer.effectAllowed = 'move';
@@ -263,7 +267,10 @@ export function Projects({ me, initial }: { me: Person; initial: string }) {
               onClick={() => open(i)}
             >
               <span className="pj-line">
-                <b>{code}</b>
+                <b>
+                  {code}
+                  {i.external && ' · ' + i.external}
+                </b>
                 <em>{!done && blocked(i, board) ? 'Blocked' : i.priority.startsWith('High') ? i.priority : i.kind}</em>
               </span>
               <strong>{i.title}</strong>
@@ -377,8 +384,32 @@ export function Projects({ me, initial }: { me: Person; initial: string }) {
                     {active.filter((i) => i.status === 'done').length} of {active.length} done
                   </span>
                 </div>
+                {search.error && <p role="alert">{search.error}</p>}
+                {search.sorted && <p>Search order applies within each column. Clear sorting to drag cards.</p>}
                 {more && (
                   <>
+                    <details>
+                      <summary>Advanced search</summary>
+                      <p>
+                        Start with jql: in the search box. Combine fields with AND, OR and parentheses. Quote names with
+                        spaces.
+                      </p>
+                      <button
+                        onClick={() =>
+                          filter({
+                            ...filters,
+                            query: 'jql: assignee = currentUser() AND resolved IS EMPTY ORDER BY priority DESC',
+                          })
+                        }
+                      >
+                        Try my open issues by priority
+                      </button>
+                      <p>
+                        Search key, external, summary, text, status, labels, type, priority, assignee, reporter, points,
+                        sprint, fixVersion, parent, created, resolved, start or due. For example,{' '}
+                        <code>jql: due &lt;= 7d AND labels IN (home, shop)</code>.
+                      </p>
+                    </details>
                     <div className="pj-grid">
                       <label>
                         Assignee
@@ -459,6 +490,7 @@ export function Projects({ me, initial }: { me: Person; initial: string }) {
                         </select>
                       </label>
                       <button
+                        disabled={!!search.error}
                         onClick={() => {
                           const name = window.prompt('Save this filter for everyone as…')?.trim();
                           if (
@@ -525,11 +557,13 @@ export function Projects({ me, initial }: { me: Person; initial: string }) {
                               <select name="assignee">
                                 <option value="">Keep assignee</option>
                                 <option value="none">Unassigned</option>
-                                {state.people.map((p) => (
-                                  <option key={p.id} value={p.id}>
-                                    {p.name}
-                                  </option>
-                                ))}
+                                {state.people
+                                  .filter((p) => p.keeper || !board.access || board.access.includes(p.id))
+                                  .map((p) => (
+                                    <option key={p.id} value={p.id}>
+                                      {p.name}
+                                    </option>
+                                  ))}
                               </select>
                             </label>
                             <label>

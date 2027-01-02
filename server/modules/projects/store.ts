@@ -2,19 +2,31 @@ import type { DB } from '../../db.ts';
 import type { ExportFile, RestorePeople } from '../../module.ts';
 import { peopleInDb } from '../../lib/restore.ts';
 import { HttpError, notFound } from '../../lib/http.ts';
+import { family } from '../tasks/model.ts';
+import { fileSchema, putFile } from './files.ts';
 import { boardSchema, checkBoard, type Board } from './model.ts';
 
+export function allowed(db: DB, board: Pick<Board, 'access'>) {
+  return family(db)
+    .filter((p) => p.role === 'admin' || board.access === null || board.access.includes(p.id))
+    .map((p) => p.id);
+}
+
+// Old SQLite rows predate rules and project membership.
+function unpack(data: string): Board {
+  return { rules: [], access: null, ...JSON.parse(data) };
+}
 export function boards(db: DB): Board[] {
   return db
     .query<{ data: string }, []>('SELECT data FROM projects_boards ORDER BY code')
     .all()
-    .map((r) => JSON.parse(r.data));
+    .map((r) => unpack(r.data));
 }
 
 export function load(db: DB, key: string): Board {
   const row = db.query<{ data: string }, [string]>('SELECT data FROM projects_boards WHERE code=?').get(key);
   if (!row) throw notFound('Project not found');
-  return JSON.parse(row.data);
+  return unpack(row.data);
 }
 
 export function insert(db: DB, board: Board) {
@@ -33,6 +45,8 @@ export function save(db: DB, board: Board) {
 // A restored person's id can change. Carry their name with each id, keeping
 // former accounts distinct even if a person has since left the household.
 function remap(board: Board, map: (id: string) => string) {
+  if (board.access) board.access = board.access.map(map);
+  for (const rule of board.rules) if (rule.assignee) rule.assignee = map(rule.assignee);
   for (const issue of board.issues) {
     if (issue.assignee) issue.assignee = map(issue.assignee);
     issue.reporter = map(issue.reporter);
@@ -50,15 +64,24 @@ export function portable(db: DB) {
 }
 
 const path = 'projects/boards.json';
+const filePath = 'projects/attachments.json';
 export function exportBoards(db: DB): ExportFile[] {
-  return db.transaction(() => [{ path, content: JSON.stringify(portable(db), null, 2) + '\n' }])();
+  return db.transaction(() => {
+    const result = [{ path, content: JSON.stringify(portable(db), null, 2) + '\n' }];
+    const files = db.query('SELECT id,code,issue,name,data FROM projects_files ORDER BY id').all();
+    if (files.length) result.push({ path: filePath, content: JSON.stringify(files) + '\n' });
+    return result;
+  })();
 }
 
 export function restoreBoards(db: DB, files: readonly ExportFile[], people: RestorePeople) {
   if (!files.length) return;
   try {
-    if (files.length !== 1 || files[0]?.path !== path) throw new Error('Unexpected files');
-    const rows = boardSchema.array().parse(JSON.parse(files[0].content!));
+    const source = files.find((f) => f.path === path),
+      attached = files.find((f) => f.path === filePath);
+    if (!source || files.length !== (attached ? 2 : 1)) throw new Error('Unexpected files');
+    const rows = boardSchema.array().parse(JSON.parse(source.content!));
+    const entries = attached ? fileSchema.array().parse(JSON.parse(attached.content!)) : [];
     db.transaction(() => {
       for (const board of rows) {
         remap(board, (ref) => {
@@ -69,6 +92,11 @@ export function restoreBoards(db: DB, files: readonly ExportFile[], people: Rest
         });
         checkBoard(board);
         insert(db, board);
+      }
+      for (const file of entries) {
+        if (!rows.some((b) => b.key === file.code && b.issues.some((i) => i.number === file.issue)))
+          throw new Error('Orphaned attachment');
+        putFile(db, file);
       }
     })();
   } catch (error) {

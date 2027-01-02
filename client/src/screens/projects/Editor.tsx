@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Attachments, ImportIssues } from './Transfer.tsx';
 import { placed } from '../../base.ts';
 import type { ProjectsState, Change } from '../../api.ts';
 import type { Board, Issue, Fields } from '../../../../server/modules/projects/model.ts';
@@ -52,7 +53,13 @@ export function Modal({
   );
 }
 
-export function Settings({ board, submit }: { board: Board; submit: Submit }) {
+export function Settings({ board, state, submit }: { board: Board; state: ProjectsState; submit: Submit }) {
+  const [dirty, setDirty] = useState(false);
+  const [access, setAccess] = useState(
+    board.access?.filter((id) => state.people.some((p) => p.id === id && !p.keeper)) ?? null,
+  );
+  const [rules, setRules] = useState(board.rules);
+  const members = state.people.filter((p) => p.keeper || !access || access.includes(p.id));
   const [columns, set] = useState(board.columns);
   function swap(index: number, step: number) {
     const copy = [...columns];
@@ -60,81 +67,260 @@ export function Settings({ board, submit }: { board: Board; submit: Submit }) {
     set(copy);
   }
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        void submit({ op: 'settings', name: String(data.get('name')), columns, archived: data.has('archived') });
-      }}
-    >
-      <label>
-        Project name
-        <input name="name" defaultValue={board.name} required maxLength={160} />
-      </label>
-      <h3>Workflow</h3>
-      <p>First is To do. Last is Done. Set a work limit of 0 for unlimited issues.</p>
-      {columns.map((c, index) => (
-        <div className="pj-row" key={c.id}>
-          <label>
-            Column
-            <input
-              value={c.name}
-              required
-              maxLength={32}
-              onChange={(e) => set(columns.map((x) => (x === c ? { ...x, name: e.target.value } : x)))}
-            />
-          </label>
-          <label>
-            Limit
-            <input
-              type="number"
-              min={0}
-              max={999}
-              required
-              value={c.limit}
-              onChange={(e) => set(columns.map((x) => (x === c ? { ...x, limit: Number(e.target.value) } : x)))}
-            />
-          </label>
-          {index > 0 && index < columns.length - 1 && (
-            <>
-              <button
-                type="button"
-                aria-label="Move column left"
-                disabled={index === 1}
-                onClick={() => swap(index, -1)}
-              >
-                ←
-              </button>
-              <button
-                type="button"
-                aria-label="Move column right"
-                disabled={index === columns.length - 2}
-                onClick={() => swap(index, 1)}
-              >
-                →
-              </button>
-              <button type="button" aria-label="Remove column" onClick={() => set(columns.filter((x) => x !== c))}>
-                ×
-              </button>
-            </>
-          )}
-        </div>
-      ))}
-      <button
-        type="button"
-        disabled={columns.length >= 12}
-        onClick={() =>
-          set([...columns.slice(0, -1), { id: 'col_' + Date.now(), name: 'New column', limit: 0 }, columns.at(-1)!])
-        }
+    <>
+      <form
+        onChange={() => setDirty(true)}
+        onSubmit={(event) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          void submit({
+            op: 'settings',
+            name: String(data.get('name')),
+            columns,
+            access,
+            rules,
+            archived: data.has('archived'),
+          });
+        }}
       >
-        ＋ Column
-      </button>
-      <label className="pj-check">
-        <input type="checkbox" name="archived" defaultChecked={board.archived} /> Archive project and hide its tasks and
-        deadlines
-      </label>
-      <button className="pj-cta">Save settings</button>
-    </form>
+        <label>
+          Project name
+          <input name="name" defaultValue={board.name} required maxLength={160} />
+        </label>
+        <details>
+          <summary>Project access · {access ? 'Restricted' : 'Household'}</summary>
+          <label className="pj-check">
+            <input
+              type="checkbox"
+              checked={access !== null}
+              onChange={(e) => setAccess(e.target.checked ? [] : null)}
+            />
+            Limit to Keepers and selected members
+          </label>
+          {access &&
+            state.people
+              .filter((p) => !p.keeper)
+              .map((p) => (
+                <label className="pj-check" key={p.id}>
+                  <input
+                    type="checkbox"
+                    checked={access.includes(p.id)}
+                    onChange={(e) =>
+                      setAccess(e.target.checked ? [...access, p.id] : access.filter((id) => id !== p.id))
+                    }
+                  />
+                  {p.name}
+                </label>
+              ))}
+          <p>
+            Access covers attachments, Tasks, Home and Calendar. Removing access keeps past assignments on the board.
+          </p>
+        </details>
+        <h3>Workflow</h3>
+        <p>First is To do. Last is Done. Set a work limit of 0 for unlimited issues.</p>
+        {columns.map((c, index) => (
+          <div className="pj-row" key={c.id}>
+            <label>
+              Column
+              <input
+                value={c.name}
+                required
+                maxLength={32}
+                onChange={(e) => set(columns.map((x) => (x === c ? { ...x, name: e.target.value } : x)))}
+              />
+            </label>
+            <label>
+              Limit
+              <input
+                type="number"
+                min={0}
+                max={999}
+                required
+                value={c.limit}
+                onChange={(e) => set(columns.map((x) => (x === c ? { ...x, limit: Number(e.target.value) } : x)))}
+              />
+            </label>
+            {index > 0 && index < columns.length - 1 && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Move column left"
+                  disabled={index === 1}
+                  onClick={() => swap(index, -1)}
+                >
+                  ←
+                </button>
+                <button
+                  type="button"
+                  aria-label="Move column right"
+                  disabled={index === columns.length - 2}
+                  onClick={() => swap(index, 1)}
+                >
+                  →
+                </button>
+                <button type="button" aria-label="Remove column" onClick={() => set(columns.filter((x) => x !== c))}>
+                  ×
+                </button>
+              </>
+            )}
+          </div>
+        ))}
+        <button
+          type="button"
+          disabled={columns.length >= 12}
+          onClick={() =>
+            set([...columns.slice(0, -1), { id: 'col_' + Date.now(), name: 'New column', limit: 0 }, columns.at(-1)!])
+          }
+        >
+          ＋ Column
+        </button>
+        <details>
+          <summary>
+            Automation · {rules.length} {rules.length === 1 ? 'rule' : 'rules'}
+          </summary>
+          <p>
+            Rules run once in order. Choose at least one action. A due date fills only when missing, counting from today
+            or a later start date.
+          </p>
+          {rules.map((r, index) => {
+            function update(patch: Partial<typeof r>) {
+              setRules(rules.map((rule) => (rule === r ? { ...rule, ...patch } : rule)));
+            }
+            return (
+              <section key={index}>
+                <h3>Rule {index + 1}</h3>
+                <label>
+                  Rule name
+                  <input required value={r.name} maxLength={64} onChange={(e) => update({ name: e.target.value })} />
+                </label>
+                <label className="pj-check">
+                  <input type="checkbox" checked={r.enabled} onChange={(e) => update({ enabled: e.target.checked })} />
+                  Enabled
+                </label>
+                <div className="pj-grid">
+                  <label>
+                    When
+                    <select value={r.trigger} onChange={(e) => update({ trigger: e.target.value as typeof r.trigger })}>
+                      <option value="created">Issue created</option>
+                      <option value="moved">Status changed</option>
+                      <option value="commented">Comment posted</option>
+                    </select>
+                  </label>
+                  <label>
+                    If type
+                    <select
+                      value={r.kind ?? ''}
+                      onChange={(e) => update({ kind: (e.target.value || null) as typeof r.kind })}
+                    >
+                      <option value="">Any type</option>
+                      {kinds.map((k) => (
+                        <option key={k}>{k}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    If status
+                    <select value={r.status ?? ''} onChange={(e) => update({ status: e.target.value || null })}>
+                      <option value="">Any status</option>
+                      <option value="backlog">Backlog</option>
+                      {r.status && r.status !== 'backlog' && !columns.some((c) => c.id === r.status) && (
+                        <option value={r.status}>Removed column</option>
+                      )}
+                      {columns.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Set priority
+                    <select
+                      value={r.priority ?? ''}
+                      onChange={(e) => update({ priority: (e.target.value || null) as typeof r.priority })}
+                    >
+                      <option value="">Keep priority</option>
+                      {priorities.map((k) => (
+                        <option key={k}>{k}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Assign to
+                    <select value={r.assignee ?? ''} onChange={(e) => update({ assignee: e.target.value || null })}>
+                      <option value="">Keep assignee</option>
+                      {r.assignee && !members.some((p) => p.id === r.assignee) && (
+                        <option value={r.assignee}>Unavailable</option>
+                      )}
+                      {members.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Due in days
+                    <input
+                      type="number"
+                      min={0}
+                      max={3650}
+                      value={r.dueIn ?? ''}
+                      onChange={(e) => update({ dueIn: e.target.value === '' ? null : Number(e.target.value) })}
+                    />
+                  </label>
+                  <label>
+                    Add label
+                    <input
+                      maxLength={40}
+                      pattern="[^,]+"
+                      value={r.addLabel ?? ''}
+                      onChange={(e) => update({ addLabel: e.target.value || null })}
+                    />
+                  </label>
+                </div>
+                <button type="button" onClick={() => setRules(rules.filter((rule) => rule !== r))}>
+                  Remove rule
+                </button>
+              </section>
+            );
+          })}
+          <button
+            type="button"
+            disabled={rules.length >= 30}
+            onClick={() =>
+              setRules([
+                ...rules,
+                {
+                  name: '',
+                  enabled: true,
+                  trigger: 'created',
+                  kind: null,
+                  status: null,
+                  priority: null,
+                  assignee: null,
+                  dueIn: null,
+                  addLabel: null,
+                },
+              ])
+            }
+          >
+            ＋ Rule
+          </button>
+        </details>
+        <label className="pj-check">
+          <input type="checkbox" name="archived" defaultChecked={board.archived} /> Archive project and hide its tasks
+          and deadlines
+        </label>
+        <button className="pj-cta">Save settings</button>
+      </form>
+      {!board.archived &&
+        (dirty || columns !== board.columns || rules !== board.rules ? (
+          <p>Save settings before importing a Jira CSV.</p>
+        ) : (
+          <ImportIssues board={board} state={state} submit={submit} />
+        ))}
+    </>
   );
 }
 
@@ -153,6 +339,9 @@ export function Editor({
   status: string;
   submit: Submit;
 }) {
+  const members = state.people.filter((p) => p.keeper || !board.access || board.access.includes(p.id));
+  // Untouched fields follow comment rules while the editor stays open.
+  const [draft, edit] = useState<Partial<Record<'assignee' | 'labels' | 'due' | 'priority', string>>>({});
   const [steps, setSteps] = useState(item?.checklist ?? []);
   const [column, setColumn] = useState(status);
   const others = board.issues.filter((i) => i !== item);
@@ -217,12 +406,16 @@ export function Editor({
           </label>
           <label>
             Assignee
-            <select name="assignee" defaultValue={item?.assignee ?? ''}>
+            <select
+              name="assignee"
+              value={draft.assignee ?? item?.assignee ?? ''}
+              onChange={(e) => edit({ ...draft, assignee: e.target.value })}
+            >
               <option value="">Unassigned</option>
-              {item?.assignee && !state.people.some((p) => p.id === item.assignee) && (
-                <option value={item.assignee}>Former member</option>
+              {item?.assignee && !members.some((p) => p.id === item.assignee) && (
+                <option value={item.assignee}>{personName(state, item.assignee)} · No access</option>
               )}
-              {state.people.map((p) => (
+              {members.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
                 </option>
@@ -239,7 +432,11 @@ export function Editor({
           </label>
           <label>
             Priority
-            <select name="priority" defaultValue={item?.priority ?? 'Medium'}>
+            <select
+              name="priority"
+              value={draft.priority ?? item?.priority ?? 'Medium'}
+              onChange={(e) => edit({ ...draft, priority: e.target.value })}
+            >
               {priorities.map((k) => (
                 <option key={k}>{k}</option>
               ))}
@@ -251,7 +448,12 @@ export function Editor({
           </label>
           <label>
             Due date
-            <input type="date" name="due" defaultValue={item?.due ?? due ?? ''} />
+            <input
+              type="date"
+              name="due"
+              value={draft.due ?? item?.due ?? due ?? ''}
+              onChange={(e) => edit({ ...draft, due: e.target.value })}
+            />
           </label>
           <label>
             Sprint
@@ -277,7 +479,11 @@ export function Editor({
         </label>
         <label>
           Labels, separated by commas
-          <input name="labels" defaultValue={item?.labels.join(', ')} />
+          <input
+            name="labels"
+            value={draft.labels ?? item?.labels.join(', ') ?? ''}
+            onChange={(e) => edit({ ...draft, labels: e.target.value })}
+          />
         </label>
         <details open={!!item?.parent || !!item?.blockedBy.length}>
           <summary>Hierarchy, dependencies and position</summary>
@@ -392,6 +598,8 @@ export function Editor({
       </form>
       {item && (
         <>
+          {item.external && <p>Imported from {item.external}</p>}
+          <Attachments board={board} state={state} issue={item.number} submit={submit} />
           <h3>Activity</h3>
           <p>
             Reported by {personName(state, item.reporter)} · {history.reduce((sum, e) => sum + e.minutes, 0)} min logged

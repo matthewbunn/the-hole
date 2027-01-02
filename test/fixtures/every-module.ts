@@ -5,6 +5,7 @@ import type { DB } from '../../server/db.ts';
 import { classifyMedia, MEDIA_DIR } from '../../server/media.ts';
 import { feedOwl, preenOwl } from '../../server/modules/owlery/care.ts';
 import { claimOwl, sendLetter } from '../../server/modules/owlery/index.ts';
+import { putFile } from '../../server/modules/projects/files.ts';
 import { insert } from '../../server/modules/projects/store.ts';
 import { newBoard, changeBoard } from '../../server/modules/projects/model.ts';
 import { seedUsers, userId } from '../../server/seed.ts';
@@ -27,6 +28,7 @@ export function populateEveryModule(db: DB): void {
   const board=newBoard({key:'ZZTEST',name:'__roundtrip_projects__'},alex());
   changeBoard(board,{op:'issue',fields:{title:'__fixture_card__',assignee:nora()}},alex(),[nora()]);
   insert(db,board);
+  putFile(db,{id:'file_00000000000000000001',code:board.key,issue:1,name:'__fixture__.pdf',data:Buffer.from('%PDF-1.4\n%%EOF').toString('base64')});
 }
 
 const AT = '2026-09-01T10:00:00.000Z';

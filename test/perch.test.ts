@@ -320,6 +320,7 @@ describe('the Perch letter half and schema', () => {
       'pensieve_people',
       'pensieve_sync',
       'projects_boards',
+      'projects_files',
       'sessions',
       'tasks_events',
       'tasks_meta',
